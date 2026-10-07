@@ -913,36 +913,40 @@ the window has the requested size and return the observed dimensions."
            (enable-mirror port sheet)
            (setf mirror (sheet-direct-mirror sheet))
            (setf (port-keyboard-input-focus port) sheet)
-           ;; Type the letter a: the key events carry the name (which follows
-           ;; the layout) and no character, the text input event carries the
-           ;; character (which follows the layout and the input method).
+           ;; Type the letter a: the text input event carries the character
+           ;; (which follows the layout and the input method), the keyup carries
+           ;; the key name (which follows the layout), and the keydown carries
+           ;; neither - it is suppressed so the text is not inserted twice.
            (push-sdl-key-event mirror :keydown eikonal.sdl2.ffi:+sdlk-a+ 4 0)
            (push-sdl-text-event mirror :textinput "a")
            (push-sdl-key-event mirror :keyup eikonal.sdl2.ffi:+sdlk-a+ 4 0)
-           (let ((events (wait-for-events sheet 3 :class 'keyboard-event)))
-             (let ((keyed (keyboard-event-with-name events :a))
-                   (typed (keyboard-event-with-character events #\a)))
-               ;; The name of the key follows the layout and the character is
-               ;; reported by the text input event, so the key events carry a
-               ;; name but no character.
-               (test-check (format nil "~a: the key press is delivered" label)
-                           (list 'key-press-event :a nil)
-                           (list (class-name (class-of keyed))
-                                 (keyboard-event-key-name keyed)
-                                 (keyboard-event-character keyed)))
-               (test-check (format nil "~a: the key release is delivered" label)
-                           '(:a nil)
-                           (let ((release (car (last
-                                                (interesting-keyboard-events
-                                                 events :a)))))
-                             (list (keyboard-event-key-name release)
-                                   (keyboard-event-character release))))
+           (let ((events (wait-for-events sheet 2 :class 'keyboard-event)))
+             (let ((typed (find-if (lambda (event) (typep event 'key-press-event))
+                                   events))
+                   (released (find-if (lambda (event) (typep event 'key-release-event))
+                                      events)))
+               ;; The keydown of a printable key is NOT delivered as a key
+               ;; event: its character arrives with the :TEXTINPUT event, and
+               ;; delivering both would insert the text twice (see the :KEYDOWN
+               ;; handler in KEYBOARD.LISP).  The text event carries the
+               ;; character (and the key name the event class derives from it),
+               ;; the keyup carries the name and no character.  Every check
+               ;; tolerates a missing event: a timeout is a failed check, not
+               ;; an error which aborts the whole suite.
                (test-check (format nil "~a: the text is delivered" label)
-                           #\a (keyboard-event-character typed))
+                           (list 'key-press-event :a #\a)
+                           (list (and typed (class-name (class-of typed)))
+                                 (and typed (keyboard-event-key-name typed))
+                                 (and typed (keyboard-event-character typed))))
+               (test-check (format nil "~a: the key release is delivered" label)
+                           (list 'key-release-event :a nil)
+                           (list (and released (class-name (class-of released)))
+                                 (and released (keyboard-event-key-name released))
+                                 (and released (keyboard-event-character released))))
                (test-check (format nil "~a: the modifier state is reported" label)
                            '(0 0)
-                           (list (climi::event-modifier-state keyed)
-                                 (climi::event-modifier-state typed))))))
+                           (list (and typed (climi::event-modifier-state typed))
+                                 (and released (climi::event-modifier-state released)))))))
       (destroy-mirror port sheet))))
 
 ;;; The text input is not the only source of the characters, but for the keys
@@ -967,15 +971,15 @@ the window has the requested size and return the observed dimensions."
                    (o-umlaut (keyboard-event-with-character events #\ö)))
                (test-check (format nil "~a: the text is delivered" label)
                            '(#\ä #\ö)
-                           (list (keyboard-event-character a-umlaut)
-                                 (keyboard-event-character o-umlaut)))
+                           (list (and a-umlaut (keyboard-event-character a-umlaut))
+                                 (and o-umlaut (keyboard-event-character o-umlaut))))
                ;; These characters are not the standard keys, so no key name is
                ;; derived from them.
                (test-check (format nil "~a: the text is not a key sequence"
                                    label)
                            '(nil nil)
-                           (list (keyboard-event-key-name a-umlaut)
-                                 (keyboard-event-key-name o-umlaut)))))
+                           (list (and a-umlaut (keyboard-event-key-name a-umlaut))
+                                 (and o-umlaut (keyboard-event-key-name o-umlaut))))))
            ;; A key which is not covered by the key table: the name is
            ;; reported by SDL2 (and the whitespace is replaced).
            (push-sdl-key-event mirror :keydown eikonal.sdl2.ffi:+sdlk-kp-0+ 98 0)

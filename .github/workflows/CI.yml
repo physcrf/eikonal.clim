@@ -13,8 +13,31 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: install SDL2 runtime
-      run: sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
+    # This fork is not self-contained: the CLIM core builds on the editor fork
+    # (EIKONAL.CLUFFER and friends) and the SDL2 backend builds on the SDL2
+    # bindings fork.  Both live in their own repositories under the same owner,
+    # so they are checked out beside this one; the source registry registered
+    # below is scanned recursively, so the systems are found.
+    #
+    # CI_TOKEN is a personal access token with read access to those private
+    # repositories.  When the secret is absent the default GITHUB_TOKEN is used,
+    # which is enough once the repositories are public.
+    - name: checkout the eikonal fork
+      uses: actions/checkout@v4
+      with:
+        repository: physcrf/eikonal
+        path: eikonal
+        token: ${{ secrets.CI_TOKEN || github.token }}
+
+    - name: checkout the SDL2 bindings fork
+      uses: actions/checkout@v4
+      with:
+        repository: physcrf/sdl2
+        path: sdl2
+        token: ${{ secrets.CI_TOKEN || github.token }}
+
+    - name: install SDL2
+      run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
 
     - name: setup roswell
       env:
@@ -26,8 +49,12 @@ jobs:
         mkdir -p ~/.config/common-lisp/source-registry.conf.d
         echo "(:tree \"$PWD\")" > ~/.config/common-lisp/source-registry.conf.d/01-mcclim.conf
 
+    # QUICKLOAD installs the Quicklisp dependencies first: ASDF can find the
+    # dist systems, but their sources are only unpacked once they are loaded.
     - name: run the SDL2 backend tests
       shell: bash
       env:
         SDL_VIDEODRIVER: offscreen
-      run: ros -e '(handler-case (asdf:test-system "eikonal.mcclim.sdl2/test") (error () (uiop:quit 123)))' -e '(uiop:quit 0)'
+      run: |
+        ros -e '(handler-case (ql:quickload "eikonal.mcclim.sdl2/test" :silent t) (error (c) (format t "~&quickload: ~a~%" c) (uiop:quit 123)))' \
+            -e '(handler-case (progn (asdf:test-system "eikonal.mcclim.sdl2/test") (uiop:quit 0)) (error (c) (format t "~&tests: ~a~%" c) (uiop:quit 123)))'
