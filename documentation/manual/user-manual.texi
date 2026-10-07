@@ -1,0 +1,1583 @@
+@node User manual
+@chapter User manual
+
+@menu
+* Running McCLIM::
+* Getting started::
+* Advanced concepts::
+@c * How-To Guides::
+@c * Case Studies::
+@end menu
+
+@node Running McCLIM
+@section Running McCLIM
+
+The @mcclim{} source code comes with a number of examples and
+applications. They are intended to showcase specific @clim{} features,
+demonstrate programming techniques or provide useful tools. You may
+find them in directories @file{Examples} and @file{Applications}.
+
+@subheading Smoke Test
+
+To run a minimal @mcclim{} application frame you need to load the system
+@t{mcclim}, define the frame and call @t{find-application-frame} on it:
+
+@lisp
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (unless (member :eikonal.mcclim *features*)
+    (ql:quickload "eikonal.mcclim")))
+
+(in-package "CLIM-USER")
+
+(define-application-frame smoke-test ()
+  ())
+
+(find-application-frame 'smoke-test)
+@end lisp
+
+The opened application will greet the user with an interactor and the
+prompt ``Command:''. To see global commands type ``Help Commands''.
+
+@ref{fig:figsmoke} shows what ought to be visible on the screen.
+
+@float Figure,fig:figsmoke
+@center @image{figures/usermanual-figsmoke,5in,,Screenshot of a smoke test}
+@caption{Screenshot of a minimal application.}
+@end float
+
+@xref{Getting started} for a more complete example.
+
+@subheading Examples
+
+To start the examples, load the system @t{clim-examples} and call the
+function @code{(clim-demo:demodemo)}. The easiest way to try this is
+to use @emph{Quicklisp}:
+
+@lisp
+(ql:quickload "eikonal.clim.examples")
+(clim-demo:demodemo)
+@end lisp
+
+This will open a window presenting a set of available examples.
+
+@subheading Applications
+
+Additionally @mcclim{} has a few bundled applications:
+
+@table @file
+@item Applications/Listener
+@clim{}-enabled Lisp listener.
+
+System name is @t{clim-listener}. @xref{Listener} for more
+information.
+
+@lisp
+(ql:quickload "clim-listener")
+(clim-listener:run-listener)
+@end lisp
+
+This will open a graphical Lisp listener in a separate window.
+
+@item Applications/Clouseau
+@clim{}-enabled Lisp inspector.
+
+System name is @t{clouseau}. @xref{Inspector} for more information.
+
+@lisp
+(ql:quickload "clouseau")
+(clouseau:inspect clim:+indian-red+)
+@end lisp
+
+This will open a graphical Lisp inspector in a separate window.
+
+@item Applications/Debugger
+@clim{}-enabled Lisp debugger.
+
+System name is @t{clim-debugger}. @xref{Debugger} for more
+information.
+
+@lisp
+(ql:quickload "clim-debugger")
+(clim-debugger:with-debugger ()
+ (break "simple-break"))
+@end lisp
+
+This will open a graphical Lisp debugger in a separate window.
+
+@end table
+
+@node Getting started
+@section Getting started
+@cindex building an application
+@cindex writing an application
+
+@menu
+* A bit of terminology::
+* Conceptual model::
+* The first application::
+* Package definition::
+* Application frame::
+* Presentation type::
+* Defining commands::
+* Presentation translators::
+* Display function::
+* Running the application::
+* Event flow of interactions::
+* Exercises::
+@end menu
+
+@node A bit of terminology
+@subsection A bit of terminology
+
+@table @asis
+@item application frame
+An @emph{application frame} (simply a @emph{frame}) pieces together the
+application state, its visual appearance and user interactions. A frame
+is an instance of the class defined with @t{define-application-frame}.
+
+@item command table
+A @emph{command table} is an object that mediates between the frame and
+the user. They store @emph{commands}, @emph{menus} and
+@emph{presentation translators}.
+
+@item command
+A @emph{command} represents a user interaction that modifies the frame.
+
+@item action
+An @emph{action} represents a user interaction that causes side-effects
+without progressing the command loop.
+
+@item presentation
+A @emph{presentation} links screen output to objects.
+
+@item pane
+A @emph{pane} is an interactive object that defines a visual appearance
+of the application. Available panes come in three types:
+
+  @table @option
+  @item layout panes
+  Spatially organizes other panes.
+
+  @item gadgets
+  Reusable components for rudimentary interactions. Frequently used
+  @clim{} gadgets are @gadget{push-button}s, @gadget{slider}s, etc.
+
+  @item CLIM stream panes
+  Extensible components for presenting application specific information,
+  like @pane{application-pane} and @pane{interactor-pane}.
+
+  @end table
+
+@item output history
+An @emph{output history} is a display list that captures the output
+displayed to @emph{CLIM stream pane}.
+
+@item input context
+An @emph{input context} is a dynamic state denoting the set of
+presentation types that are currently relevant pending operations and
+associated handlers.
+
+In other words it defines what kinds of objects the system is currently
+expecting the user to interact with.
+
+@item gesture
+A @emph{gesture} is a named set of events recognized by @clim{}. Most
+notably the gesture @code{:select} means pressing the left pointer
+button and the gesture @code{:menu} means pressing the right button.
+
+@end table
+
+
+@node Conceptual model
+@subsection Conceptual model
+
+Three central ideas in @clim{} are that a frame holds the application state,
+presentations link screen output to objects and commands modify the state.
+
+A default interaction model works in a @t{read-execute-display-loop} where
+@clim{} reads a command from the user, executes it to update the application
+state and redisplays panes.
+
+While reading the command the user interacts with the application to
+supply the command itself, or to cause side effects.
+
+Commands participate in the command loop and trigger redisplay; actions
+are for immediate side effects that do not.
+
+@node The first application
+@subsection The first application
+
+Here is a structural overview of the application; real definitions are
+provided in subsequent sections and are concluded with a full listing.
+
+@lisp
+(defpackage "FIRST-APP"
+  ;; Imports symbols from McCLIM.
+  (:use "CLIM-LISP" "eikonal.clim" "CLIM-EXTENSIONS")
+  ;; The package will only export the frame name.
+  (:export "STUDY"))
+(in-package "FIRST-APP")
+
+(define-application-frame study ()
+  ((shelf :initarg :shelf :accessor shelf)
+   (book :initform nil :accessor book))
+  (:panes ...)
+  (:layouts ...))
+
+(defclass book ()
+  ((title :initarg :title :reader title)
+   (author :initarg :author :reader author)))
+
+(define-presentation-method present ...)
+(define-presentation-method accept ...)
+
+(define-study-command (com-read-book :name t) ...)
+(define-study-command (com-stop-reading-book :name t) ...)
+
+(define-presentation-to-command-translator act-take-book ...)
+(define-presentation-to-command-translator act-drop-book ...)
+(define-presentation-action act-copy-book ...)
+
+(defun display-study (frame stream) ...)
+@end lisp
+
+@ref{fig:fig-firstapp} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-firstapp
+@center @image{figures/usermanual-figstudy,5in,,Screenshot of the first application.}
+@caption{Screenshot of the first application.}
+@end float
+
+@node Package definition
+@subsection Package definition
+
+@lisp
+(defpackage "FIRST-APP"
+  ;; Imports symbols from McCLIM.
+  (:use "CLIM-LISP" "eikonal.clim" "CLIM-EXTENSIONS")
+  ;; The package will only export the frame name.
+  (:export "STUDY"))
+(in-package "FIRST-APP")
+@end lisp
+
+As we can see in this example, we have put our application in a separate
+package, here a package named @t{FIRST-APP}. While not required, putting
+the application in its own package is good practice.
+
+The package for the application uses three packages:
+@package{CLIM-LISP}, @package{CLIM} and @package{CLIM-EXTENSIONS}.  The
+@package{CLIM-LISP} package replaces the @package{COMMON-LISP} package
+for @clim{} applications.  It is essentially the same as the
+@package{COMMON-LISP} package as far as the user is concerned, the
+@package{CLIM} package is the one that contains all the symbols needed
+for using @clim, and the package @package{CLIM-EXTENSIONS} contains all
+the symbols defined for @mcclim extensions.
+
+In our example, we export the symbol that corresponds to the frame class
+that may be used to start our application using functions
+@func{run-frame-top-level} and @func{find-application-frame}.
+
+@node Application frame
+@subsection Application frame
+
+@cindex application frame
+
+@lisp
+;;; This macro is like DEFCLASS with additional options.
+(define-application-frame study ()
+  ((shelf :initarg :shelf :accessor shelf)
+   (book :initform nil :accessor book))
+  ;; :PANES option specifies named sub-windows, their types and initargs.
+  (:panes
+   (app :application :display-function 'display-study :width 1280)
+   (int :interactor))
+  ;; :LAYOUTS option arranges panes in a hierarchy.
+  (:layouts
+   (default (vertically () app int))
+   (onlyapp app)))
+@end lisp
+
+Each @clim{} application is represented by an @gloss{application frame}.
+As a @clim{} user, you typically define a class that contains slots with
+the application specific data. It is considered good style to not store
+the state outside of the frame (i.e in global variables).
+
+The macro @fmacro{define-application-frame} defines a new frame
+class. It works similar to @fmacro{defclass}, but also allows you to
+specify additional options, like @gloss{panes} and @gloss{layouts}.
+
+In our example, we have defined an application frame called @t{study},
+which becomes a CLOS class that automatically inherits from standard
+@clim{} application frame class. It contains slots storing the shelf and
+the current book (if any).
+
+The @t{:panes} option allows us to define named panes. Each pane is
+defined by a list where the first element is the pane's name and
+remaining elements denote its type and initialization arguments.
+
+In our case we define two named panes:
+
+@table @code
+
+@item app
+The application pane that displays the current application state by
+calling a function @code{display-study}.
+
+@item int
+The interactor pane that reads commands from the user. It works like a
+command line in the terminal.
+
+@end table
+
+The @t{:layouts} option allows us to specify how panes are arranged in
+the frame. Each layout is defined by a list where the first element is
+the layout's name and the second form evaluates to a pane. Macros like
+@t{vertically} or @t{tabling} create a pane that composes other panes.
+
+In our case we define two layouts:
+
+@table @code
+
+@item default
+This layout arranges panes one below another -- the application pane at
+the top, and the interactor pane at the bottom. It is useful for power
+users who want to have access to the command line.
+
+@item onlyapp
+This layout uses only the application pane. It presents an uncluttered
+interface without the command line. It makes a useful default for
+non-technical users.
+
+@end table
+
+@node Presentation type
+@subsection Presentation type
+
+@lisp
+;;; Standard classes are implicit presentation types, that is there is no need
+;;; to separately call DEFINE-PRESENTATION-TYPE for them.
+(defclass book ()
+  ((title :initarg :title :reader title)
+   (author :initarg :author :reader author)))
+
+;;; The presentation method PRESENT defines how we should display the object.
+(define-presentation-method present
+    ((book book) (type book) stream view &key acceptably for-context-type)
+  (declare (ignore acceptably for-context-type))
+  (with-text-face (stream :bold)
+    (princ (title book) stream))
+  (princ " by " stream)
+  (with-text-face (stream :italic)
+    (princ (author book) stream)))
+
+(define-presentation-method accept
+    ((type book) stream view &key default default-type)
+  (declare (ignore default default-type))
+  (with-application-frame (frame)
+    (completing-from-suggestions (stream)
+      (dolist (book (shelf frame))
+        (suggest (format nil "~a by ~a" (title book) (author book)) book)))))
+@end lisp
+
+Presentation types may be abstract, or they may be associated with the
+@t{standard-class}. @t{standard-class} instances are implicitly treated
+as unparametrized presentation types associated with that class.
+
+We define only one presentation type @t{book}. It stores the information
+about the book title and its author.
+
+The presentation method @emph{present} draws the object on the screen.
+Objects presented with the function @emph{present} are recognized by
+@clim{} when their presentation type matches the @gloss{input context}.
+
+The presentation method @emph{accept} is responsible for parsing input
+into the object of the requested presentation type. Standard classes
+don't have default readable representation, so we need to specialize the
+parser to allow typing a book from keyboard (and to enable completions).
+
+@clim{} operates on @emph{CLIM stream panes}. That means in particular,
+that we can mix standard Common Lisp and @clim{}-specific operators. In
+this case we add the additional style to the book's title and author in
+@t{present} and add the autocompleter for reading books in @t{accept}.
+
+@node Defining commands
+@subsection Defining commands
+
+@lisp
+;;; DEFINE-STUDY-COMMAND is a macro defined by DEFINE-APPLICATION-FRAME. It adds
+;;; a new command to the command table associated with the frame.
+(define-study-command (com-read-book :name t)
+    ((book 'book))
+  (with-application-frame (frame)
+    (when (book frame)
+      (com-stop-reading-book))
+    (setf (shelf frame) (remove book (shelf frame)))
+    (setf (book frame) book)))
+
+(define-study-command (com-stop-reading-book :name t)
+    ()
+  (with-application-frame (frame)
+    (let ((book (book frame)))
+      (when book
+        (push (book frame) (shelf frame))
+        (setf (book frame) nil)))))
+@end lisp
+
+Code that modifies the application state should be put in commands.
+This ensures that @clim{} redisplays the frame in a coordinated manner.
+
+When we've defined the @emph{application frame}, we've also created a
+corresponding @emph{command table} with the same name, and a macro
+@code{define-study-command}. This macro defines a new command and adds
+it to the command table @code{study}.
+
+In our application we define two commands: one to pick up the book, and
+another to return it on the shelf. To access the frame we use the macro
+@t{with-application-frame} that binds a variable to the current frame.
+
+Notice that commands, in order to be available from the interactor, must
+have an option of @t{:name t}.  The reason is that some commands will be
+available only from menus or by some other mechanism. To put the command
+in the menu, you may add another option @t{:menu t}.
+
+Command arguments are specified as the command name, its presentation
+type (evaluated) and some other options that we don't use here. When
+@clim{} reads the command argument, its presentation type becomes part
+of the @gloss{input context}, so it is possible to either type it with
+keyboard (when the interactor is present), or click objects presented on
+the screen with the pointer.
+
+@example
+Command: Read Book flatland Command: Stop Reading Book
+@end example
+
+Notice that after we type in the interactor @emph{Read Book }, we can
+use @t{tab} to autocomplete words from the suggestions provided by our
+presentation method @code{accept}.
+
+@node Presentation translators
+@subsection Presentation translators
+
+@lisp
+(define-presentation-to-command-translator act-take-book
+    (book com-read-book study
+     :gesture :select
+     :tester ((object frame)
+              (and (null (book frame))
+                   (member object (shelf frame)))))
+    (object)
+  `(,object))
+
+(define-presentation-to-command-translator act-drop-book
+    (book com-stop-reading-book study
+     :gesture :select
+     :tester ((object frame)
+              (eql object (book frame))))
+    (object)
+  `())
+
+(define-presentation-action act-copy-book
+    (book nil study :gesture nil)
+    (object window)
+  (publish-selection window :clipboard (present-to-string object 'book) 'string))
+@end lisp
+
+Besides using the application by typing commands in the interactor, it
+is possible to define interactions directly using objects presented on
+the screen, by using menu and by using keyboard accelerators.
+
+Presentation translators can be used to implement interactions that work
+on objects presented on the screen.
+
+When the user moves the pointer above a presentation, @clim looks for
+applicable translators from its presentation type to presentation types
+in the current @emph{input context}. If such translators exist, it
+highlights the presentation type.
+
+Presentation translator may be activated by either making a gesture that
+is specified for it, or by selecting it from a presentation menu opened
+by clicking on the presentation with the right pointer button.
+
+Presentation to command translators are defined with the operator
+@t{define-presentation-to-command-translator}. As the name suggests,
+they are used to translate presentations to commands.
+
+The name is used to identify the translator. The required arguments in
+the first lambda list denote the presentation type to match with the
+presentation, the command name of the command that will be returned by
+the translator, and the command table that the translator belongs to.
+Then we have the activation gesture and the tester. The tester may be
+used to further narrow the translator applicability based on the object.
+
+Presentation to action translators are defined with the operator
+@t{define-presentation-action}. Actions, unlike commands, do not
+progress the command loop and do not implicitly cause the redisplay of
+the frame. They are defined for side effects that may happen while we
+wait for a command, i.e to send notifications.
+
+The name is used to identify the translator. The required arguments in
+the first lambda list denote the presentation type to match with the
+presentation, the presentation type to matching with the @emph{input
+context}, and the command table that the translator belongs to.  Then we
+have the activation gesture and the tester. The tester may be used to
+further narrow the translator applicability based on the object.
+
+We define two translators to commands that are used to implement the
+style where it is enough to click on a book on the shelf to read it
+(unless the desk is already occupied), and by clicking on a book on the
+desk that book is returned to the shelf.
+
+The presentation action is used to copy the book title and author to the
+clipboard. It is available from the menu that opens when we right-click
+on the presentation. Note that the target presentation is @code{nil},
+this is because @code{nil} is an universal subtype, so the action will
+be applicable disregarding of the current @emph{input context}.
+@code{:gesture nil} means, that the action is only available from the
+presentation menu, not via a direct pointer gesturs.
+
+@node Display function
+@subsection Display function
+
+@lisp
+;;; The display function for the "app" pane.
+(defun display-study (frame stream)
+  (format stream "Books on the shelf:~%")
+  (indenting-output (stream 15)
+    (dolist (book (shelf frame))
+      (present book 'book :stream stream :single-box t)
+      (terpri stream)))
+  (stream-increment-cursor-position stream 0 20)
+  (let ((book (book frame)))
+    (if (null book)
+        (format stream "Not reading anything.")
+        (progn
+          (format stream "Currently reading ")
+          (present (book frame) 'book :stream stream :single-box t)
+          (format stream ".")))))
+@end lisp
+
+@emph{application pane}s are streams that are typically used to display
+application specific data. These streams can be used in ordinary input
+and output operators, such as @t{format} and @t{read}, and in @clim{}
+specific operators, such as @t{present}, @t{accept} and @t{draw-line}.
+
+A display function is called with the frame and the pane as arguments.
+In our example we first present all available books, and then display
+what is currently being read. Note that books are presented with the
+function @t{present} to create a link between graphical output and the
+underlying object.
+
+We use an option @code{:single-box} to draw a rectangle when the
+presentation is highlighted -- otherwise borders would be drawn around
+each individual object that is part of the presentation.
+
+@node Running the application
+@subsection Running the application
+
+@lisp
+(defpackage "FIRST-APP"
+  ;; Imports symbols from McCLIM.
+  (:use "CLIM-LISP" "eikonal.clim" "CLIM-EXTENSIONS")
+  ;; The package will only export the frame name.
+  (:export "STUDY"))
+(in-package "FIRST-APP")
+
+;;; This macro is like DEFCLASS with additional options.
+(define-application-frame study ()
+  ((shelf :initarg :shelf :accessor shelf)
+   (book :initform nil :accessor book))
+  ;; :PANES option specifies named sub-windows, their types and initargs.
+  (:panes
+   (app :application :display-function 'display-study :width 1280)
+   (int :interactor))
+  ;; :LAYOUTS option arranges panes in a hierarchy.
+  (:layouts
+   (default (vertically () app int))
+   (onlyapp app)))
+
+;;; Standard classes are implicit presentation types, that is there is no need
+;;; to separately call DEFINE-PRESENTATION-TYPE for them.
+(defclass book ()
+  ((title :initarg :title :reader title)
+   (author :initarg :author :reader author)))
+
+;;; The presentation method PRESENT defines how we should display the object.
+(define-presentation-method present
+    ((book book) (type book) stream view &key acceptably for-context-type)
+  (declare (ignore acceptably for-context-type))
+  (with-text-face (stream :bold)
+    (princ (title book) stream))
+  (princ " by " stream)
+  (with-text-face (stream :italic)
+    (princ (author book) stream)))
+
+(define-presentation-method accept
+    ((type book) stream view &key default default-type)
+  (declare (ignore default default-type))
+  (with-application-frame (frame)
+    (completing-from-suggestions (stream)
+      (dolist (book (shelf frame))
+        (suggest (format nil "~a by ~a" (title book) (author book)) book)))))
+
+
+;;; DEFINE-STUDY-COMMAND is a macro defined by DEFINE-APPLICATION-FRAME. It adds
+;;; a new command to the command table associated with the frame.
+(define-study-command (com-read-book :name t)
+    ((book 'book))
+  (with-application-frame (frame)
+    (when (book frame)
+      (com-stop-reading-book))
+    (setf (shelf frame) (remove book (shelf frame)))
+    (setf (book frame) book)))
+
+(define-study-command (com-stop-reading-book :name t)
+    ()
+  (with-application-frame (frame)
+    (let ((book (book frame)))
+      (when book
+        (push (book frame) (shelf frame))
+        (setf (book frame) nil)))))
+
+(define-presentation-to-command-translator act-take-book
+    (book com-read-book study
+     :gesture :select
+     :tester ((object frame)
+              (and (null (book frame))
+                   (member object (shelf frame)))))
+    (object)
+  `(,object))
+
+(define-presentation-to-command-translator act-drop-book
+    (book com-stop-reading-book study
+     :gesture :select
+     :tester ((object frame)
+              (eql object (book frame))))
+    (object)
+  `())
+
+(define-presentation-action act-copy-book
+    (book nil study :gesture nil)
+    (object window)
+  (publish-selection window :clipboard (present-to-string object 'book) 'string))
+
+;;; The display function for the "app" pane.
+(defun display-study (frame stream)
+  (format stream "Books on the shelf:~%")
+  (indenting-output (stream 15)
+    (dolist (book (shelf frame))
+      (present book 'book :stream stream :single-box t)
+      (terpri stream)))
+  (stream-increment-cursor-position stream 0 20)
+  (let ((book (book frame)))
+    (if (null book)
+        (format stream "Not reading anything.")
+        (progn
+          (format stream "Currently reading ")
+          (present (book frame) 'book :stream stream :single-box t)
+          (format stream ".")))))
+@end lisp
+
+Above is a complete program listing. In mere 100 lines of code we've
+implemented an application that defines various user interactions and
+displays formatted output. 
+
+@lisp
+(defun make-test-shelf ()
+  (flet ((make-book (title author)
+           (make-instance 'book :title title :author author)))
+    (list (make-book "Flatland: A Romance of Many Dimensions" "Edwin Abbott Abbott")
+          (make-book "The Lord of the Rings" "J. R. R. Tolkien")
+          (make-book "Moomins" "Tove Jansson")
+          (make-book "The Little Prince" "Antoine de Saint-Exupery"))))
+
+;;; FIND-APPLICATION-FRAME ensures that a frame of the specified type exists,
+;;; and if it doesn't it creates a new one.
+(find-application-frame 'study :shelf (make-test-shelf) :current-layout 'onlyapp)
+
+;;; RUN-FRAME-TOP-LEVEL is used to start an application that has been already
+;;; created. The frame state persists after closing so it can be opened again.
+(defvar *app*
+  (make-application-frame 'study :shelf (make-test-shelf) :current-layout 'onlyapp))
+(run-frame-top-level *app*)
+@end lisp
+
+To run an application we can use @t{find-application-frame}. It ensures
+that a frame instance of the specified class is running, and if not it
+starts a new one (when possible - in a separate process). Additional
+arguments are passed as initargs to the frame.
+
+Alternatively use @t{run-frame-top-level} to start a frame that already
+exists. This is useful when we care about the frame state. The function
+runs synchronously, so if we want to run it in a separate thread then we
+need to create it manually.
+
+The initarg @initarg{:current-layout} allows the user to specify the
+initial layout. It is possible to change it at runtime by calling the
+function @code{(setf frame-current-layout)}.
+
+@node Event flow of interactions
+@subsection Event flow of interactions
+
+We've mentioned that @clim{} operates inside the @emph{command loop} and
+that while a @emph{command} is being read, auxilliary interactions are
+possible. This is possible, because a command loop runs inside an event
+loop that is part of the underlying implementation.
+
+Presentation translators are the primary example where @clim{} runs
+user-defined code in response to an event. So what happens when you
+click a presentation?
+
+The frame button press handler visits presentations below the pointer
+and tries to find the innermost applicable presentation. Applicability
+is decided by testing translators available in the command table:
+
+@itemize @bullet
+
+@item presentation type must be a subtype of translator source type
+@item input context must be a supertype of translator target type
+@item the event must match the specified translator gesture name
+@item the presentation translator tester returns true for presentation
+
+@end itemize
+
+If more than one presentation translator matches the same innermost
+presentation, then ties are resolved using the translator with the
+highest priority which may be specified when defining a translator.
+When there is no winner, then one of translators is chosen.
+
+When the presentation translator is chosen, it is called to translate
+the presentation to the input context type, and the program control is
+transferred to the handler. Internally the input context will be
+established with a macro @t{with-input-context}. For example:
+
+@lisp
+(with-input-context (`(command :command-table ,command-table))
+    (object)
+    (simple-event-loop frame)
+  (t (throw :command object)))
+@end lisp
+
+the command processor will then execute the command and redisplay the
+frame and start the next command loop iteration.
+
+It may happen, that the presentation translator will return @code{nil}
+instead of the new presentation, or signal a @code{serious-condition}.
+In that case, despite of evaluating the translator body, then input
+handler is not invoked. That's how presentation actions are implemented.
+
+@node Exercises
+@subsection Exercises
+
+@itemize @bullet
+@item add the rating system
+
+Add a new slots to the book called ``rate'' and define a command
+@t{com-rate-book} that accepts one argument of type integer.
+
+@item implement sorting books on the shelf
+
+Define a command @code{com-sort-shelf} that accepts an argument of type
+@code{'(completion (:author :title :rating :unsorted))}.
+
+@item books taken from the shelf should still be visible
+
+After taking the book from the shelf keep the reference to it on the
+shelf, that is present the book but make it unavailable. The function
+@code{present} accepts a keyword argument @code{:sensitive}, use it to
+disable translators for the object.
+
+To show that the book is not available, wrap a call to @code{present} in
+@code{surrounding-output-with-border (stream :shape :crossout)}.
+
+@item add to the menu a command @code{com-switch-layout}
+
+This command should alternate between @code{default} and @code{onlyapp}
+layouts and should be available in the menu. The command should not be
+available in the command line.
+
+@end itemize
+
+@node Advanced concepts
+@section Advanced concepts
+
+@menu
+* Displaying output::
+* Editing input::
+* Using incremental redisplay::
+* Using presentation types::
+* Using views::
+* Using command tables::
+* Using menu bar::
+* Using completions::
+@end menu
+
+@node Displaying output
+@subsection Displaying output
+
+Although it is easy to imagine panes in terms of their appearance on
+screen, they are much richer: they are actually the series of
+operations that produces that appearance. They are not only the end
+product visible on a screen, but they contain all the step-by-step
+information that led to that representation.
+
+More precisely, @clim{} panes record the series of operations that
+generates an output.  This means that such a pane maintains a display
+list, consisting of a sequence of output records, ordered
+chronologically, from the first output record to be drawn to the last.
+
+This display list is used to fill in damaged areas of the pane, for
+instance as a result of the pane being partially or totally covered by
+other panes, and then having some or all of its area again becoming
+visible.  The output records of the display list that have some parts
+in common with the exposed area are partially or totally replayed (in
+chronological order) to redraw the contents of the area.
+
+An application can have a pane establish this display list in several
+fundamentally different ways, each more sophisticated:
+
+@table @asis
+@item Simple application
+Very simple applications have no internal data structure to keep track
+of application objects, and simply produce output to the pane from
+time to time as a result of running commands, occasionally perhaps
+erasing the pane and starting over.  Such applications typically use
+text or graphics output as a result of running commands.  @clim{}
+maintains the display list for the pane, and adds to the end of it,
+each time also producing the pixels that result from drawing the new
+output record.  If the pane uses scrolling (which it typically does),
+then @clim{} must determine the extent of the pane so as to update the
+scroll bar after each new output.
+
+@item Application with a static display function
+More complicated applications use a display function.  Before the
+display function is run, the existing display list is typically
+deleted, so that the purpose of the display function becomes to
+establish an entirely new display list.  The display function might
+for instance produce some kind of form to be filled in, and
+application commands can use text or graphics operations to fill in
+the form.  A game of tic-tac-toe could work this way, where the
+display function draws the board and commands draw shapes into the
+squares.
+
+@item Application with a dynamic display function
+Even more complicated applications might have some internal data
+structure that has a direct mapping to output, and commands simply
+modify this internal data structure.  In this case, the display
+function is run after each time around the command loop, because a
+command can have modified the internal data structure in some
+arbitrary ways.  Some such applications might simply want to delete
+the existing display list and produce a new one each time (to minimize
+flicker, double buffering could be used).  This is a very simple way
+of structuring an application, and entirely acceptable in many cases.
+Consider, for instance, a board game where pieces can be moved (as
+opposed to just added).  A very simple way of structuring such an
+application is to have an internal representation of the board, and to
+make the display function traverse this data structure and produce the
+complete output each time in the command loop.
+
+@item Application with an incremental static display function
+Some applications have very large internal data structures to be
+displayed, and it would cause a serious performance problem if the
+display list had to be computed from scratch each time around the
+command loop.  To solve this problem, @clim{} contains a feature called
+incremental redisplay.  It allows many of the output records to be kept
+from one iteration of the command loop to the next.  This can be done in
+two different ways.  The simplest way is for the application to keep the
+simple structure which consists of traversing the entire data structure
+each time, but at various points indicate to @clim{} that the output has
+not changed since last time, so as to avoid actually invoking the
+application code for computing it.  This is accomplished by the use of
+@t{updating-output}.  The advantage of @t{updating-output} is that the
+application logic remains straightforward, and it is up to @clim{} to do
+the hard work of recycling output records.  The disadvantage is that for
+some very demanding applications, this method might not be fast enough.
+
+@item Programmer does it all
+The other way is more complicated and requires the programmer to
+structure the application differently.  Essentially, the application has
+to keep track of the output records in the display list, and inform
+@clim{} about modifications to it.  The main disadvantage of this method
+is that the programmer must now write the application to keep track of
+the output records itself, as opposed to leaving it to @clim{}.
+@end table
+
+@node Editing input
+@subsection Editing input
+
+Between subsequent displays it is possible to interact with objects on
+the screen by using presentation translators.  One such interaction is
+editing input, most notably used in the interactor to accept commands.
+
+To start the input editor on the stream the programmer should use the
+macro @code{with-input-editing}. To provide interactive feedback to the
+user, they can display it inside @code{with-input-editor-typeout} --
+this macro creates an output area directly below the edited text. The
+typeout is automatically erased when we exit the input editing context.
+
+When the user wants to ensure a certain dynamic context for drawing on
+the input stream (for example add borders), they should use the argument
+@code{input-sensitizer}.
+
+Putting all that together:
+
+@lisp
+(defun draw-input (stream cont)
+  (surrounding-output-with-border (stream :background +light-steel-blue+
+                                          :outline-ink +black+
+                                          :line-thickness 2)
+    (funcall cont stream)))
+
+(defun try-editor ()
+  (let ((window (open-window-stream)))
+    (with-input-editing (window :input-sensitizer 'draw-input
+                                :initial-contents "some input")
+      (with-input-editor-typeout (window)
+        (format window "This is a typeout.")
+        (draw-rectangle* window 10 40 100 140 :ink +deep-pink+)))))
+
+(try-editor)
+@end lisp
+
+@ref{fig:fig-ie-first} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-ie-first
+@center @image{figures/usermanual-ie-first,5in,,Screenshot of input editing with typeout.}
+@caption{Screenshot of input editing with typeout.}
+@end float
+
+
+The input editing context plays well with calls to @code{accept}. When
+the input can't be correctly parsed into the requested type, then an
+appropriate parse error is printed in the typeout.
+
+@lisp
+(defun try-editor ()
+  (let ((window (open-window-stream)))
+    (with-input-editing (window)
+      (accept '((sequence integer) :separator #\,) :prompt "Type some integers."
+              :stream window))))
+
+(try-editor)
+@end lisp
+
+@ref{fig:fig-ie-accept} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-ie-accept
+@center @image{figures/usermanual-ie-accept,5in,,Screenshot of ACCEPT called inside the editing context.}
+@caption{Screenshot of ACCEPT called inside the editing context.}
+@end float
+
+The input editor works well also with completions (@xref{Using completions}).
+One example is when we accept a member type, but the following program
+will illustrate an explicit use of the operator:
+
+@lisp
+(defun try-editor ()
+  (let ((window (open-window-stream)))
+    (with-input-editing (window)
+      (completing-from-suggestions (window)
+        (loop for m in '("Jan" "Feb" "Mar" "Apr" "May" "Jun"
+                         "Jul" "Aug" "Sep" "Oct" "Nov" "Dec")
+              do (suggest m))))))
+
+(try-editor)
+@end lisp
+
+@ref{fig:fig-ie-complete} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-ie-complete
+@center @image{figures/usermanual-ie-complete,5in,,Screenshot of the completion inside the editing context.}
+@caption{Screenshot of the completion inside the editing context.}
+@end float
+
+To toggle the display of available completions in the typeout, issue a
+gesture @code{:possibilities} (by default @code{#\? :control}), and to
+complete input up to the next ambiguous point, issue a gesture
+@code{:complete} (by default @code{:tab}).
+
+When invoking the input editor from inside another input editing context
+(i.e. while reading the command), it is important to be aware of a
+dynamic environment - most notably accelerator gestures that may be
+handled by the external input context and escape the current editor (and
+close it).
+
+To avoid that, it is currently recommended to invoke the input editor
+when there is no other input editing context active -- for example from
+inside the command body. If it is invoked directly from the presentation
+translator, then the command is still being read, so we have two editing
+contexts.
+
+@node Using incremental redisplay
+@subsection Using incremental redisplay
+
+While the example in the previous section is a very simple way of
+structuring an application (let commands arbitrarily modify the data
+structure, and simply erase the pane and redisplay the structure after
+each iteration of the command loop), the visual result is not so great
+when many objects are to be displayed.  There is most often a noticeable
+flicker between the moment when the pane is cleared and the objects are
+drawn.  Sometimes this is inevitable (as when nearly all objects
+change), but most of the time, only an incremental modification has been
+made, and most of the objects are still in the same place as before.
+
+In simple toolkits, the application programmer would have to figure out
+what has changed since the previous display, and only display the
+differences.  @clim{} offers a mechanism called @emph{incremental
+redisplay}
+@cindex incremental redisplay
+that automates a large part of this task.  As we mentioned earlier,
+@clim{} captures output in the form of @emph{output records}.  The same
+mechanism is used to obtain incremental redisplay.
+
+To use incremental redisplay, client code remains structured in the
+simple way that was mention above: after each iteration of the command
+loop, the display function output the entire data structure as usual,
+except that it helps the incremental redisplay mechanism by telling @clim{}
+which piece of output corresponds to which piece of output during the
+previous iteration of the command loop.  It does this by giving some
+kind of @emph{unique identity} to some piece of output, and some means
+of indicating whether the contents of this output is @emph{the same} as
+it was last time.  With this information, the @clim{} incremental redisplay
+mechanism can figure out whether some output is new, has disappeared, or
+has been moved, compared to the previous iteration of the command loop.
+As with re-exposure, @clim{} guarantees that the result is identical to
+that which would have been obtained, had all the output records been
+output in order to a blank pane.
+
+The next example illustrates this idea.  It is a simple application that
+displays a fixed number (here 20) of lines, each line being a number.
+Here is the code:
+
+@lisp
+@include ex2c.lisp
+@end lisp
+
+We store the numbers in a slot called @slot{numbers} of the application
+frame.  However, we store each number in its own list.  This is a simple
+way to provide a unique identity for each number.  We could not use the
+number itself, because two numbers could be the same and the identities
+would not be unique.  Instead, we use the cons cell that store the
+number as the unique identity.  By using @t{:id-test #'eq} we inform
+@clim{} that it can figure out whether an output record is the same as one
+that was issued previous time by using the function @t{eq} to compare
+them.  But there is a second test that has to be verified, namely
+whether an output record that was issued last time has to be redisplayed
+or not.  That is the purpose of the cache-value.  Here we use the number
+itself as the cache value and @t{eql} as the test to determine whether
+the output is going to be the same as last time.
+
+For convenience, we display a @t{*} at the beginning of the current
+line, and we provide two commands @command{next} and @command{previous}
+to navigate between the lines.
+
+Notice that in the declaration of the pane in the application frame, we
+have given the option @t{:incremental-redisplay t}.  This informs @clim{}
+not to clear the pane after each command-loop iteration, but to keep the
+output records around and compare them to the new ones that are produced
+during the new iteration.
+
+@node Using presentation types
+@subsection Using presentation types
+@cindex presentation type
+
+@menu
+* What is a presentation type::
+* A simple example::
+@end menu
+
+@node What is a presentation type
+@subsubsection What is a presentation type
+
+The concept of @emph{presentation types} is central to @clim{}.  Client
+code can choose to output graphical or textual representations of
+application objects either as just graphics or text, or to associate
+such output with an arbitrary Common Lisp object and a presentation
+type.  The presentation type is not necessarily related to the idea
+Common Lisp might have of the underlying object.
+
+When a @clim{} command or some other client code requests an object (say as
+an argument) of a certain presentation type, the user of the application
+can satisfy the request by clicking on any visible output labeled with a
+compatible presentation type.  The command then receives the underlying
+Common Lisp object as a response to the request.
+
+@clim{} presentation types are usually distinct from Common Lisp types.
+The reason is that the Common Lisp type system, although very powerful,
+is not quite powerful enough to represent the kind of relationships
+between types that are required by @clim{}.  However, every Common Lisp
+class (except the built-in classes) is automatically a presentation
+type.
+
+A presentation type has a name, but can also have one or more
+@emph{parameters}.  Parameters of presentation types are typically used
+to restrict the type.  For instance, the presentation type @t{integer}
+takes as parameters the low and the high values of an interval.  Such
+parameters allow the application to restrict objects that become
+clickable in certain contexts, for instance if a date in the month of
+March is requested, only integers between 1 and 31 should be clickable.
+
+@node A simple example
+@subsubsection A simple example
+
+Consider the following example:
+
+@lisp
+@include ex3.lisp
+@end lisp
+
+In this application, we have two main panes, an application pane and an
+interactor pane.  The application pane is given the option
+@t{:display-time t} which means that it will not be erased before every
+iteration of the command loop.
+
+We have also defined two presentation types: @t{name-of-month} and
+@t{day-of-month}.  The @t{out} command uses
+@t{with-output-as-presentation} in order to associate some output, a
+presentation type, and an underlying object.  In this case, it will show
+the string ``March'' which is considered to be of presentation type
+@t{name-of-month} with the underlying object being the character string
+@t{"The third month"}.  It will also show the string ``fifteen'' which
+is considered to be of presentation type @t{day-of-month} with the
+underlying object being the number 15.  The argument @t{t} to
+@t{with-output-as-presentation} indicates that the stream to present on
+is @t{*standard-output*}.
+
+Thus, if the @t{out} command has been executed, and then the user types
+@samp{Get Date} in the interactor pane, the @t{get-date} command will
+try to acquire its arguments, the first of presentation type
+@t{name-of-month} and the second of type @t{day-of-month}.  At the first
+prompt, the user can click on the string @samp{March} but not on the
+string @samp{fifteen} in the application pane.  At the second prompt it
+is the string @samp{fifteen} that is clickable, whereas @samp{March} is
+not.
+
+The @t{get-date} command will acquire the underlying objects.  What is
+finally displayed (in the interactor pane, which is the standard input
+of the frame), is @samp{the 15 of The third month}.
+
+@node Using views
+@subsection Using views
+@cindex view
+@cindex views
+
+The @clim{} specification mentions a concept called a @emph{view}, and also
+lists a number of predefined views to be used in various different
+contexts.
+
+In this chapter we show how the @emph{view} concept can be used in some
+concrete programming examples.  In particular, we show how to use a
+single pane to show different views of the application data structure at
+different times.  To switch between the different views, we supply a set
+of commands that alter the @t{stream-default-view} feature of all @clim{}
+extended output streams.
+
+The example shown here has been stripped to a bare minimum in order to
+illustrate the important concepts.  A more complete version can be found
+in @file{examples/views.lisp} in the @mcclim{} source tree.
+
+Here is the example:
+
+@lisp
+@include views.lisp
+@end lisp
+
+The example shows a stripped-down example of a simple database of
+members of some organization.
+
+The main trick used in this example is the @t{display-main-pane}
+function that is declared to be the display function of the main pane in
+the application frame.  The @t{display-main-pane} function trampolines
+to a generic function called @t{display-pane-with-view}, and which takes
+an additional argument compared to the display functions of @clim{} panes.
+This additional argument is of type @class{view} which allows us to dispatch
+not only on the type of frame and the type of pane, but also on the type
+of the current default view.  In this example the view argument is
+simply taken from the default view of the pane.
+
+A possibility that is not obvious from reading the @clim{} specification
+is to have views that contain additional slots.  Our example defines two
+subclasses of the @clim{} @class{view} class, namely
+@class{members-view} and @class{person-view}.
+
+The first one of these does not contain any additional slots, and is
+used when a global view of the members of our organization is wanted.
+Since no instance-specific data is required in this view, we follow the
+idea of the examples of the @clim{} specification to instantiate a
+singleton of this class and store that singleton in the
+@t{stream-default-view} of our main pane whenever a global view of our
+organization is required.
+
+The @t{person-view} class, on the other hand, is used when we want a
+closer view of a single member of the organization.  This class
+therefore contains an additional slot which holds the particular person
+instance we are interested in.  The method on @t{display-pane-with-view}
+that specializes on @t{person-view} displays the data of the particular
+person that is contained in the view.
+
+To switch between the views, we provide two commands.  The command
+@t{com-show-all} simply changes the default view of the main pane to be
+the singleton instance of the @t{members-view} class.  The command
+@t{com-show-person} is more complicated.  It takes an argument of type
+person, creates an instance of the @t{person-view} class initialized
+with the person that was passed as an argument, and stores the instance
+as the default view of the main pane.
+
+@node Using command tables
+@subsection Using command tables
+
+@cindex command table
+@cindex command processing
+@cindex command tables
+
+
+A @emph{command table} is an object that is used to determine what
+commands are available in a particular context and the ways in which
+commands can be executed.
+
+Simple applications do not manage command tables explicitly.  A default
+command table is created as a result of a call to the macro
+@t{define-application-frame} and that command table has the same name as
+the application frame.
+
+Each command table has a @emph{name} and that @clim{} manages a global
+@emph{namespace} for command tables.
+
+@defun {@symbol{find-command-table,clim}} name &key (errorp t)
+This function returns the command table with the name @var{name}.  If
+there is no command table with that name, then what happens depends on
+the value of @var{errorp}.  If @var{errorp} is @emph{true}, then an
+error of type @class{command-table-not-found} is signaled.  If @var{errorp}
+is @emph{false}, otherwise @t{nil} is returned.
+@end defun
+
+@node Using menu bar
+@subsection Using menu bar
+
+@cindex menu bar
+
+@menu
+* Creating Menu bar::
+* Modifying Menu bar::
+@end menu
+
+Menu bar has become essential part of every GUI system, including
+@mcclim{}. Ideally, @mcclim{} should try to use the menu bar provided by
+host window system via @mcclim{} backends, but the current
+@t{clx-backend} doesn't supports native menu bars. That's why it has
+some quirks of its own, like you need to keep mouse button pressed
+while accessing the sub-menus.
+
+@node Creating Menu bar
+@subsubsection Creating Menu bar
+
+@mcclim{} makes creating menu bar quite easy.
+
+@lisp
+(clim:define-application-frame foo ()
+      ;; ...
+      (:menu-bar t)
+      ;; ...
+      )
+@end lisp
+
+The only argument for @t{:menu-bar} can be:
+@table @code
+@item T (default)
+@mcclim{} will provide the menu bar. Later, when you start defining
+commands, you can provide a @code{(:menu t)} argument to command
+definition that will add this command to menu bar.
+
+@item NIL
+@mcclim{} won't provide the menu bar.
+
+@item command-table
+If you provide a named command table as argument, that command table
+is used to provide the menu bar (@xref{Using command tables}).
+@end table
+
+@cindex Adding sub-menu to menu bar
+
+To add a sub-menu to menu bar, you need to change the type of
+menu-item from @t{:command} to @t{:menu} (which requires another
+@t{command-table} as argument) which is described in the next section.
+
+@node Modifying Menu bar
+@subsubsection Modifying Menu bar
+
+Menu bar can be changed anytime by changing @t{command-table}
+associated with the current @t{frame}.
+
+@lisp
+(setf (frame-command-table *application-frame*)
+      new-command-table)
+@end lisp
+
+Example above changes menu bar of @t{*application-frame*} by replacing
+current @t{command-table} (accessible with @t{frame-command-table}
+function) with @t{new-command-table}.
+
+@subsubheading Modifying menu items of command table
+
+@include fun-clim-add-menu-item-to-command-table.texi
+
+Function arguments:
+@table @var
+
+@item command-table
+Command table to which we want to add the menu item.
+
+@item string
+Name of the menu item as it will appear on the menu bar. Its character
+case is ignored e.g. you may give it @samp{file} or @samp{FILE} but it
+will appear as @samp{File}.
+
+@item type and value
+@var{type} can be one of @t{:command}, @t{:function}, @t{:menu} and
+@t{:divider}. Value of @var{value} depends on @var{type}:
+
+@table @code
+@item :command
+@var{value} must be a command or a cons of command name and its
+arguments. If you omit the arguments @mcclim{} will prompt for them.
+
+@item :function
+@var{value} must be a function having indefinite extent that, when
+called, returns a command.  The function must accept two arguments: the
+gesture (keyboard or mouse press event) and a @t{numeric argument}.
+
+@item :menu
+@var{value} must be another command table. This type is used to add
+sub-menus to the menu.
+
+@item :divider
+@var{value} is ignored and @var{string} is used as a divider
+string. Using @samp{|} as string will make it obvious to users that it is a
+divider.
+@end table
+
+@item documentation
+You can provide the documentation (for non-obvious menu items) which
+will be displayed on pointer-documentation pane (if you have one).
+
+@item after (default @t{:end})
+This determines where item will be inserted in the menu. The default
+is to add it to the end. Other values could be @t{:start}, @t{:sort}
+(add in alphabetical order) or @t{string} which is name of existing
+menu-item to add after it.
+
+@item keystroke
+If @var{keystroke} is supplied, it will be added to comand tables
+keystroke accelerator table. Value must be a keyboard gesture name
+e.g. @code{(:s :control)} for @kbd{Control + s}.
+
+@item text-style
+Either a text style spec or @t{NIL}. It is used to indicate that the
+command menu item should be drawn with the supplied text style in
+command menus.
+
+@item error-p
+If @t{T} and the item already exists in the menu, it signal a
+@class{command-already-present} error. If @t{NIL}, it will first remove
+the existing item and add the new item to the command-table.
+@end table
+
+To remove items from command table, the following function is used:
+
+@include fun-clim-remove-menu-item-from-command-table.texi
+
+Where @var{command-table} is command-table-designator and @var{string}
+is the menu item's name (it is case-insensitive). You can provide
+@code{:error-p nil} to suppress the error if item is not in the
+command-table.
+
+Note that both of the above functions @emph{do not} automatically
+update the menu bar. For that you need to replace the existing
+@t{frame-command-table} with the modified command table using
+@t{setf}. The typical way to do this is to use @t{let} to create a
+copy of @t{frame-command-table}, modify it and at the end call
+@t{setf} to replace the original.
+
+@node Using completions
+@subsection Using completions
+
+The function @code{complete-input} is responsible for completing input
+for CLIM streams. One of its arguments is a continuation that is
+responsible for producing completions based on the text typed so far.
+That continuation accepts the string and the completion action. A
+convenient way to make the continuation is to wrap @clim{} functions
+that implement generating possibilities.
+
+@lisp
+(defun try-completer ()
+  (let ((window (open-window-stream))
+        (symbols '()))
+    (do-external-symbols (s "CL")
+      (push s symbols))
+    (flet ((completer (string action)
+             (complete-from-possibilities string symbols '(#\-)
+                                          :action action
+                                          :name-key #'symbol-name
+                                          :value-key #'identity)))
+      (complete-input window #'completer :partial-completers '(#\-)))))
+
+(try-completer)
+@end lisp
+
+@ref{fig:fig-complete-first} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-complete-first
+@center @image{figures/usermanual-complete-first,5in,,Screenshot of the completion from possibilities.}
+@caption{Screenshot of the completion from possibilities.}
+@end float
+
+To understand the difference between variants of completion actions we
+need to consider, that input is often composed of text ``chunks'' with a
+partial delimiter. Such delimiter may be a dash in kebab-case names.
+Partial completers are accepted as an argument to @code{complete-input}.
+
+Available actions are:
+
+@itemize @bullet
+
+@item @code{:complete}
+
+Completes input ignoring partial delimiters. It is the most obvious
+string completion. For example, when completing against symbols in the
+package ``COMMON-LISP'':
+
+@itemize
+
+@item @code{with-i} -> @code{with-input-from-string}
+@item @code{wit} -> @code{with-}
+@item @code{w-i} -> @code{w-i}
+
+@end itemize
+
+In the first case the completion is successful and returns a completed
+string, a flag indicating the success and the object (a symbol).
+
+In the second case there are numerous symbols with the same prefix, so
+it is not possible to select one completion. The string is completed to
+the diverging point, and the flag indicating success is false.
+
+In the third case there are no completion candidates and the string is
+returned as is, and the flag indicating success is false.
+
+This type of completion is used, when the user attempts to activate the
+current input context, i.e by pressing @code{:newline}. In that case,
+when the completion is successful, or when @code{:allow-any-input} is
+true, then the function @code{complete-input} returns.
+
+@item @code{:complete-limited}
+
+This variant is used to complete the currently edited chunk of text,
+that is up to the partial delimiter.
+
+@itemize
+
+@item @code{with-i} -> @code{with-input}
+@item @code{wit} -> @code{with}
+@item @code{w-i} -> @code{w-i}
+
+@end itemize
+
+This type of completion is used, when the user issues the partial
+delimiter gesture, i.e by pressing @code{-}. In that case, first the
+completer finishes the current chunk, and then appends the partial
+delimiter at the position after the completion.
+
+For example when string so far is @code{wit}, and the user types
+@code{-}, then the resulting completion will be @code{with-}.  This
+operation does not activate the stream.
+
+@item @code{:complete-maximal}
+
+This variant is used to complete separately all edited chunks of text,
+that is each delimited part is treated separately:
+
+@itemize
+
+@item @code{with-i} -> @code{with-input-from-string}
+@item @code{wit} -> @code{with-}
+@item @code{w-i} -> @code{with-input-from-string}
+@item @code{t-w---s} -> @code{two-way-stream--stream}
+@item @code{t-w--i-s} -> @code{two-way-stream-input-stream}
+
+@end itemize
+
+This type of completion is used when the user explicitly requests the
+completion by using the @code{:complete} gesture (by default
+@code{:tab}).
+
+@item @code{:possibilities}
+
+Completions above try to find only a single matching result or the best
+matching common completion. This variant is used to present all
+available possibilities either as a convenient clickable set, or as a
+helpful reminder what is possible.
+
+@itemize
+
+@item @code{w-i} -> @emph{No matching possibilities}
+@item @code{two-} -> @code{TWO-WAY-STREAM-INPUT-STREAM}, @code{TWO-WAY-STREAM-OUTPUT-STREAM}
+
+@end itemize
+
+Note, that in the first example there are ``no maching possibilities'',
+but when the user issues @code{:complete} gesture, the completion will
+be succesful.
+
+This is under the assumption that default matcher is used that considers
+only prefixes. @mcclim{} has an extension that allows the user to
+customize matchers to use i.e a fuzzy completer. More on that later.
+
+@end itemize
+
+@ref{fig:fig-complete-wit} shows various types of completions.
+
+@float Figure,fig:fig-complete-wit
+@center @image{figures/usermanual-complete-wit,5in,,Screenshot of the completion variants.}
+@caption{Screenshot of the completion variants.}
+@end float
+
+@clim{} defines the completion substrate in a way where suggestions and
+matching are handled separately. Generators may be provided by the user
+by calling the function @code{complete-from-generator} with a callback
+function that suggests possibilities to the caller. Matching on the
+other hand has no specified customization interface.
+
+@mcclim{} defines an extension macro @code{with-complete-input-matcher}
+that accepts functions that perform matching a single chunk and for
+matching compound input (that is composed of multiple chunks). These
+functions are called with user input and with the suggested possibility,
+and return true when they match - otherwise they return @code{nil}.
+
+For convenience, we predefine the most common matchers. Also the
+compound matching function argument is optional, and it defaults to
+using the chunk matcher repeatedly.
+
+@lisp
+(defun try-completer ()
+  (let ((window (open-window-stream))
+        (symbols '()))
+    (do-external-symbols (s "CL")
+      (push s symbols))
+    (flet ((completer (string action)
+             (complete-from-possibilities string symbols '(#\-)
+                                          :action action
+                                          :name-key #'symbol-name
+                                          :value-key #'identity)))
+      (clime:with-complete-input-matcher (:fuzzy)
+       (complete-input window #'completer :partial-completers '(#\-))))))
+
+(try-completer)
+@end lisp
+
+Available predefined matchers are @code{:always}, @code{prefix},
+@code{:fuzzy} and @code{:apropos}.
+
+@c @node How-To Guides
+@c @section How-To Guides
+
+@c @node Case Studies
+@c @section Case Studies

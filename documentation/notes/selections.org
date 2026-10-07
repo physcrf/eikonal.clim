@@ -1,0 +1,571 @@
+#+author: Daniel Kochmański
+#+date: [2026-08-17 Mon]
+#+title: Selection protocol
+#+status: draft
+#+version: 0.0
+
+IMPORTANT this is still work in progress. The current implementation in core
+does not conform to this specification.
+
+* Introduction
+
+This protocol proposal replaces the ad-hoc synchronous protocol that was used in
+McCLIM until now. Its purpose is to be general enough to be cleanly mapped to
+existing clipboard implementations and to provide robust extension mechanism, so
+that sophisticated clients do not need to modify the backend:
+
+- present itself as asynchronous abstraction (subsumes synchronous clipboards)
+- specify a default list of formats that are expected to work (string)
+
+Currently this protocol does _not_ specify semantics for defining capabilities,
+managing permissions, negotiating transfer method, publishing multiple items,
+adding backpressure and size limits and (probably) more. These concerns are left
+for backends to figure out.
+
+* Backward compatibility
+
+Before this protocol, McCLIM had simpler protocol that boiled down to three
+functions:
+
+- PUBLISH-SELECTION
+- RELEASE-SELECTION
+- REQUEST-SELECTION
+
+These function interfaces are almost identical to before with one exception that
+REQUEST-SELECTION now accepts new keyword arguments TIMEOUT and ERRORPd. The
+client code can be left unchanged.
+
+* Formats and translators
+
+When an object is published or requested it may have multiple formats. For
+example text may be represented as plain text or may have additional styling. We
+distinguish lisp formats and port formats. For example:
+
+- lisp format :: STRING, DESIGN
+- wire format :: FOO-BACKEND:|text/plain|, #<class foo-backend:image>
+
+Notably lisp formats are not necessarily lisp object types. This protocol is
+designed to allow adding new formats without modifying the backend. This is
+achieved by specializing functions that translate values between lisp and wire
+formats:
+
+  PORT-MATERIALIZE-SELECTION PORT BOX SHEET LISP-OBJECT LISP-FORMAT WIRE-FORMAT
+
+    Translates LISP-OBJECT from LISP-FORMAT to WIRE-FORMAT. This function is
+    used when we send data. Returns two values: (WIRE-OBJECT WIRE-FORMAT). When
+    the second value is NIL, then the translation failed.
+
+  PORT-INTERNALIZE-SELECTION PORT BOX SHEET WIRE-OBJECT WIRE-FORMAT LISP-FORMAT
+
+    Translates WIRE-OBJECT from WIRE-FORMAT to LISP-FORMAT. This function is
+    used when we receive data. Returns two values: (LISP-OBJECT
+    LISP-FORMAT). When the second value is NIL, then the translation failed.
+
+Moreover when we publish an object that has multiple available lisp formats that
+may be served, we need to be able to tell a corresponding list of wire formats.
+Similarly, when we request an object, we want to map port-specific advertised
+wire formats to a list of formats understandable by the application. These
+ordered lists are not necessarily symmetrical.
+
+  PORT-LIST-SELECTION-WIRE-FORMATS PORT BOX SHEET LISP-FORMAT
+
+    Returns an ordered list of wire formats that have translators from
+    LISP-FORMAT.
+
+  PORT-LIST-SELECTION-LISP-FORMATS PORT BOX SHEET WIRE-FORMAT
+
+    Returns an ordered list of lisp formats that have translators from
+    WIRE-FORMAT.
+
+Finally, the following function defines equivalence of two formats:
+
+  PORT-SELECTION-FORMAT-EQUAL-P PORT BOX SHEET FORMAT-1 FORMAT-2
+
+Normative negotiation rules:
+
+1. Requested lisp-format order
+2. Published wire-format order
+3. On translation failure, try the next path
+
+** Predefined selection formats
+
+There are a few predefined formats to make cooperation easier that are
+designated by the following symbols:
+
+- STRING :: string representing text
+- T :: arbitrary lisp object
+
+Each backend should specialize STRING in PORT-INTERNALIZE-SELECTION and
+PORT-MATERIALIZE-SELECTION to match them with adequate backend formats.
+
+The format T is meaningful only in the selection boxes storing objects in the
+same image. Otherwise backends should treat this format as :UNSUPPORTED.
+
+When specifying selection formats, both backends and clients should use either
+symbols internal to their packages, or provide specializable objects. This is to
+ensure that there are no conflicts between toolkits and backends. No format can
+be named NIL.
+
+* Selection boxes
+
+Selections are published and requested from boxes, that is distinct clipboards
+denoted by names. Some predefined boxes have a default treatment:
+
+- :CLIPBOARD :: The clipboard holds a result of the last kill operation which
+  may be used in a yank operation.
+
+  When unavailable on the display server, it is implemented only in the local
+  image - then the selection box is local to the port.
+
+- :PRIMARY :: Primary selection on a display server. It contains selected
+  objects without explicit copy operation.
+
+  When unavailable on the display server, it is implemented only in the local
+  image - then the selection box is local to the port.
+
+- :SECONDARY :: Secondary selection on a display server. By default unused, but
+  applications may utilise it as a secondary selection that does not overwrite
+  the primary selection.
+
+  When unavailable on the display server, it is implemented only in the local
+  image - then the selection box is local to the port.
+
+There is also a special selection box that is implemented in all ports in the
+image that manages direct references to objects:
+
+- :LOCAL-SELECTION :: Active selection inside the image. This type of clipboard
+  is available regardless of the backend support and it is shared by all ports.
+
+Note that all port operations have an explicit BOX argument for specialization.
+This allows ports to add new box types.
+
+* Selection actions
+
+Selection actions are represented by instances of SELECTION-PUBLISH and
+SELECTION-REQUEST:
+
+  SELECTION-PUBLISH
+    SELECTION-SHEET    selection source
+    SELECTION-BOX      published box
+    SELECTION-TOKEN    backend-specific token (i.e a timestamp)
+    SELECTION-STATE    publish state (NIL, :PUBLISHED or :TERMINATED)
+    SELECTION-EVENT    the latest event pertaining the action
+    SELECTION-FORMATS  advertised lisp formats
+    SELECTION-VALUE    published object
+
+  SELECTION-REQUEST
+    SELECTION-SHEET    selection target
+    SELECTION-BOX      requested box
+    SELECTION-TOKEN    backend-specific token (i.e a timestamp)
+    SELECTION-STATE    request state (NIL, :REQUESTED or :TERMINATED)
+    SELECTION-EVENT    the latest event pertaining the action
+    SELECTION-FORMATS  requested lisp formats
+
+Reusing the same selection action in multiple publications and requests is
+forbidden - each object is its own handler compared with EQ.
+
+SELECTION-BOX is initially NIL and it is assigned to a box when the action is
+submitted. The value doesn't change afterwards (even after termination).
+
+SELECTION-TOKEN is a backend specific state initialized to NIL. The port may
+populate when the select is published, released or requested needed to complete
+the operation. Applications must not use this value. When the backend failed to
+obtain the token and operation can't be executed, an appropriate selection error
+should be signaled with SELECTION-FAILURE set to :BAD-CONTEXT.
+
+SELECTION-STATE is modified by the port. The backend must ensure that all
+transitions are atomic to prevent races. Newly created objects have state NIL,
+committed actions are either :PUBLISHED or :REQUESTED, and finally :TERMINATED.
+
+SELECTION-EVENT is modified by the port. It contains the latest event pertaining
+the action. Notably after termination it contains the terminating event.
+
+All selection actions are a subject of the following state transition:
+
+  unsubmitted(NIL) -> active(:PUBLISHED,:REQUESTED) -> finished(:TERMINATED)
+
+transitions are atomic and competing outcomes, when they lose the race, are
+discarded, thus the system observes only one terminal event. When the action
+fails synchronously (i.e double use), the state remains unchanged.
+
+* Conditions
+
+  SELECTION-ERROR
+    selection-failure
+    selection-cause
+
+A base condition type for all errors in this protocol.
+
+SELECTION-FAILURE contains the best-effort match of the issue to this set:
+
+- :NAUGHTY     :: the client did something naughty
+- :TIMEOUT     :: the timeout was reached
+- :ABORTED     :: the request was cancelled (default failure)
+- :STALLED     :: the request did not complete
+- :DENIED      :: the peer denied us the request
+- :LOCKED      :: the peer enforces exclusive access to clipboard
+- :TRANSLATE   :: the backend couldn't translate the object
+- :TERMINATE   :: the peer terminated the request
+- :DEGRAFTED   :: the sheet was degrafted
+- :TOO-LARGE   :: the backend refused because the selection is too big
+- :BAD-CONTEXT :: the backend doesn't have sufficent context
+- :UNSUPPORTED :: the backend could not handle the available request
+- :UNAVAILABLE :: the peer could not satisfy the request
+- :UNKNOWN     :: the failure happened due to an unspecified reason
+
+SELECTION-CAUSE contains the underlying condition, a message describing the
+problem.
+
+* PUBLISH protocol
+
+Only one publication may be published at the same time per box. Publishing a new
+overwrites the old one in the box. Release releases the publication only when
+the SELECTION-PUBLISH is in the selection box.
+
+  (PORT-PUBLISH-SELECTION PORT BOX SELECTION-PUBLISH)
+
+Publishes the object on the port. SELECTION-PUBLISH uniquely identifies the
+selection. Publishing the same object should signal SELECTION-PUBLISH-ERROR.
+
+  (PORT-RELEASE-SELECTION PORT BOX SELECTION-PUBLISH)
+
+Returns true only when the operation released a publication. If the publication
+was not inside the box, returns false.
+
+  SELECTION-CLEAR-EVENT
+    selection-publish
+
+This event must be distributed by the port when a third party client overwrites
+our selection on the display server.
+
+The same event must be synthesized when PORT-RELEASE-SELECTION succeeds and when
+PORT-PUBLISH-SELECTION replaces the existing selection.
+
+  SELECTION-PUBLISH-ERROR
+    selection-publish
+    selection-failure
+    selection-cause
+
+A condition signaled when publishing the object fails. Notably when the client
+tries to reuse the same SELECTION-PUBLISH multiple times.
+
+* REQUEST protocol
+
+Requests are cancellable and asynchronous. Timeouts are implemented by the
+synchronous wrapper.
+
+  (PORT-REQUEST-SELECTION PORT BOX SELECTION-REQUEST)
+  (PORT-CANCEL-SELECTION-REQUEST PORT BOX SELECTION-REQUEST &key failure cause)
+
+
+Requesting the same object should signal SELECTION-REQUEST-ERROR.
+
+The function PORT-CANCEL-SELECTION-REQUEST returns true if the cancellation was
+successful, otherwise it returns NIL when the request already terminated. When
+this function returns the request is in terminal state.
+
+The request will result in at most one of two events being dispatched:
+
+  SELECTION-PASTE-EVENT
+    selection-request
+    selection-value
+    selection-format
+
+  SELECTION-ABORT-EVENT
+    selection-request
+    selection-failure
+    selection-cause
+
+When cancellation is requested with PORT-CANCEL-SELECTION-REQUEST, it is still
+possible that the request was finished. In a case of such race:
+
+- request finished :: PORT-CANCEL-SELECTION-REQUEST returns false
+- cancel committed :: PORT-CANCEL-SELECTION-REQUEST returns true
+
+The same applies to timeouts - the first committed completion state wins. Every
+submitted request results in at most one terminal state and dispatched event.
+
+  SELECTION-REQUEST-ERROR
+    selection-request
+    selection-failure
+    selection-cause
+
+A condition signaled when requesting the object fails. Notably when the client
+tries to reuse the same SELECTION-REQUEST object multiple times, but also in
+synchronous requests in the simplified sheet API when the request can't be
+fulfilled.
+
+* Selection ownership
+
+External transfer requests for the publication capture its reference and use it
+to transfer data even if the publication is terminated afterwards, that is
+releasing the selection does not abort pending requests.
+
+When the sheet is degrafted the port must ensure that all publications owned by
+the sheet are released and all requests initiated for the sheet are aborted;
+backend decides whether preexisting remote requests are terminated or continued.
+
+* Simplified sheet API
+
+For convenience we provide sheet protocols that map directly to port protocols
+and provide additional convenience functions at the expense of some limitations.
+
+  PUBLISH-SELECTION sheet box object lisp-formats
+
+Constructs and puts the publication in the box. The backend formats to
+port-specific formats and advertises them. Returns SELECTION-PUBLISH instance
+that serves as an identity.
+
+  RELEASE-SELECTION sheet box selection-publish
+
+Removes the publication from the box. When the box does not contain the
+publication returns false.
+
+  REQUEST-SELECTION sheet box lisp-formats &key timeout errorp
+
+This is a synchronous operation that waits for the selection of one of the
+specified formats. This function must not block the event queue.
+
+On success this returns the requested object. On failure signals a condition
+SELECTION-REQUEST-ERROR when ERRORP is true and NIL otherwise.
+
+TIMEOUT is specified in seconds. The timeout begins when the request is
+submitted. Zero is allowed, but will succeed only when the selection box has
+immediately available data. Timeout must be a non-negative real number or NIL.
+When the timeout is NIL, then the function waits indefinitely.
+
+Implementation note: when the timeout is positive, this function will call
+PORT-CANCEL-SELECTION-REQUEST when we the deadline is reached.
+
+* Constructors
+
+  MAKE-SELECTION-PUBLISH (sheet value formats)
+  MAKE-SELECTION-REQUEST (sheet       formats)
+
+* Reference index
+
+Conditions
+
+  SELECTION-ERROR
+    SELECTION-PUBLISH-ERROR
+    SELECTION-REQUEST-ERROR
+
+Events
+
+  SELECTION-EVENT
+    SELECTION-CLEAR-EVENT
+    SELECTION-ABORT-EVENT
+    SELECTION-PASTE-EVENT
+
+Objects
+
+  SELECTION-ACTION
+    SELECTION-PUBLISH
+    SELECTION-REQUEST
+
+Port protocol
+
+  PORT-SELECTION-FORMAT-EQUAL-P
+  PORT-LIST-SELECTION-WIRE-FORMATS
+  PORT-LIST-SELECTION-LISP-FORMATS
+  PORT-INTERNALIZE-SELECTION
+  PORT-MATERIALIZE-SELECTION  
+
+  PORT-PUBLISH-SELECTION
+  PORT-RELEASE-SELECTION
+
+  PORT-REQUEST-SELECTION
+  PORT-CANCEL-SELECTION-REQUEST
+
+Sheet protocol (consumer API)
+
+  PUBLISH-SELECTION
+  RELEASE-SELECTION
+  REQUEST-SELECTION
+
+* Implementation notes (not normative)
+
+- The core system provides a default implementation of :LOCAL-SELECTION
+- All objects mentioned in this document have lisp definitions in core
+
+** Thread-safety model (McCLIM)
+
+Box and action (SELECTION-PUBLISH or SELECTION-REQUEST) contents are modified
+when:
+
+- sheet context :: publish-selection (may trigger release of an old selection)
+- sheet context :: release-selection
+- sheet context :: request-selection (when the box content is locally available)
+- sheet context :: sheet degrafted (releases sheet publications and requests)
+
+- port context :: ownership changed on the display server (notification)
+- port context :: data owned by us is being requested by the display server
+
+** Helper functions
+
+  COMPUTE-PUBLISHED-WIRE-FORMATS port box sheet lisp-formats
+
+    Computes a list of wire formats ready for advertising by the publisher. The
+    result preserves the specified order and removes duplicates.
+
+  COMPUTE-REQUESTED-WIRE-FORMATS port box sheet lisp-formats wire-formats
+
+    Computes a list of wire formats ready for requesting from the publisher. The
+    result preserves the specified order and removes duplicates. The second
+    argument WIRE-FORMATS is a list advertised by the publisher.
+
+** Selection tokens
+
+X11 clipboard requires ownership requests to provide a timestamp that is derived
+from the event that did trigger the selection (i.e a pointer click); that said
+X11 servers are robust to allow requesting fresh timestamps when it is absent.
+
+Wayland clipboard requires a serial number associated with the triggering event.
+It is not so nice to allow cold publications without the serial (unless you are
+a privigiled clipboard manager). It is discouraged to use unrelated serials, but
+I'd say that we should just store the serial of the last event for each mirror
+(not to be mistaken with wayland surface) and use it when it is convenient.
+
+Other clipboard abstractions doesn't seem to have such problems with ownership.
+
+* Future work (handwave-y v2)
+
+This protocol at the current version has limitations. This section discusses
+them and prescribes some behavior for backends, although it is not normative.
+It should be considered to be a discussion ground.
+
+  SELECTION-EVENT
+    SELECTION-CLEAR-EVENT ; terminating
+    SELECTION-ABORT-EVENT ; terminating
+    SELECTION-PASTE-EVENT ; terminating (one item / success)
+    SELECTION-CHUNK-EVENT ; streaming
+    SELECTION-ENTRY-EVENT ; multiitem
+    SELECTION-OMITT-EVENT ; multiitem / skipped
+    SELECTION-CLOSE-EVENT ; terminating
+
+** TODO Predefined types
+
+Currently backends are specified to always support STRING. We want to add
+graphics too, hence:
+
+- DESIGN :: design representing graphics
+
+DESIGN is deliberately vague that it subsumes regions, patterns and other
+graphical objects that may be unbounded. It is the responsibility of defined
+translators to test whether conversion is possible.
+
+** TODO Transfer modes
+
+Currently protocol supports only an immediate transfer mode. This section is
+left unfinished for the future protocol work.
+
+Backends are allowed to transparently construct immediate objects from other
+transfer modes or fail with a reason :UNSUPPORTED.
+
+- :IMMEDIATE :: the request is fulfilled with a single event
+- :STREAMING :: the request is fulfilled incrementally
+- :NATIVE-HANDLE :: the request is fulfilled using a backend-specific method
+
+When streaming, the backend should construct and manage a stream that reads from
+the wire. Backend should not collect unbounded amount of payload disregarding of
+the client speed. Implementing backpressure should not prevent cancellation,
+timeout and other control events from happening. Data parts should be
+distributed as SELECTION-CHUNK-EVENT until:
+
+- the client aborts the request :: SELECTION-ABORT-EVENT (state :aborted)
+- the server aborts the request :: SELECTION-ABORT-EVENT (state :terminate)
+- the communication is stalled  :: SELECTION-ABORT-EVENT (state :stalled)
+- the server closes the request :: SELECTION-CLOSE-EVENT (finishes request)
+- the server commits next CHUNK :: SELECTION-CHUNK-EVENT
+
+  SELECTION-CHUNK-EVENT
+    SELECTION-FORMAT
+    SELECTION-PARTS  ; block payload
+    SELECTION-FINAL  ; final-chunk-for-the-item-p
+    SELECTION-INDEX  ; item index (for single item 0)
+    SELECTION-COUNT  ; item count (for single item 1)
+
+New operators
+
+  PORT-MATERIALIZE-SELECTION-STREAM
+  PORT-INTERNALIZE-SELECTION-STREAM
+
+    Construct streaming translations.
+
+Helper function:
+
+  SELECTION-EVENT-ITEM-DONE-P event
+    ; selection-chunk-event -> (eql selection-final t)
+    ; selection-entry-event -> T
+
+** TODO Multiple items
+
+Currently the protocol operates always on a single item, although some systems
+provide an API that allows managing multiple items per selection. The main
+problem is that these systems vary with capabilities and negotiation strategies.
+That also complicates the specification.
+
+When the backend works with multi-item clipboards, it should try first request
+the first item in the box. When the negotiation or translation fails, it should
+try to fetch the second item etc until it runs out of options.
+
+New classes
+
+  SELECTION-ITEM
+    SELECTION-VALUE
+    SELECTION-FORMATS
+
+New events
+
+  SELECTION-ENTRY-EVENT
+    SELECTION-VALUE
+    SELECTION-FORMAT
+    SELECTION-INDEX  ; item index in sequence
+    SELECTION-COUNT  ; total number of items (or nil when unknown)
+
+New operators
+
+  MAKE-SELECTION-PUBLISH-ITEMS (sheet items)
+
+Publish a sequence of SELECTION-ITEM.
+
+  MAKE-SELECTION-REQUEST-ITEMS (sheet count formats)
+
+Request a sequence of at most COUNT items matching FORMATS. Items should be
+negotiated individually against supplied formats. When COUNT is NIL, then try to
+fetch all available items.
+
+- eligible item :: SELECTION-ENTRY-EVENT / SELECTION-CHUNK-EVENT
+- rejected item :: SELECTION-OMITT-EVENT
+
+After all items are precessed SELECTION-CLOSE-EVENT closes the request.
+
+Additionally, to detect port capabilities:
+
+  PORT-SELECTION-BOX-MAX-ITEMS PORT BOX
+    ; -> integer: maximum capacity
+    ; -> nil: unlimited 
+
+When we try to publish a selection with too many items, the backend must error
+with SELECTION-PUBLISH-ERROR. Backends are allowed to support only one item.
+
+In v2 we should mandate processing items serially from the client perspective to
+avoid headache with multiplexing and tracking states.
+
+** TODO Timeouts
+
+Currently we provide a simple mechanism in REQUEST-SELECTION that ensures that
+the request may have user-specified timeout. It is implemented by synthesizing
+the abort event. The second version of the protocol should incorporate backend
+semantics for specifying stallness, communication timeouts etc.
+
+** TODO Compatibility
+
+MAKE-SELECTION-PUBLISH SHEET VALUE FORMATS
+  -> MAKE-SELECTION-PUBLISH-ITEMS SHEET (make-selection-item value formats)
+
+MAKE-SELECTION-REQUEST SHEET FORMATS
+  -> MAKE-SELECTION-REQUEST-ITEMS SHEET 1 FORMATS 
+
+SELECTION-PASTE-EVENT is functionally equivalent to the pair
+SELECTION-ENTRY-EVENT and SELECTION-CLOSE-EVENT.

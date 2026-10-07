@@ -1,0 +1,170 @@
+;;; ---------------------------------------------------------------------------
+;;;   License: LGPL-2.1+ (See file 'Copyright' for details).
+;;; ---------------------------------------------------------------------------
+;;;
+;;;  (c) copyright 2026 Daniel Kochmański <daniel@turtleware.eu>
+;;;
+;;; ---------------------------------------------------------------------------
+;;;
+;;; Staging the frame for the render-based ports (:SDL2-SOFT and :SDL2-HW).
+;;;
+;;; The frame is drawn by the CLIM thread into the image of the mirror, while
+;;; it is presented by the SDL2 loop, i.e by another thread. The loop would
+;;; read the image at an arbitrary moment, and that includes the moment when a
+;;; sheet has been cleared but not redrawn yet - HANDLE-REPAINT of the
+;;; logic-cube example clears the whole sheet before it draws the cube, so
+;;; presenting such a frame makes the window flicker.
+;;;
+;;; To avoid this the frame is copied to a staging buffer when the output is
+;;; forced, i.e by the thread which draws it and when the frame is complete.
+;;; The loop uploads the staged frame to the presenter (a texture or a window
+;;; surface) instead of reading the image.
+
+(in-package #:eikonal.mcclim.sdl2)
+
+(defclass staging-mirror-mixin ()
+  ((staging-region
+    ;; NIL - the mirror has no frame at all (i.e the window is shown before
+    ;; the sheet geometry is allocated), +NOWHERE+ - there is nothing to
+    ;; upload, otherwise the region of the frame held by the buffer.
+    :initform nil
+    :accessor mirror-staging-region)
+   (staging-frame-size
+    ;; The size of the staged frame (a cons of the width and the height).
+    :initform nil
+    :accessor mirror-staging-frame-size)
+   (staging-pitch
+    ;; The amount of bytes per row of the staged region.
+    :initform 0
+    :accessor mirror-staging-pitch)
+   (staging-buffer
+    :initform nil
+    :accessor mirror-staging-buffer)
+   (staging-buffer-size
+    :initform 0
+    :accessor mirror-staging-buffer-size)
+   ;; The staging buffer is filled in by the drawing thread and it is read by
+   ;; the SDL2 thread.
+   (staging-lock
+    :initform (eikonal.clim.sys:make-lock "SDL2 staged frame")
+    :reader mirror-staging-lock)))
+
+(defgeneric mirror-frame-valid-p (mirror image)
+  (:documentation
+   "Does the presenter of MIRROR hold the frame of IMAGE already? When it does
+not then the whole frame must be captured (and uploaded)."))
+
+(defmethod mirror-frame-valid-p (mirror image)
+  (declare (ignore mirror image))
+  t)
+
+(defun ensure-staging-buffer (mirror size)
+  "Return a foreign buffer of at least SIZE bytes owned by MIRROR."
+  (declare (type fixnum size))
+  (when (> size (mirror-staging-buffer-size mirror))
+    (alx:when-let ((buffer (mirror-staging-buffer mirror)))
+      (cffi:foreign-free buffer))
+    (setf (mirror-staging-buffer mirror)
+          (cffi:foreign-alloc :uint32 :count (ceiling size 4))
+          (mirror-staging-buffer-size mirror) (* 4 (ceiling size 4))))
+  (mirror-staging-buffer mirror))
+
+(defun clip-region-to-image (image region)
+  "Return the rectangle (values X1 Y1 X2 Y2) of REGION clipped to the bounds of
+IMAGE, or NIL when the clipped region is empty."
+  ;; NOTE REGION may be +EVERYWHERE+, so it must be intersected with the image
+  ;; bounding rectangle before we ask for its bounding rectangle.
+  (with-bounding-rectangle* (x1 y1 x2 y2)
+      (region-intersection region (bounding-rectangle image))
+    (let ((x1 (max 0 (floor x1)))
+          (y1 (max 0 (floor y1)))
+          (x2 (min (pattern-width image) (ceiling x2)))
+          (y2 (min (pattern-height image) (ceiling y2))))
+      (when (and (plusp (- x2 x1)) (plusp (- y2 y1)))
+        (values x1 y1 x2 y2)))))
+
+(defun copy-image-region-to-buffer (image buffer x1 y1 x2 y2)
+  ;; The image is an instance of the type ARGB-PIXEL-ARRAY (a simple-array of
+  ;; (unsigned-byte 32)). The type is not exported from MCCLIM-RENDER.
+  (declare (type (simple-array (unsigned-byte 32) (* *)) image)
+           (type cffi:foreign-pointer buffer)
+           (type fixnum x1 y1 x2 y2)
+           (optimize (speed 3) (safety 1)))
+  (loop with pitch = (* 4 (- x2 x1))
+        for y of-type fixnum from y1 below y2
+        for row of-type fixnum = (* pitch (- y y1))
+        do (loop for x of-type fixnum from x1 below x2
+                 for offset of-type fixnum = row then (+ offset 4)
+                 do (setf (cffi:mem-ref buffer :uint32 offset)
+                          (aref image y x)))))
+
+(defun capture-image-region (mirror image x1 y1 x2 y2)
+  "Copy the pixels of the rectangle X1 Y1 X2 Y2 of IMAGE to the staging buffer
+of MIRROR and return the region of the copied pixels."
+  (let* ((pitch (* 4 (- x2 x1)))
+         (height (- y2 y1))
+         (buffer (ensure-staging-buffer mirror (* pitch height))))
+    (copy-image-region-to-buffer (pattern-array image) buffer x1 y1 x2 y2)
+    (setf (mirror-staging-pitch mirror) pitch)
+    (make-bounding-rectangle x1 y1 x2 y2)))
+
+(defun %stage-frame (mirror image region)
+  "Copy REGION of IMAGE to the staging buffer of MIRROR. The staging lock must
+be held by the caller."
+  (multiple-value-bind (x1 y1 x2 y2) (clip-region-to-image image region)
+    (setf (mirror-staging-region mirror)
+          (if x1 (capture-image-region mirror image x1 y1 x2 y2) +nowhere+)
+          (mirror-staging-frame-size mirror)
+          (cons (pattern-width image) (pattern-height image)))
+    t))
+
+(defun stage-frame (mirror image region)
+  "Copy REGION of IMAGE to the staging buffer of MIRROR and record it as the
+staged frame. A caller which asserts that the frame is complete may use this
+function instead of CAPTURE-MIRROR-FRAME (i.e the test suite does)."
+  (eikonal.clim.sys:with-lock-held ((mirror-staging-lock mirror))
+    (%stage-frame mirror image region)))
+
+(defun staged-whole-frame-p (mirror)
+  "Does the staged region cover the whole staged frame? When it does not, then
+the staged buffer can't be used to repaint a whole window (i.e after the
+presenter has been reallocated and the frame must be uploaded in full)."
+  (let ((region (mirror-staging-region mirror))
+        (size (mirror-staging-frame-size mirror)))
+    (and size
+         (regionp region)
+         (not (region-equal region +nowhere+))
+         (with-bounding-rectangle* (x1 y1 x2 y2) region
+           (and (<= x1 0) (<= y1 0)
+                (>= (ceiling x2) (car size))
+                (>= (ceiling y2) (cdr size)))))))
+
+(defun capture-mirror-frame (mirror)
+  "Capture the frame of MIRROR to its staging buffer. This must be called by
+the thread which draws the frame (i.e the CLIM thread) when the output is
+forced - the frame is complete at that moment.
+
+Returns T when the presenter has a frame to present."
+  (eikonal.clim.sys:with-lock-held ((mirror-staging-lock mirror))
+    (eikonal.mcclim.render:with-image-locked (mirror)
+      (let* ((image (eikonal.mcclim.render:image-mirror-image mirror))
+             (dirty (eikonal.mcclim.render:image-dirty-region mirror))
+             (fresh (and image (not (mirror-frame-valid-p mirror image)))))
+        (cond
+          ((null image)
+           ;; The window is shown (and repainted by the window manager) before
+           ;; the sheet geometry is allocated, so there may be no frame at all.
+           (setf (mirror-staging-region mirror) nil
+                 (mirror-staging-frame-size mirror) nil)
+           t)
+          ((and (region-equal dirty +nowhere+) (not fresh))
+           ;; The presenter holds the frame already.
+           nil)
+          (t
+           ;; When the presenter holds no valid frame, then the whole window
+           ;; must be repainted, so the whole frame is captured.
+           ;; The dirty region is cleared only after the frame has been
+           ;; staged: when staging fails (i.e the buffer can't be allocated)
+           ;; then the region must be preserved so the frame is repainted.
+           (prog1 (%stage-frame mirror image (if fresh +everywhere+ dirty))
+             (setf (eikonal.mcclim.render:image-dirty-region mirror) +nowhere+))))))))

@@ -1,0 +1,618 @@
+@node Extensions
+@chapter Extensions
+
+@menu
+* Frame redefinition semantics::
+* Frame and sheet icons::
+* Frame and sheet names::
+* Frame and sheet shrinking::
+* Frame command table change::
+* Extended text formatting::
+* Extended blank area presentation type::
+* Tab Layout::
+* Fonts and Extended Text Styles::
+* Raster Images::
+* Drawing backends::
+* Additional arguments to drawing functions::
+* Gestures and Gesture Names extensions::
+@end menu
+
+@node Frame redefinition semantics
+@section Frame redefinition semantics
+
+By default when the application frame class is redefined with the
+macro @code{clim:define-application-frame} panes and layouts of the
+existing instances are not changed. To update the frame programmer
+must call the function @code{reinitialize-instance}. The function may
+be called on a running frame ouside of its event loop.
+
+@mcclim{} extends the macro @code{clim:define-application-frame} to
+update existing frames automatically when the new option
+@code{:reinitialize-frames} is not @code{nil}. Instances are updated
+by defining a method @code{update-instance-for-redefined-class :after}
+and making all instances obsolete. Then a slot of each adopted frame
+is read to trigger the update without delay.
+
+@itemize @bullet
+@item
+When the option is @code{nil} (a default) then nothing happens.
+
+@item
+When the option is @code{t} then all instances are updated by calling
+on them the function @code{reinitialize-instance} (running frames are
+updated immedietely and the reset whenever the implementation chose to
+call the function @code{update-instance-for-redefined-class}).
+
+@item
+When the option is a plist then additionally this plist is prepended
+to initargs applied to the function @code{reinitialize-instance}.
+@end itemize
+
+The following initargs when present in the class definition are
+applied to @code{reinitialize-instance}: @code{:current-layout},
+@code{:pretty-name}, @code{:icon}, @code{:command-table},
+@code{:menu-bar} and @code{:pointer-documentation}. For example:
+
+@lisp
+(define-application-frame example-frame ()
+  ((xxx :initarg :xxx :reader xxx))
+  (:panes (i :interactor)
+          (y :push-button :label "BAMasdf  DIM DOM"))
+  (:layouts (l1 (vertically () i y))
+            (l2 (vertically () y)))
+  (:pointer-documentation t)
+  (:current-layout l2)
+  (:pretty-name "hellobo")
+  (:reinitialize-frames :pretty-name "foo" :xxx 15))
+@end lisp
+
+After compiling the above form all instances of the class
+example-frame will be reinitialized with:
+
+@example
+(reinitialize-instance instance :pretty-name "foo"
+                                :xxx 15
+                                :current-layout 'l2
+                                :pretty-name "hellobo"
+                                :pointer-documentation T)
+@end example
+
+@node Frame and sheet icons
+@section Frame and sheet icons
+
+According to the @clim{} specification, an icon can be defined for an
+application frame class using the @initarg{:icon} initarg of the
+@fmacro{define-application-frame} macro.  @mcclim{} extends this design to
+top-level sheets and adds
+
+@include docstrings/fun-clim-extensions-sheet-icon.texi
+@include docstrings/fun-clim-extensions-setf-sheet-icon.texi
+@include docstrings/fun-clim-extensions-frame-icon.texi
+@include docstrings/fun-clim-extensions-setf-frame-icon.texi
+@include docstrings/fun-clim-extensions-note-frame-icon-changed.texi
+
+@node Frame and sheet names
+@section Frame and sheet names
+
+According to the @clim{} specification, a frame has a name and a pretty
+name the latter of which can be changed. @mcclim{} extends this design to
+top-level sheets in form of the following protocol:
+
+@include docstrings/fun-clim-extensions-sheet-name.texi
+@include docstrings/fun-clim-extensions-sheet-pretty-name.texi
+@include docstrings/fun-clim-extensions-setf-sheet-pretty-name.texi
+
+The class @class{clim-extensions:top-level-sheet-mixin} can be added as a
+superclass to sheet classes that implement the above protocol. Otherwise
+default methods on @code{clim-extensions:sheet-name} and
+@code{clim-extensions:sheet-pretty-name} return @t{nil} and @t{"(Unnamed
+sheet)"} respectively.
+
+Furthermore @mcclim{} provides a way for clients to be notified when the
+pretty name of a frame changes:
+
+@include docstrings/fun-clim-extensions-note-frame-pretty-name-changed.texi
+
+@node Frame and sheet shrinking
+@section Frame and sheet shrinking
+
+According to the @clim{} specification, a frame may be shrunk the
+function @func{shrink-frame}. This operation disables a top-level
+sheet by minimizing it.
+
+@mcclim{} extends this design to top-level sheets and ports in form of
+the following protocol:
+
+@include docstrings/fun-clim-extensions-shrink-sheet.texi
+@include docstrings/fun-clim-backend-shrink-mirror.texi
+
+@node Frame command table change
+@section Frame command table change
+
+When the command table is changed this may result in necessity to
+change the menu. Menu is managed by the frame manager so @mcclim{}
+adds the appropriate notification protocol.
+
+@include docstrings/fun-clim-extensions-note-frame-command-table-changed.texi
+
+@node Extended text formatting
+@section Extended text formatting
+
+@code{standard-extended-output-stream} has been extended by protocols
+complementary to already defined ones. Some were clearly missing given
+how it is specified - like margins and word wrap. Some are useful in
+contemporary text displaying applications like text direction and
+alignment.
+
+@subsection Page abstraction
+
+@anchor{Function clime:page-initial-position}
+@anchor{Function clime:page-final-position}
+@deffn {Function} {@symbol{page-initial-position,clime}} stream
+@deffnx {Function} {@symbol{page-final-position,clime}} stream
+Both functions return two values, x and y coordinates of the respective
+position.  Initial position is where the cursor is placed on a fresh
+page, and the final position is where the cursor is placed right before
+the page ends.  Coordinates depend on current margins and text
+alignment.
+@end deffn
+
+@anchor{Function clime:stream-page-region}
+@deffn {Function} {@symbol{stream-page-region,clime}} stream
+This function returns a region which corresponds to the stream page
+format.  This region corresponds the stream margins.
+@end deffn
+
+@anchor{Macro clime:with-temporary-margins}
+@deffn {Macro} {@symbol{with-temporary-margins,clime}} (stream &key (move-cursor t) left right top bottom) &body body
+Execute @var{body} in a dynamic environment where @var{stream}'s
+margins are augmented with @var{left}, @var{right}, @var{top} and
+@var{bottom}.  Not all margins have to be specified.  If they are not
+current margin values are taken as defaults.
+
+Each margin must be in one of following formats: @code{(:relative
+@var{space})} or @code{(:absolute @var{space})}.  @var{space} may be
+specified as for @code{:x-spacing} and @code{:y-spacing} for horizontal
+and vertical margins accordingly.  If a margin is ``absolute'' then it
+corresponds to its exact placement in stream coordinates.  ``relative''
+margins are relative to the stream viewport region.
+
+If the Boolean @var{move-cursor} is @code{T} then the cursor is left
+where it was placed after the last operation.  Otherwise upon completion
+of @var{body}, the cursor position is restored to its previous value.
+
+Programmers using @code{clime:with-temporary-margins} should begin
+@var{body} with a call to the function
+@code{clim:stream-set-cursor-position} which will set the cursor to
+@code{clime:page-initial-position}.
+@end deffn
+
+@subsection FILLING-OUTPUT extension
+
+The macro @code{clim:filling-output} behaves the same as before with a
+few additions:
+
+@code{:after-line-break-subsequent} is complementary to
+@code{:after-line-break-initially}, it decides whether
+@code{:after-line-break} is printed for lines after the first
+break.  It defaults to @code{T}.
+
+@code{:after-line-break-composed} decides whether
+@code{after-line-break} from the external @code{filling-output} should
+be called as well (defaults to @code{T}).
+
+@code{:after-line-break} may be a string or a function accepting two
+arguments: a stream and a flag indicating whether it is a soft newline
+or not.  The function will be executed conditionally depending on values
+of @code{:after-line-break-initially} and
+@code{:after-line-break-subsequent} flags.
+
+The macro preserves a @code{text-style}, @code{ink} and indentation from
+state in which it was invoked.  That means in particular that
+@code{indenting-output} may be called from inside @code{filling-output}
+and @code{after-line-break} will be printed without this indent.
+
+@node Extended blank area presentation type
+@section Extended blank area presentation type
+
+@cindex blank area
+
+@clim{} specifies @code{clim:blank-area} as a special presentation type
+that represents places at which no other presentation is applicable
+given the current input context.  The value of
+@code{clim:*null-presentation*} is specified to a presentation instance
+with presentation type @code{clim:blank-area}.  The specification
+implies that there is only one such instance.  @mcclim{} slightly
+deviates from this by
+@enumerate
+@item
+allowing multiple presentation instances with presentation type
+@code{clim:blank-area}.
+
+@item
+adding keyword parameters to the @code{clim:blank-area} presentation
+type: @code{&key sheet region}.
+@end enumerate
+When the system constructs a presentation instance with presentation
+type @code{clim:blank-area} for a pointer motion or click at position
+(@var{x},@var{y}) on sheet @var{sheet}:
+@itemize
+@item
+The object of the presentation instance is a pointer event with sheet
+@var{sheet} and position (@var{x},@var{y}).
+
+@item
+The value of the @code{sheet} presentation type parameter is
+@var{sheet}.
+
+@item
+The value of the @code{region} presentation type parameter is a
+@code{clim:point} instance with position (@var{x},@var{y}).
+@end itemize
+
+The subtype relation for @code{clim:blank-area} presentation types with
+supplied parameters is based on the sheet matching if supplied and the
+region of the subtype being contained in the region of the supertype if
+supplied.
+
+@node Tab Layout
+@section Tab Layout
+
+The tab layout is a composite pane arranging its children so that
+exactly one child is visible at any time, with a row of buttons
+allowing the user to choose between them.
+
+See also the @file{tabdemo.lisp} example code located under
+@file{Examples} in the @mcclim{} distribution.  It can be started using
+@code{(clim-demo:demodemo)}.
+
+@include class-clim-tab-layout-tab-layout.texi
+@include class-clim-tab-layout-tab-layout-pane.texi
+@include class-clim-tab-layout-tab-page.texi
+@include macro-clim-tab-layout-with-tab-layout.texi
+
+@include fun-clim-tab-layout-tab-layout-pages.texi
+
+@include fun-clim-tab-layout-tab-page-tab-layout.texi
+@include fun-clim-tab-layout-tab-page-title.texi
+@include fun-clim-tab-layout-tab-page-pane.texi
+@include fun-clim-tab-layout-tab-page-presentation-type.texi
+@include fun-clim-tab-layout-tab-page-drawing-options.texi
+
+@include fun-clim-tab-layout-add-page.texi
+@include fun-clim-tab-layout-remove-page.texi
+@include fun-clim-tab-layout-tab-layout-enabled-page.texi
+@include fun-clim-tab-layout-sheet-to-page.texi
+@include fun-clim-tab-layout-find-tab-page-named.texi
+@include fun-clim-tab-layout-switch-to-page.texi
+@include fun-clim-tab-layout-remove-page-named.texi
+
+@include fun-clim-tab-layout-note-tab-page-changed.texi
+
+@c com-switch-to-tab-page
+@c com-remove-tab-page
+
+@node Fonts and Extended Text Styles
+@section Fonts and Extended Text Styles
+
+@menu
+* Extended Text Styles::
+* Listing Fonts::
+@end menu
+
+@node Extended Text Styles
+@subsection Extended Text Styles
+
+@mcclim{} extends the legal values for the @cl{family} and @cl{face}
+arguments to @cl{make-text-style} to include strings (in additional to
+the portable keyword symbols), as permitted by the @clim{} spec, section
+11.1.
+
+Each backend defines its own specific syntax for these family and face
+names.
+
+The CLX backend maps the text style family to the X font's
+@emph{foundry} and @emph{family} values, separated by a dash.  The
+face is mapped to @emph{weight} and @emph{slant} in the same way.  For
+example, the following form creates a text style for
+@emph{-misc-fixed-bold-r-*-*-18-*-*-*-*-*-*-*}:
+
+@lisp
+(make-text-style "misc-fixed" "bold-r" 18)
+@end lisp
+
+In the GTK backend, the text style family and face are used directly
+as the Pango font family and face name.  Please refer to Pango
+documentation for details on the syntax of face names.  Example:
+
+@lisp
+(make-text-style "Bitstream Vera Sans" "Bold Oblique" 54)
+@end lisp
+
+@node Listing Fonts
+@subsection Listing Fonts
+
+@mcclim{}'s font listing functions allow applications to list all
+available fonts available on a @class{port} and create text style
+instances for them.
+
+Example:
+
+@lisp
+* (find "Bitstream Vera Sans Mono"
+        (clim-extensions:port-all-font-families (clim:find-port))
+        :key #'clim-extensions:font-family-name
+        :test #'equal)
+#<CLIM-GTKAIRO::PANGO-FONT-FAMILY Bitstream Vera Sans Mono>
+
+* (clim-extensions:font-family-all-faces *)
+(#<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Bold>
+ #<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Bold Oblique>
+ #<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Oblique>
+ #<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Roman>)
+
+* (clim-extensions:font-face-scalable-p (car *))
+T
+
+* (clim-extensions:font-face-text-style (car **) 50)
+#<CLIM:STANDARD-TEXT-STYLE "Bitstream Vera Sans Mono" "Bold" 50>
+@end lisp
+
+@include class-clim-extensions-font-family.texi
+@include class-clim-extensions-font-face.texi
+
+@include fun-clim-extensions-port-all-font-families.texi
+
+@include fun-clim-extensions-font-family-name.texi
+@include fun-clim-extensions-font-family-port.texi
+@include fun-clim-extensions-font-family-all-faces.texi
+
+@include fun-clim-extensions-font-face-name.texi
+@include fun-clim-extensions-font-face-family.texi
+@include fun-clim-extensions-font-face-all-sizes.texi
+@include fun-clim-extensions-font-face-text-style.texi
+
+@node Raster Images
+@section Raster Images
+
+This extension has the goal to provide a fast and flexible way to
+display images in the screen. An image is a rectangular object and is
+represented as a rectangular pattern and follows pattern
+protocol. Pixel values are represented as 32-bit RGBA numbers.
+
+collapse-pattern
+make-pattern-from-bitmap-file
+
+define-bitmap-file-reader
+define-bitmap-file-writer
+bitmap-format-supported-p
+bitmap-output-supported-p
+read-bitmap-file
+write-bitmap-file
+
+Images are read with @code{read-bitmap-file}.
+Images are wrote with @code{write-bitmap-file}.
+
+Images are created with @code{make-image}.
+Images are cloned with @code{clone-image}.
+Images are copied with @code{copy-image}.
+Images are blended with @code{blend-image}.
+Images are filled with @code{fill-image}.
+
+Operations having source and destination image as arguments may use
+the same image without copying it.
+
+To draw an image use @code{draw-pattern*} or @code{draw-design}. Image
+may be also used as an ink in other drawing functions.
+
+@node Drawing backends
+@section Drawing backends
+
+@clim{} specification defines a macro
+@code{with-output-to-postscript-stream} that is used to create a
+backend including a medium that implements:
+
+@itemize @bullet
+@item @clim's medium protocol, and
+@item @clim's output stream protocol.
+@end itemize
+
+@mcclim{} generalizes this operator by defining a macro and a
+specializable generic function:
+
+@anchor{Macro clime:with-output-to-drawing-stream}
+@anchor{Generic Function clime:invoke-with-output-to-drawing-stream}
+@deffn {Macro} {@symbol{with-output-to-drawing-stream,clime}} (stream-var backend destination &rest options) &body body
+@deffnx {Generic Function} {@symbol{invoke-with-output-to-drawing-stream,clime}} (continuation backend destination &rest options)
+
+Within @code{body}, @code{stream-var} is bound to a stream that implements the
+output protocols so it is suitable as a stream or medium argument to any @clim{}
+output utility, such as @code{draw-line*} or @code{write-string}.
+
+The value of @code{backend} must be a server path that is a suitable argument to
+the function @code{find-port}, for example @code{:ps} or @code{niL}.
+
+The value of @code{options} depends on the actual backend and allows to specify
+the backend-specific options (for example @code{:width} and @code{:height}).
+
+@end deffn
+
+@subsection Interactive backend as a medium
+
+When the macro is used with an interactive backend then the default method opens
+a window stream with @code{open-window-stream}. @code{options} are as for this
+function except for that the @code{:port} keyword parameter is supplied by the
+default method.
+
+The only valid value of @code{destination} in this default method is @code{nil}.
+
+@subsection PostScript
+
+This backend symbol designator is @code{:ps}.
+
+Valid values of @code{destination} are:
+
+@itemize @bullet
+@item a string or a pathname denoting the file to create
+@item a character or a binary output stream the file contents will be written to
+@end itemize
+
+This backend accepts the following @code{options}:
+
+@itemize @bullet
+@item device-type
+@item orientation
+@item multi-page
+@item scale-to-fit
+@item header-comments
+@c @item paper-size -- mentioned in the comment as ``missing''
+@end itemize
+
+@subsection PDF
+
+This backend symbol designator is @code{:pdf}.
+
+Valid values of @code{destination} are:
+
+@itemize @bullet
+@item a string or a pathname denoting the file to create
+@item a binary output stream the file contents will be written to
+@end itemize
+
+This backends accepts the same set of options as the PostScript backend.
+
+@subsection SVG
+
+This backend symbol designator is @code{:svg}. To make this backend
+available load the system @code{"mcclim-svg"}.
+
+Valid values of @code{destination} are:
+
+@itemize @bullet
+@item a string or a pathname denoting the file to create
+@item an output stream the file contents will be written to
+@end itemize
+
+This backend accepts the following @code{options}:
+
+@itemize @bullet
+@item scale-to-fit - scale and move graphics so they fill whole viewport
+@item width - width in @code{:units} units, defaults to @code{:compute}
+@item height - height in @code{:units} units, defaults to @code{:compute}
+@item dpi - density used to calculate device units, defaults to @code{96}
+@item units - graft units, defaults to @code{:device}
+@item orientation - graft orientation, defaults to @code{:default}
+@item preview - opens the file with xdg-open
+@end itemize
+
+@subsection RasterImage
+
+This backend symbol designator is @code{:raster}.
+
+Valid values of @code{destination} are:
+
+@itemize @bullet
+@item a string or a pathname
+@item a binary output stream
+@item a keyword :pattern
+@end itemize
+
+This backend accepts the following @code{options}:
+
+@itemize @bullet
+@item width  - defaults to :compute
+@item height - defaults to :compute
+@item format - output format (unless implicit from the destination)
+@item target - when the destination is :pattern, then try to reuse the target
+@item recording-p - when true, then the second returned value is the history
+@end itemize
+
+@code{format} is a symbol that names the type of the image. Valid values are
+@code{:png}, @code{:jpg}, @code{:jpeg}, @code{tiff}, @code{tif}, @code{gif},
+@code{pbm}, @code{pgm}, and @code{ppm}. Its default value is @code{:png}.
+
+@subsection Adding new backends
+
+Describe here howe to specialize @code{invoke-with-output-to-drawing-stream}.
+
+@node Additional arguments to drawing functions
+@section Additional arguments to drawing functions
+
+Functions @code{draw-arrow} and @code{draw-arrow*} can take a
+@code{:head-filled} keyword argument, which is a generalized boolean,
+and is false by default.  If true, any arrow heads are filled in;
+otherwise, they are drawn as lines.
+
+@c FIXME document wildcard specifications like (:KEYBOARD T T)
+@node Gestures and Gesture Names extensions
+@section Gestures and Gesture Names extensions
+
+@mcclim{} extends the set of gesture types and specs with the following:
+
+@itemize
+
+@item @code{:pointer-button}
+
+This gesture type is the same but the set of allowed buttons is extended
+with: @code{(member :wheel-up :wheel-down :wheel-left :wheel-right)}.
+When the user scrolls the pointer then the backend will send events
+matching types: @code{:pointer-scroll}, @code{:pointer-button-press} and
+@code{:ponter-button-release}.
+
+@item @code{:pointer-motion}
+
+This gesture type will match all pointer-motion events. The gesture spec
+accepts the same set of buttons as the @code{:pointer-button} but it may
+be a list. For example:
+
+@lisp
+(define-gesture-name whoosh :pointer-motion ((:left :right) :control))
+@end lisp
+
+@item @code{:pointer-scroll}
+
+This gesture type will match the scroll events. The gesture spec is
+similar to @code{:pointer-button}, but the name of a pointer button is
+of type @code{(member :wheel-up :wheel-down :wheel-left :wheel-right)}.
+
+@item @code{:timer}
+
+This gesture type will match the timer events. The gesture spec is a
+keyword that is the timer event qualifier to distinguish them.
+
+@lisp
+(define-gesture-name cookie :timer :cookie)
+(define-gesture-name school :timer :school)
+
+;;; cookie in 20s!
+(schedule-timer-event my-sheet :cookie 20)
+;;; school in 2 hours!
+(schedule-timer-event my-sheet :school (* 2 60 60))
+@end lisp
+
+@item @code{:indirect}
+
+This gesture type will match other gesture names. It is possible to
+create ``group'' gestures and configurable gesture sets for different
+programs.
+
+@lisp
+(defun use-wsad ()
+  (define-gesture-name move-north :indirect wsad-up)
+  (define-gesture-name move-south :indirect wsad-down)
+  (define-gesture-name move-west  :indirect wsad-left)
+  (define-gesture-name move-east  :indirect wsad-right))
+
+(defun use-arrows ()
+  (define-gesture-name move-north :indirect arrow-up)
+  (define-gesture-name move-south :indirect arrow-down)
+  (define-gesture-name move-west  :indirect arrow-left)
+  (define-gesture-name move-east  :indirect arrow-right))
+
+(define-gesture movement-group :indirect move-north :unique t)
+(define-gesture movement-group :indirect move-south :unique nil)
+(define-gesture movement-group :indirect move-west  :unique nil)
+(define-gesture movement-group :indirect move-east  :unique nil)
+@end lisp
+
+@end itemize

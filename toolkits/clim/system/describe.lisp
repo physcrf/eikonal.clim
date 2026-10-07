@@ -1,0 +1,152 @@
+;;; ---------------------------------------------------------------------------
+;;;   License: LGPL-2.1+ (See file 'Copyright' for details).
+;;; ---------------------------------------------------------------------------
+;;;
+;;;  (c) Copyright 2002 by Michael McDonald <mikemac@mikemac.com>
+;;;
+;;; ---------------------------------------------------------------------------
+;;;
+
+(in-package #:eikonal.clim.lisp)
+
+(defun describe (object &optional stream)
+  (let ((stream (case stream
+                  ((nil) *standard-output*)
+                  ((t)   *terminal-io*)
+                  (t     stream))))
+    (describe-object object stream))
+  (values))
+
+(defgeneric describe-object (object stream))
+
+(defgeneric describe-object-self (object stream))
+
+(defgeneric describe-object-type (object stream))
+
+;;; For these methods, stream should be of type
+;;; (or EXTENDED-OUTPUT-STREAM OUTPUT-RECORDING-STREAM)
+;;; but CLIM-STREAM-PANE is used instead.
+
+(eikonal.clim.internals::with-system-redefinition-allowed
+    (defmethod describe-object ((object t) stream)
+      (let ((*print-array* nil))
+        (standard-describe-object-header object stream))))
+
+(defun standard-describe-object-header (object stream &key kind suffix)
+  (describe-object-self object stream)
+  (format stream " is~@[ ~A~] of type " kind)
+  (describe-object-type object stream)
+  (when suffix
+    (funcall suffix stream))
+  (terpri stream))
+
+(defun present-simply (object stream
+                       &optional (type (eikonal.clim:presentation-type-of object)))
+  (eikonal.clim:present object type :stream stream))
+
+(defmethod describe-object-self ((object t) stream)
+  (present-simply object stream))
+
+(defmethod describe-object-type ((object t) stream)
+  (present-simply (type-of object) stream))
+
+;;;
+
+(defmethod describe-object ((object symbol) stream)
+  (standard-describe-object-header object stream)
+  (cond
+    ((not (boundp object))
+     (format stream "   it is unbound~%"))
+    (t
+     (format stream "   it has a value of ")
+     (present-simply (symbol-value object) stream)
+     (terpri)))
+  (format stream "   it is in the ")
+  (present-simply (symbol-package object) stream)
+  (format stream " package~%")
+  (when (fboundp object)
+    (format stream "   it has a function definition of ~S~%" (symbol-function object))
+    (format stream "      which has the argument list ")
+    (let ((arglist #+excl (excl:arglist (symbol-function object))
+                   #+cmu (kernel:%function-arglist (symbol-function object))
+                   #+sbcl (sb-introspect:function-lambda-list (symbol-function object))
+                   #+clisp (ext:arglist (symbol-function object))
+                   #+lispworks (lw:function-lambda-list (symbol-function object))
+                   #-(or excl cmu sbcl clisp lispworks) "( ??? )"))
+      (when arglist
+        (present-simply arglist stream)))
+    (terpri))
+  (format stream "   it has a property list of ~S~%" (symbol-plist object)))
+
+(defmethod describe-object-self ((object symbol) stream)
+  (present-simply object stream))
+
+(defmethod describe-object ((object number) stream)
+  (standard-describe-object-header object stream :kind "a number"))
+
+(defmethod describe-object ((object string) stream)
+  (standard-describe-object-header
+   object stream :suffix (lambda (stream)
+                           (format stream " with a length of ")
+                           (present-simply (length object) stream 'eikonal.clim:integer))))
+
+(defmethod describe-object ((object package) stream)
+  (standard-describe-object-header
+   object stream :suffix (lambda (stream)
+                           (format stream " its name is ")
+                           (present-simply (package-name object) stream)))
+  (format stream "   it has the nicknames of ")
+  (eikonal.clim:present (package-nicknames object) 'eikonal.clim:expression :stream stream)
+  (terpri stream)
+  (format stream "   it uses these packages: ")
+  (eikonal.clim:present (package-use-list object) 'eikonal.clim:expression :stream stream)
+  (terpri stream)
+  (format stream "   it is used by the packages: ")
+  (eikonal.clim:present (package-used-by-list object) 'eikonal.clim:expression :stream stream)
+  (terpri stream))
+
+(labels ((present-slot/text (slot object stream width)
+           (let ((name (c2mop:slot-definition-name slot)))
+             (cond
+               ((slot-boundp object name)
+                (format stream "      ~v@A: " width name)
+                (eikonal.clim:present (slot-value object name) 'eikonal.clim:expression :stream stream)
+                (terpri stream))
+               (t
+                (format stream "      ~v@A: <unbound>~%" width name)))))
+
+         (present-instance-slots/text (object stream)
+           (let* ((slots (c2mop:class-slots (class-of object)))
+                  (width (loop for slot in slots
+                            maximizing (length (symbol-name (c2mop:slot-definition-name slot))))))
+             (map nil (alexandria:rcurry #'present-slot/text object stream width) slots)))
+
+         (present-slot/table (slot object stream)
+           (let ((name (c2mop:slot-definition-name slot)))
+             (eikonal.clim:formatting-row (stream)
+               (eikonal.clim:formatting-cell (stream :align-x :right)
+                 (present-simply name stream)
+                 (write-char #\: stream))
+               (eikonal.clim:formatting-cell (stream)
+                 (if (slot-boundp object name)
+                     (eikonal.clim:present (slot-value object name) 'eikonal.clim:expression
+                                   :stream stream)
+                     (format stream "<unbound>"))))))
+
+         (present-instance-slots/table (object stream)
+           (let ((slots (c2mop:class-slots (class-of object))))
+             (eikonal.clim:formatting-table (stream)
+               (map nil (alexandria:rcurry #'present-slot/table object stream) slots))))
+
+         (describe-instance (object stream kind)
+           (standard-describe-object-header object stream :kind kind)
+           (format stream "   it has the following slots:~%")
+           (if (typep stream 'eikonal.clim:output-recording-stream)
+               (present-instance-slots/table object stream)
+               (present-instance-slots/text object stream))))
+
+  (defmethod describe-object ((object standard-object) stream)
+    (describe-instance object stream "an instance"))
+
+  (defmethod describe-object ((object structure-object) stream)
+    (describe-instance object stream "a structure")))

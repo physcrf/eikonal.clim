@@ -1,0 +1,6 @@
+@anchor{Function clim-tab-layout:find-tab-page-named}
+@deffn {Function} {@symbol{find-tab-page-named,clim-tab-layout}} name tab-layout
+Find the tab page with the specified @var{name} in @var{tab-layout}.
+Note that uniqueness of names is not enforced; the first page found will
+be returned.
+@end deffn
