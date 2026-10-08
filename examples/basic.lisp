@@ -1,6 +1,6 @@
 (in-package :eikonal.sdl2.examples)
 
-(require :sdl2)
+(require :eikonal.sdl2)
 (require :cl-opengl)
 
 (defun basic-test ()

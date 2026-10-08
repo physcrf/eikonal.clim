@@ -336,8 +336,8 @@
    #:+pixelformat-unknown+
    #:+pixelformat-index1lsb+
    #:+pixelformat-index1msb+
-   #:+pixelformat-index14lsb+
-   #:+pixelformat-index14msb+
+   #:+pixelformat-index4lsb+
+   #:+pixelformat-index4msb+
    #:+pixelformat-index8+
    #:+pixelformat-rgb332+
    #:+pixelformat-rgb444+
@@ -346,7 +346,9 @@
    #:+pixelformat-argb4444+
    #:+pixelformat-rgba4444+
    #:+pixelformat-abgr4444+
-   #:+pixelformat-argb4444+
+   #:+pixelformat-bgra4444+
+   #:+pixelformat-argb1555+
+   #:+pixelformat-rgba5551+
    #:+pixelformat-abgr1555+
    #:+pixelformat-bgra5551+
    #:+pixelformat-rgb565+
@@ -359,9 +361,9 @@
    #:+pixelformat-bgrx8888+
    #:+pixelformat-argb8888+
    #:+pixelformat-rgba8888+
-   #:+pixelformat-bgr8888+
+   #:+pixelformat-abgr8888+
    #:+pixelformat-bgra8888+
-   #:+pixelformat-rgb2101010+
+   #:+pixelformat-argb2101010+
    #:+pixelformat-rgba32+
    #:+pixelformat-argb32+
    #:+pixelformat-bgra32+

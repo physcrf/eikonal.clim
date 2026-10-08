@@ -1,6 +1,6 @@
 (in-package :eikonal.sdl2.examples)
 
-(require :sdl2)
+(require :eikonal.sdl2)
 
 (defun test-render-clear (renderer)
   (eikonal.sdl2:set-render-draw-color renderer 0 0 0 255)

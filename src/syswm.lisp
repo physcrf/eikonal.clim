@@ -1,6 +1,5 @@
 (in-package :eikonal.sdl2)
 
-#++
 (defun get-window-wm-info (window)
   (c-with ((info eikonal.sdl2.ffi::sdl-syswm-info))
     (setf (info :version :major) eikonal.sdl2.ffi:+sdl-major-version+

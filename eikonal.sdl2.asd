@@ -67,3 +67,10 @@
   :serial t
   :components ((:file "basic")
                (:file "renderer")))
+
+(asdf:defsystem #:eikonal.sdl2/examples/cairo
+  :description "Cairo + OpenGL example drawing to an SDL2 window texture."
+  :license "MIT"
+  :depends-on (:eikonal.sdl2 :cl-opengl :cl-cairo2)
+  :pathname "examples"
+  :components ((:file "cairo-gl")))

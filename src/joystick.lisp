@@ -14,6 +14,11 @@ This function is called automatically by the event loop if joystick events are e
 (defun joystick-close (joystick)
   (sdl-joystick-close joystick))
 
+(defun joystick-opened-p (joystick)
+  "Return T if JOYSTICK is currently attached to the system.  This is a
+wrapper for SDL_JoystickGetAttached."
+  (sdl-true-p (sdl-joystick-get-attached joystick)))
+
 (defun joystick-name-for-index (device-index)
   (check-nil (sdl-joystick-name-for-index device-index)))
 

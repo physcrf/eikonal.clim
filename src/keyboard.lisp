@@ -6,6 +6,11 @@
   `(c-let ((,ks eikonal.sdl2.ffi:sdl-keysym :from ,ks))
      ,@body))
 
+(defun keysym-slot-value (keysym slot)
+  "Return the value of the SDL_Keysym SLOT named by the keyword SLOT, which
+is one of :SCANCODE, :SYM or :MOD."
+  (c-keysym (keysym) (keysym slot)))
+
 (defun key-down-p (state)
   (= state eikonal.sdl2.ffi:+sdl-pressed+))
 

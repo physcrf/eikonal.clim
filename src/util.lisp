@@ -24,3 +24,7 @@
              :collect
              `(defun (setf ,name) (v ,prefix)
                 (setf (c-ref ,prefix ,foreign-struct ,field-name) v)))))
+
+(defun sdl-ptr (object)
+  "Return the foreign pointer underlying the autowrap wrapper OBJECT."
+  (autowrap:ptr object))

@@ -4,7 +4,7 @@
 ;;;
 ;;; Note this unfortunately does not use the SDL_Texture stuff yet.
 (eval-when (:compile-toplevel :load-toplevel :execute)
-  (asdf:load-system :sdl2)
+  (asdf:load-system :eikonal.sdl2)
   (asdf:load-system :cl-opengl)
   (asdf:load-system :cl-cairo2))
 
