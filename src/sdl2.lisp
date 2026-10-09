@@ -15,10 +15,15 @@
 (define-condition sdl-continue (condition) ())
 (define-condition sdl-quit (condition) ())
 
+(defconstant +sdl-true+ (autowrap:enum-value 'eikonal.sdl2.ffi:sdl-bool :true)
+  "The numeric value SDL uses for SDL_TRUE. Pulled from the foreign enum at load
+time so the many `check-*' / `-p' predicates do not repeat the enum lookup.")
+
+(declaim (inline sdl-true-p))
 (defun sdl-true-p (integer-bool)
   "Use this function to convert truth from a low level wrapped SDL function returning an SDL_true
 into CL's boolean type system."
-  (= (autowrap:enum-value 'eikonal.sdl2.ffi:sdl-bool :true) integer-bool))
+  (= +sdl-true+ integer-bool))
 
 (autowrap:define-bitmask-from-constants (sdl-init-flags)
   eikonal.sdl2.ffi:+sdl-init-timer+

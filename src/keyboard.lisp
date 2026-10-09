@@ -2,6 +2,8 @@
 
 (autowrap:define-bitmask-from-enum (keymod eikonal.sdl2.ffi::sdl-keymod))
 
+(declaim (inline key-down-p key-up-p scancode-value sym-value mod-value))
+
 (defmacro c-keysym ((ks) &body body)
   `(c-let ((,ks eikonal.sdl2.ffi:sdl-keysym :from ,ks))
      ,@body))

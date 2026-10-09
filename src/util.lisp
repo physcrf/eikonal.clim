@@ -20,6 +20,8 @@
                                 (symbol field))
              :as name = (symbolicate prefix "-" suffix)
              :collect
+             `(declaim (inline ,name (setf ,name)))
+             :collect
              `(defun ,name (,prefix) (c-ref ,prefix ,foreign-struct ,field-name))
              :collect
              `(defun (setf ,name) (v ,prefix)

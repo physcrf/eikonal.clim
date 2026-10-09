@@ -1,5 +1,7 @@
 (in-package #:eikonal.sdl2)
 
+(declaim (inline get-event-type))
+
 (defvar *user-event-types* (make-hash-table))
 (defvar *user-event-codes* (make-hash-table))
 (defvar *user-events* (make-hash-table))
@@ -55,6 +57,30 @@
   "Returns the user-data attached to an event-id and if the event-id was found"
   (gethash event-id *user-events*))
 
+(defun %build-event-type-tables ()
+  "Walk the foreign SDL_EventType enum once and return two hash tables: one
+mapping keyword -> numeric code and one mapping numeric code -> keyword.  Doing
+this at load time keeps GET-EVENT-CODE / GET-EVENT-TYPE from walking the enum's
+association list on every event."
+  (let ((enum-values (autowrap:foreign-enum-values
+                      (autowrap:find-type 'eikonal.sdl2.ffi:sdl-event-type)))
+        (to-code (make-hash-table :test #'eq))
+        (to-keyword (make-hash-table)))
+    (dolist (pair enum-values)
+      (let ((key (car pair))
+            (code (cdr pair)))
+        ;; First definition wins, matching AUTOWRAP:ENUM-KEY / ENUM-VALUE.
+        (unless (nth-value 1 (gethash key to-code))
+          (setf (gethash key to-code) code))
+        (unless (nth-value 1 (gethash code to-keyword))
+          (setf (gethash code to-keyword) key))))
+    (values to-code to-keyword)))
+
+(defvar *event-keyword->code* nil)
+(defvar *event-code->keyword* nil)
+(multiple-value-setq (*event-keyword->code* *event-code->keyword*)
+  (%build-event-type-tables))
+
 (defun get-event-code (event-type)
   (multiple-value-bind (user-event-code is-user-event) (gethash event-type *user-event-codes*)
     (cond
@@ -63,19 +89,20 @@
       ((eq :lisp-message event-type)
        *lisp-message-event*)
       (t
-       (enum-value 'eikonal.sdl2.ffi:sdl-event-type event-type)))))
+       (gethash event-type *event-keyword->code*)))))
 
 (defun get-event-type (event)
   (c-let ((event eikonal.sdl2.ffi:sdl-event :from event))
-    (multiple-value-bind (user-event-type is-user-event) (gethash (event :type) *user-event-types*)
-      (cond
-        (is-user-event
-         user-event-type)
-        ((eq (event :type) *lisp-message-event*)
-         :lisp-message)
-        (t
-         (or (enum-key 'eikonal.sdl2.ffi:sdl-event-type (event :type))
-             (event :type)))))))
+    (let ((type (event :type)))
+      (multiple-value-bind (user-event-type is-user-event) (gethash type *user-event-types*)
+        (cond
+          (is-user-event
+           user-event-type)
+          ((eq type *lisp-message-event*)
+           :lisp-message)
+          (t
+           (or (gethash type *event-code->keyword*)
+               type)))))))
 
 (defun user-event-type-p (event-type)
   (nth-value 1 (gethash event-type *user-event-codes*)))
@@ -189,44 +216,62 @@ Stores the optional user-data in eikonal.sdl2::*user-events*"
                                    (nreverse parameter-pairs)))
         ,@forms))))
 
-;; TODO you should be able to specify a target framerate
-(defmacro with-event-loop ((&key background (method :poll) (timeout nil) recursive)
+(defmacro with-event-loop ((&key background (method :poll) (timeout nil) fps recursive)
                            &body event-handlers)
+  "Run an SDL2 event loop.
+
+METHOD is :poll or :wait.  FPS, when given, is a target frame rate: each
+iteration runs the event handlers and the :IDLE handler once and then sleeps
+whatever is left of the 1/FPS second frame budget.  Without FPS a :poll loop
+spins as fast as it can (letting vsync pace rendering); with FPS the loop is
+paced from Lisp instead."
   (let ((quit (gensym "QUIT-"))
         (sdl-event (gensym "SDL-EVENT-"))
         (sdl-event-type (gensym "SDL-EVENT-TYPE"))
         (sdl-event-id (gensym "SDL-EVENT-ID"))
         (idle-func (gensym "IDLE-FUNC-"))
-        (rc (gensym "RC-")))
+        (rc (gensym "RC-"))
+        (frame-ms (gensym "FRAME-MS-"))
+        (frame-start (gensym "FRAME-START-"))
+        (frame-elapsed (gensym "FRAME-ELAPSED-")))
     `(when (or ,recursive (not *event-loop*))
        (setf *event-loop* t)
        (in-main-thread (:background ,background)
          (let ((,quit nil)
-               (,idle-func nil))
+               (,idle-func nil)
+               (,frame-ms (and ,fps (max 1 (round 1000 ,fps)))))
            (unwind-protect
                 (with-sdl-event (,sdl-event)
                   (setf ,idle-func #'(lambda () ,@(expand-idle-handler event-handlers)))
                   (progn ,@(cddr (find :initialize event-handlers :key #'first)))
                   (loop :until ,quit
-                        :do (loop :as ,rc = (next-event ,sdl-event ,method ,timeout)
-                                  ,@(if (eq :poll method)
-                                        `(:until (= 0 ,rc))
-                                        `(:until ,quit))
-                                  :do (let* ((,sdl-event-type (get-event-type ,sdl-event))
-                                             (,sdl-event-id (and (user-event-type-p ,sdl-event-type)
-                                                                 (,sdl-event :user :code))))
-                                        (case ,sdl-event-type
-                                          (:lisp-message () (get-and-handle-messages))
-                                          ,@(loop :for (type params . forms) :in event-handlers
-                                                  :collect
-                                                  (if (eq type :quit)
-                                                      (expand-quit-handler sdl-event forms quit)
-                                                      (expand-handler sdl-event type params forms))
-                                                    :into results
-                                                  :finally (return (remove nil results))))
-                                        (when (and ,sdl-event-id
-                                                   (not (eq ,sdl-event-type :lisp-message)))
-                                          (free-user-data ,sdl-event-id))))
-                            (unless ,quit
-                              (funcall ,idle-func))))
-             (setf *event-loop* nil)))))))
+                        :do (let ((,frame-start (and ,frame-ms (sdl-get-ticks))))
+                              (loop :as ,rc = (next-event ,sdl-event ,method ,timeout)
+                                    ,@(if (eq :poll method)
+                                          `(:until (= 0 ,rc))
+                                          `(:until ,quit))
+                                    :do (let* ((,sdl-event-type (get-event-type ,sdl-event))
+                                               (,sdl-event-id (and (user-event-type-p ,sdl-event-type)
+                                                                   (,sdl-event :user :code))))
+                                          (case ,sdl-event-type
+                                            (:lisp-message () (get-and-handle-messages))
+                                            ,@(loop :for (type params . forms) :in event-handlers
+                                                    :collect
+                                                    (if (eq :quit type)
+                                                        (expand-quit-handler sdl-event forms quit)
+                                                        (expand-handler sdl-event type params forms))
+                                                      :into results
+                                                    :finally (return (remove nil results))))
+                                          (when (and ,sdl-event-id
+                                                     (not (eq ,sdl-event-type :lisp-message)))
+                                            (free-user-data ,sdl-event-id))))
+                              (unless ,quit
+                                (funcall ,idle-func)
+                                (when ,frame-ms
+                                  ;; SDL_GetTicks is a wrapped 32-bit counter; mask the
+                                  ;; difference so the arithmetic survives the wrap.
+                                  (let ((,frame-elapsed (logand (- (sdl-get-ticks) ,frame-start)
+                                                                #xFFFFFFFF)))
+                                    (when (< ,frame-elapsed ,frame-ms)
+                                      (sdl-delay (- ,frame-ms ,frame-elapsed)))))))
+             (setf *event-loop* nil)))))))))

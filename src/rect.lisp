@@ -1,14 +1,145 @@
+;;;; Geometry: SDL_Point, SDL_Rect and SDL_FRect.
+;;;;
+;;;; The three families share almost all of their convenience API (constructor,
+;;;; field accessors, printer, copy helpers, WITH-<X>S and <X>S*).  That
+;;;; boilerplate is generated once by DEFINE-STRUCT-FAMILY; the pieces that
+;;;; genuinely differ - the C-<X> reader macros and the geometric predicates -
+;;;; are written out below.
+
 (in-package #:eikonal.sdl2)
 
-(defun make-point (x y)
-  "Return an SDL_Point filled in with the arguments."
-  (c-let ((point eikonal.sdl2.ffi:sdl-point))
-    (setf (point :x) x
-          (point :y) y)
-    point))
+;;;; Expansion helpers (plain functions, so DEFINE-STRUCT-FAMILY never has to
+;;;; nest backquotes).
 
-(define-struct-accessors (point eikonal.sdl2.ffi:sdl-point)
-  :x :y)
+(defun expand-with-struct (make free nfields binding body)
+  "Expand one binding of WITH-<X>S into a LET + UNWIND-PROTECT."
+  (cond
+    ((symbolp binding)
+     `(let ((,binding (,make ,@(make-list nfields :initial-element 0))))
+        (unwind-protect (progn ,@body) (,free ,binding))))
+    ((= (length binding) (1+ nfields))
+     `(let ((,(first binding) (,make ,@(cdr binding))))
+        (unwind-protect (progn ,@body) (,free ,(first binding)))))
+    (t
+     (error "~A: a binding must be a symbol or a symbol followed by ~D forms"
+            make nfields))))
+
+(defun expand-with-structs (make free nfields bindings body)
+  (if bindings
+      (expand-with-struct make free nfields (car bindings)
+                          (list (expand-with-structs make free nfields (cdr bindings) body)))
+      `(progn ,@body)))
+
+(defun expand-let-structs (foreign-type bindings body)
+  `(c-let (,@(loop :for binding :in bindings
+                   :collect (list binding foreign-type)))
+     ,@body))
+
+(defmacro define-struct-family ((prefix foreign-type) fields
+                                &key (name (symbol-name prefix)) (short-name nil))
+  "Generate the shared convenience API for one foreign struct.
+
+FIELDS is a list of (ACCESSOR-SUFFIX C-REF-KEYWORD).  NAME is the C type name
+used in docstrings; SHORT-NAME (defaulting to the downcased PREFIX) names the
+individual objects.  C-<PREFIX>/C-<PREFIX>S must already be defined."
+  (let ((package (symbol-package prefix))
+        (short-name (or short-name (string-downcase (symbol-name prefix)))))
+    (flet ((named (control &rest args)
+             (intern (apply #'format nil control args) package)))
+      (let* ((make (named "MAKE-~A" prefix))
+             (copy (named "COPY-~A" prefix))
+             (copy-into (named "COPY-INTO-~A" prefix))
+             (free (named "FREE-~A" prefix))
+             (lets (named "LET-~AS" prefix))
+             (with (named "WITH-~AS" prefix))
+             (array (named "~AS*" prefix))
+             (c-single (named "C-~A" prefix))
+             (c-plural (named "C-~AS" prefix))
+             (keys (mapcar #'second fields))
+             (args (mapcar (lambda (field) (intern (symbol-name (second field))))
+                           fields))
+             (print-string
+               (format nil "~{~A ~A~^ ~}"
+                       (loop :for key :in keys
+                             :append (list (string-downcase (symbol-name key)) "~A")))))
+        `(progn
+           (defun ,make ,args
+             ,(format nil "Allocate and return a new ~A filled in with the arguments." name)
+             (c-let ((,prefix ,foreign-type))
+               (setf ,@(loop :for key :in keys
+                             :for arg :in args
+                             :append `((,prefix ,key) ,arg)))
+               ,prefix))
+           (define-struct-accessors (,prefix ,foreign-type)
+             ,@fields)
+           (defmethod print-object ((,prefix ,foreign-type) stream)
+             (,c-single (,prefix)
+               (print-unreadable-object (,prefix stream :type t :identity t)
+                 (format stream ,print-string
+                         ,@(loop :for key :in keys :collect `(,prefix ,key))))))
+           (defun ,copy (,prefix)
+             ,(format nil "Allocate and return a new ~A and make its slots be equal to the passed in ~A."
+                      name name)
+             (,c-single (,prefix)
+               (,make ,@(loop :for key :in keys :collect `(,prefix ,key)))))
+           (defun ,copy-into (dest src)
+             ,(format nil "Copy the information from the ~A src-~A into the ~A dest-~A. Return the dest-~A."
+                      name short-name name short-name short-name)
+             (,c-plural (dest src)
+               (setf ,@(loop :for key :in keys
+                             :append `((dest ,key) (src ,key)))))
+             dest)
+           (defun ,free (,prefix)
+             ,(format nil "Specifically free the ~A structure." name)
+             (foreign-free (ptr ,prefix))
+             (autowrap:invalidate ,prefix))
+           (defmacro ,lets (bindings &body body)
+             (expand-let-structs ',foreign-type bindings body))
+           (defmacro ,with (bindings &body body)
+             ,(format nil "A LET-like convenience binding facility for ~A structures.  A raw symbol is bound to (~A 0 ...)."
+                      name make)
+             (expand-with-structs ',make ',free ,(length fields) bindings body))
+           (defun ,array (&rest items)
+             ,(format nil "Return a pointer to ~A and the number of elements in it." name)
+             (let ((n (length items)))
+               (c-let ((arr ,foreign-type :count n))
+                 (loop :for i :from 0
+                       :for item :in items
+                       :do (,copy-into (arr i) item))
+                 (values (arr &) n)))))))))
+
+(defmacro define-struct-predicates ((prefix c-single c-plural) fields
+                                    &key (zero 0))
+  "Generate <PREFIX>-EMPTY, %<PREFIX>-EQUAL and <PREFIX>-EQUALS for a struct
+whose FIELDS are all comparable with =."
+  (let* ((package (symbol-package prefix))
+         (empty (intern (format nil "~A-EMPTY" prefix) package))
+         (%equal (intern (format nil "%~A-EQUAL" prefix) package))
+         (equals (intern (format nil "~A-EQUALS" prefix) package))
+         (keys (mapcar #'second fields))
+         (rest (intern (format nil "~AS" prefix) package)))
+    `(progn
+       (defun ,empty (&rest ,rest)
+         "Return T if the rectangle has no width or height."
+         (every (lambda (rect)
+                  (,c-single (rect)
+                    (and (not (null-pointer-p (ptr rect)))
+                         (or (<= (rect :w) ,zero)
+                             (<= (rect :h) ,zero)))))
+                ,rest))
+       (defun ,%equal (a b)
+         "Return T if the two rectanges are valid and the slots are equal"
+         (,c-plural (a b)
+           (and ,@(loop :for key :in keys
+                        :collect `(= (a ,key) (b ,key))))))
+       (defun ,equals (first &rest rest)
+         "Return T if the passed in structures are valid and all slots are equal to each other."
+         (dolist (rect rest)
+           (when (not (,%equal first rect))
+             (return-from ,equals nil)))
+         t))))
+
+;;;; SDL_Point
 
 (defmacro c-point ((wrapper-var) &body body)
   `(c-let ((,wrapper-var eikonal.sdl2.ffi:sdl-point :from ,wrapper-var))
@@ -20,72 +151,12 @@
          (c-points (,@(cdr wrappers)) ,@body))
       `(progn ,@body)))
 
-(defmethod print-object ((point eikonal.sdl2.ffi:sdl-point) stream)
-  (c-point (point)
-    (print-unreadable-object (point stream :type t :identity t)
-      (format stream "x ~A y ~A" (point :x) (point :y)))))
+(define-struct-family (point eikonal.sdl2.ffi:sdl-point)
+    ((x :x) (y :y))
+  :name "SDL_Point"
+  :short-name "point")
 
-(defun copy-point (point)
-  "Allocate and return a new SDL_Point and make its slots be equal to the passed in SDL_Point."
-  (c-point (point)
-    (make-point (point :x) (point :y))))
-
-(defun copy-into-point (dest-point src-point)
-  "Copy the information from the SDL_Point src-point into the SDL_Point dest-point. Return the
-dest-point."
-  (c-points (dest-point src-point)
-    (setf (dest-point :x) (src-point :x)
-          (dest-point :y) (src-point :y)))
-  dest-point)
-
-(defun free-point (point)
-  "Specifically free the SDL_Point structure."
-  (foreign-free (ptr point))
-  (autowrap:invalidate point))
-
-;; used as a helper for with-points
-(defmacro %with-point ((binding) &body body)
-  (cond
-    ((symbolp binding)
-     `(let ((,binding (make-point 0 0)))
-        (unwind-protect (progn ,@body)
-	  (free-point ,binding))))
-    ((= (length binding) 3)
-     `(let ((,(first binding) (make-point ,@(cdr binding))))
-	(unwind-protect (progn ,@body)
-	  (free-point ,(first binding)))))
-    (t
-     (error "with-point: Must have a binding of either a symbol or a symbol and 2 forms which are ~
-x y of a point"))))
-
-(defmacro with-points (bindings &body body)
-  "A LET-like convenient bindings facility for SDL_point structures. Raw symbols are bound
-to (make-point 0 0).
-
-  Example:
-
-  (let ((a 1) (b 2))
-    (with-points (foo
-                  (qux 5 10)
-                  (bar (1+ a) b)
-       (list foo qux bar))))
-
-  -> (#<SDL-FFI:SDL-POINT x 0 y 0>
-      #<SDL-FFI:SDL-POINT x 5 y 10>
-      #<SDL-FFI:SDL-POINT x 2 y 2>)"
-  (if bindings
-      `(%with-point (,(car bindings))
-         (with-points ,(cdr bindings) ,@body))
-      `(progn ,@body)))
-
-(defun points* (&rest points)
-  "Return a pointer to SDL_Point and the number of elements in it."
-  (let ((num-points (length points)))
-    (c-let ((c-points eikonal.sdl2.ffi:sdl-point :count num-points))
-      (loop :for i :from 0
-            :for point :in points
-            :do (copy-into-point (c-points i) point))
-      (values (c-points &) num-points))))
+;;;; SDL_Rect
 
 (defmacro c-rect ((r) &body body)
   `(c-let ((,r eikonal.sdl2.ffi:sdl-rect :from ,r))
@@ -97,118 +168,16 @@ to (make-point 0 0).
          (c-rects (,@(cdr wrappers)) ,@body))
       `(progn ,@body)))
 
-(defun make-rect (x y w h)
-  "Allocate and return a new SDL_Rect filled in with the arguments."
-  (c-let ((rect eikonal.sdl2.ffi:sdl-rect))
-    (setf (rect :x) x
-          (rect :y) y
-          (rect :w) w
-          (rect :h) h)
-    rect))
+(define-struct-family (rect eikonal.sdl2.ffi:sdl-rect)
+    ((x :x) (y :y) (width :w) (height :h))
+  :name "SDL_Rect"
+  :short-name "rect")
 
-(define-struct-accessors (rect eikonal.sdl2.ffi:sdl-rect)
-  :x :y (width :w) (height :h))
+(define-struct-predicates (rect c-rect c-rects)
+    ((x :x) (y :y) (width :w) (height :h))
+  :zero 0)
 
-(defmethod print-object ((rect eikonal.sdl2.ffi:sdl-rect) stream)
-  (c-rect (rect)
-    (print-unreadable-object (rect stream :type t :identity t)
-      (format stream "x ~A y ~A w ~A h ~A" (rect :x) (rect :y) (rect :w) (rect :h)))))
-
-(defun copy-rect (rect)
-  "Allocate and return a new SDL_Rect and make its slots be equal to the passed in SDL_Rect."
-  (c-rect (rect)
-    (make-rect (rect :x) (rect :y) (rect :w) (rect :h))))
-
-(defun copy-into-rect (dest-rect src-rect)
-  "Copy the information from the SDL_Rect src-rect into the SDL_Rect dest-rect. Return the
-dest-rect."
-  (c-rects (dest-rect src-rect)
-    (setf (dest-rect :x) (src-rect :x)
-          (dest-rect :y) (src-rect :y)
-          (dest-rect :w) (src-rect :w)
-          (dest-rect :h) (src-rect :h)))
-  dest-rect)
-
-(defun free-rect (rect)
-  "Specifically free the SDL_Rect structure."
-  (foreign-free (ptr rect))
-  (autowrap:invalidate rect))
-
-(defmacro let-rects (bindings &body body)
-  (flet ((make-rect-list (bindings)
-           (loop :for rect :in bindings :collect (list rect 'eikonal.sdl2.ffi:sdl-rect))))
-    `(c-let (,@(make-rect-list bindings))
-       ,@body)))
-
-;; used as a helper for with-rects
-(defmacro %with-rect ((binding) &body body)
-  (cond
-    ((symbolp binding)
-     `(let ((,binding (make-rect 0 0 0 0)))
-        (unwind-protect (progn ,@body)
-	  (free-rect ,binding))))
-    ((= (length binding) 5)
-     `(let ((,(first binding) (make-rect ,@(cdr binding))))
-        (unwind-protect (progn ,@body)
-	  (free-rect ,(first binding)))))
-    (t
-     (error "with-rect: Must have a binding of either a symbol or a symbol and 4 forms which are ~
-x y w h of a rectangle"))))
-
-(defmacro with-rects (bindings &body body)
-  "A LET-like convenient bindings facility for SDL_Rect structures. Raw symbols are bound
-to (make-rect 0 0 0 0).
-
-  Example:
-
-  (let ((a 1) (b 2) (c 3) (d 4))
-    (with-rects (foo
-                 (qux 5 10 15 20)
-                 (bar (1+ a) b c (* d 10)))
-       (list foo qux bar)))
-
-  -> (#<SDL-FFI:SDL-RECT x 0 y 0 w 0 z 0>
-      #<SDL-FFI:SDL-RECT x 5 y 10 w 15 h 20>
-      #<SDL-FFI:SDL-RECT x 2 y 2 w 3 d 40>)"
-  (if (null bindings)
-      `(progn ,@body)
-      `(%with-rect (,(car bindings))
-         (with-rects ,(cdr bindings) ,@body))))
-
-(defun rects* (&rest rects)
-  "Return a pointer to SDL_Rect and the number of elements in it."
-  (let ((num-rects (length rects)))
-    (c-let ((c-rects eikonal.sdl2.ffi:sdl-rect :count num-rects))
-      (loop :for i :from 0
-            :for rect :in rects
-            :do (copy-into-rect (c-rects i) rect))
-      (values (c-rects &) num-rects))))
-
-;;; The implementation of the SDL_rect.h methods.
-
-(defun rect-empty (&rest rects)
-  "Return T if the rectangle has no width or height."
-  (every (lambda (rect)
-           (c-rect (rect)
-            (and (not (null-pointer-p (ptr rect)))
-                 (or (<= (rect :w) 0)
-                     (<= (rect :h) 0)))))
-         rects))
-
-(defun %rect-equal (a b)
-  "Return T if the two rectanges are valid and the slots are equal"
-  (c-rects (a b)
-    (and (= (a :x) (b :x))
-         (= (a :y) (b :y))
-         (= (a :w) (b :w))
-         (= (a :h) (b :h)))))
-
-(defun rect-equals (first-rect &rest rects)
-  "Return T if the passed in SDL_Rect structures are valid and all slots are equal to each other."
-  (dolist (rect rects)
-    (when (not (%rect-equal first-rect rect))
-      (return-from rect-equals nil)))
-  t)
+;;;; The rest of SDL_rect.h on SDL_Rect.
 
 (defun has-intersect (first-rect &rest rects)
   "Return T if every SDL_Rect structure intersects every other SDL_Rect structure."
@@ -226,7 +195,9 @@ value is always a newly allocated SDL_Rect structure."
         (intersect (copy-rect first-rect)))
     (dolist (rect rects)
       (unless (sdl-true-p (sdl-intersect-rect rect intersect intersect))
+        (free-rect intersect)
         (return-from intersect-rect (values nil empty))))
+    (free-rect empty)
     (values t intersect)))
 
 (defun intersect-rect-and-line (rect x1 y1 x2 y2)
@@ -252,7 +223,7 @@ rectangle as a newly allocated SDL_Rect in which all others fit perfectly."
       (sdl-union-rect rect union-rect union-rect))
     union-rect))
 
-;;; SDL_RectF
+;;;; SDL_FRect
 
 (defmacro c-f-rect ((r) &body body)
   `(c-let ((,r eikonal.sdl2.ffi:sdl-f-rect :from ,r))
@@ -264,112 +235,11 @@ rectangle as a newly allocated SDL_Rect in which all others fit perfectly."
          (c-f-rects (,@(cdr wrappers)) ,@body))
       `(progn ,@body)))
 
-(defun make-f-rect (x y w h)
-  (c-let ((f-rect eikonal.sdl2.ffi:sdl-f-rect))
-    (setf (f-rect :x) x
-          (f-rect :y) y
-          (f-rect :w) w
-          (f-rect :h) h)
-    f-rect))
+(define-struct-family (f-rect eikonal.sdl2.ffi:sdl-f-rect)
+    ((x :x) (y :y) (width :w) (height :h))
+  :name "SDL_FRect"
+  :short-name "f-rect")
 
-(define-struct-accessors (f-rect eikonal.sdl2.ffi:sdl-f-rect)
-  :x :y (width :w) (height :h))
-
-(defmethod print-object ((f-rect eikonal.sdl2.ffi:sdl-f-rect) stream)
-  (c-f-rect (f-rect)
-    (print-unreadable-object (f-rect stream :type t :identity t)
-      (format stream "x ~A y ~A w ~A h ~A" (f-rect :x) (f-rect :y) (f-rect :w) (f-rect :h)))))
-
-(defun copy-f-rect (f-rect)
-  "Allocate and return a new SDL_FRect and make its slots be equal to the passed in SDL_FRect."
-  (c-f-rect (f-rect)
-    (make-f-rect (f-rect :x) (f-rect :y) (f-rect :w) (f-rect :h))))
-
-(defun copy-into-f-rect (dest-f-rect src-f-rect)
-  "Copy the information from the SDL_FRect src-rect into the SDL_FRect dest-rect. Return the
-dest-rect."
-  (c-f-rects (dest-f-rect src-f-rect)
-    (setf (dest-f-rect :x) (src-f-rect :x)
-          (dest-f-rect :y) (src-f-rect :y)
-          (dest-f-rect :w) (src-f-rect :w)
-          (dest-f-rect :h) (src-f-rect :h)))
-  dest-f-rect)
-
-(defun free-f-rect (f-rect)
-  "Specifically free the SDL_FRect structure."
-  (foreign-free (ptr f-rect))
-  (autowrap:invalidate f-rect))
-
-(defmacro let-f-rects (bindings &body body)
-  (flet ((make-f-rect-list (bindings)
-           (loop :for f-rect :in bindings :collect (list f-rect 'eikonal.sdl2.ffi:sdl-f-rect))))
-    `(c-let (,@(make-f-rect-list bindings))
-       ,@body)))
-
-;; used as a helper for with-f-rects
-(defmacro %with-f-rect ((binding) &body body)
-  (cond
-    ((symbolp binding)
-     `(let ((,binding (make-f-rect 0 0 0 0)))
-        (unwind-protect (progn ,@body)
-          (free-f-rect ,binding))))
-    ((= (length binding) 5)
-     `(let ((,(first binding) (make-f-rect ,@(cdr binding))))
-        (unwind-protect (progn ,@body)
-          (free-f-rect ,(first binding)))))
-    (t
-     (error "with-f-rect: Must have a binding of either a symbol or a symbol and 4 forms which are ~
-x y w h of a rectangle"))))
-
-(defmacro with-f-rects (bindings &body body)
-  "A LET-like convenient bindings facility for SDL_FRect structures. Raw symbols are bound
-to (make-f-rect 0 0 0 0).
-
-  Example:
-
-  (let ((a 1) (b 2) (c 3) (d 4))
-    (with-f-rects (foo
-                   (qux 5 10 15 20)
-                   (bar (1+ a) b c (* d 10)))
-       (list foo qux bar)))
-
-  -> (#<SDL-FFI:SDL-F-RECT x 0 y 0 w 0 z 0>
-      #<SDL-FFI:SDL-F-RECT x 5 y 10 w 15 h 20>
-      #<SDL-FFI:SDL-F-RECT x 2 y 2 w 3 d 40>)"
-  (if (null bindings)
-      `(progn ,@body)
-      `(%with-f-rect (,(car bindings))
-         (with-f-rects ,(cdr bindings) ,@body))))
-
-(defun f-rects* (&rest f-rects)
-  "Return a pointer to SDL_FRect and the number of elements in it."
-  (let ((num-f-rects (length f-rects)))
-    (c-let ((c-f-rects eikonal.sdl2.ffi:sdl-f-rect :count num-f-rects))
-      (loop :for i :from 0
-            :for f-rect :in f-rects
-            :do (copy-into-f-rect (c-f-rects i) f-rect))
-      (values (c-f-rects &) num-f-rects))))
-
-(defun f-rect-empty (&rest f-rects)
-  "Return T if the rectangle has no width or height."
-  (every (lambda (f-rect)
-           (c-f-rect (f-rect)
-             (and (not (null-pointer-p (ptr f-rect)))
-                  (or (<= (f-rect :w) 0.0)
-                      (<= (f-rect :h) 0.0)))))
-         f-rects))
-
-(defun %f-rect-equal (a b)
-  "Return T if the two rectanges are valid and the slots are equal"
-  (c-f-rects (a b)
-    (and (= (a :x) (b :x))
-         (= (a :y) (b :y))
-         (= (a :w) (b :w))
-         (= (a :h) (b :h)))))
-
-(defun f-rect-equals (first-f-rect &rest f-rects)
-  "Return T if the passed in SDL_FRect structures are valid and all slots are equal to each other."
-  (dolist (f-rect f-rects)
-    (when (not (%f-rect-equal first-f-rect f-rect))
-      (return-from f-rect-equals nil)))
-  t)
+(define-struct-predicates (f-rect c-f-rect c-f-rects)
+    ((x :x) (y :y) (width :w) (height :h))
+  :zero 0.0)

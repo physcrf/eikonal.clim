@@ -2,6 +2,7 @@
   :description "Bindings for SDL2 using c2ffi."
   :author "Michael Fiano <mail@mfiano.net>, Chip Collier <photex@lofidelitygames.com>, Ryan Pavlik <rpavlik@gmail.com>, Peter Keller <psilord@cs.wisc.edu>"
   :license "MIT"
+  :in-order-to ((asdf:test-op (asdf:test-op #:eikonal.sdl2/test)))
   :depends-on (:alexandria
                :cl-autowrap
                :cl-plus-c
@@ -74,3 +75,14 @@
   :depends-on (:eikonal.sdl2 :cl-opengl :cl-cairo2)
   :pathname "examples"
   :components ((:file "cairo-gl")))
+
+(asdf:defsystem #:eikonal.sdl2/test
+  :description "Headless self-check for the eikonal.sdl2 bindings."
+  :license "MIT"
+  :depends-on (:eikonal.sdl2)
+  :pathname "test"
+  :serial t
+  :components ((:file "test-eikonal-sdl2"))
+  :perform (asdf:test-op (op component)
+             (declare (ignore op component))
+             (uiop:symbol-call :eikonal.sdl2.test :run-tests)))

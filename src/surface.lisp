@@ -1,5 +1,7 @@
 (in-package :eikonal.sdl2)
 
+(declaim (inline surface-width surface-height surface-pixels surface-format surface-pitch))
+
 (defun surface-width (surface)
   (c-ref surface eikonal.sdl2.ffi:sdl-surface :w))
 
