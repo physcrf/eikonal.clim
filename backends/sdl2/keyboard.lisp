@@ -29,6 +29,33 @@
   (eikonal.sdl2.ffi.functions:sdl-stop-text-input)
   nil)
 
+;;; https://wiki.libsdl.org/sdl2/SDL_SetTextInputRect
+;;;
+;;; The input method places its candidate window relative to the text cursor,
+;;; which it learns from SDL_SetTextInputRect. Without a call the rectangle
+;;; stays at the window origin, so the candidates show up in the top-left
+;;; corner of the window instead of next to the edited text. The rectangle is
+;;; expressed in window coordinates (the origin is the top-left corner of the
+;;; window, the same coordinate system used by the pointer and the sheet
+;;; geometry).
+(define-sdl2-request sdl2-set-text-input-rect (mirror x y width height)
+  ;; SDL_SetTextInputRect is process-global - it applies to the window with the
+  ;; text input focus - so the mirror is not a part of the call itself. It is
+  ;; passed nevertheless, so the request stays tied to the SDL2 resource which
+  ;; asked for it.
+  (eikonal.sdl2:set-text-input-rect x y width height))
+
+(defmethod note-text-input-position ((port sdl2-port) sheet x y width height)
+  ;; The sheet coordinates are translated to the window coordinates expected by
+  ;; SDL_SetTextInputRect. The native transformation of an ordinary pane is
+  ;; exactly the sheet -> window mapping (see SHEET-NATIVE-TRANSFORMATION).
+  (alx:when-let ((mirror (sheet-mirror sheet)))
+    (multiple-value-bind (wx wy)
+        (transform-position (sheet-native-transformation sheet) x y)
+      (sdl2-set-text-input-rect mirror
+                                (floor wx) (floor wy)
+                                (ceiling width) (ceiling height)))))
+
 (defmethod enable-mirror :after
     ((port sdl2-port) (sheet mirrored-sheet-mixin))
   (sdl2-start-text-input :synchronize t))

@@ -1028,6 +1028,7 @@
    #:note-sheet-grafted                 ;generic function
    #:note-sheet-region-changed          ;generic function
    #:note-sheet-transformation-changed  ;generic function
+   #:note-text-input-position           ;generic function (McCLIM extension)
    #:note-space-requirements-changed    ;generic function
    #:notify-user                        ;generic function
    #:null                               ;presentation type

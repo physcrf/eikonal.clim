@@ -318,6 +318,19 @@ and button states of the pointer."))
 (defgeneric port-name (instance))
 (defgeneric port-type (instance))
 (defgeneric port-modifier-state (instance))
+(defgeneric note-text-input-position (port sheet x y width height)
+  (:documentation "Notify PORT that the text cursor of SHEET is at the
+position (X, Y) with the size (WIDTH, HEIGHT), so a backend with an input
+method (IME) can place the candidate window next to the edited text. The
+coordinates are expressed in SHEET coordinates: the backend is responsible for
+translating them to native ones.
+
+The default method does nothing, so backends without an input method (and
+applications that never call this) are unaffected. This is a McCLIM
+extension.")
+  (:method (port sheet x y width height)
+    (declare (ignore port sheet x y width height))
+    nil))
 (defgeneric port-properties (port indicator))
 (defgeneric (setf port-properties) (property port indicator))
 (defgeneric restart-port (port))
