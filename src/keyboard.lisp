@@ -88,3 +88,17 @@ is one of :SCANCODE, :SYM or :MOD."
 
 (defun stop-text-input ()
   (sdl-stop-text-input))
+
+(defun set-text-input-rect (x y width height)
+  "Tell SDL where the text being edited is on the screen, so an input method
+(IME) can place its candidate window next to the caret instead of at the
+top-left corner of the window.
+
+X, Y, WIDTH and HEIGHT are expressed in window coordinates (the origin is the
+top-left corner of the window, the same coordinate system used by the pointer
+and by the window geometry). The rectangle is a hint only: its position is
+what matters to the IME, and its width and height indicate the size of the
+editing area (a degenerate rectangle - a zero width or height - is understood
+as \"there is no active editing area\")."
+  (with-rects ((rect x y width height))
+    (sdl-set-text-input-rect rect)))

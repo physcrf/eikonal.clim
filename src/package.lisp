@@ -131,6 +131,7 @@
    #:scancode-key-name
    #:start-text-input
    #:stop-text-input
+   #:set-text-input-rect
 
    ;; mouse.lisp
    #:warp-mouse-in-window
