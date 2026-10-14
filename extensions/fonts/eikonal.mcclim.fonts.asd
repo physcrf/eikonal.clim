@@ -6,8 +6,9 @@
   :components ((:file "common")))
 
 (defsystem "eikonal.mcclim.fonts/truetype"
-  :depends-on ("eikonal.clim.core" "cl-dejavu" "zpb-ttf" "cl-vectors" "cl-paths-ttf" "cl-aa" "alexandria" "flexi-streams")
+  :depends-on ("eikonal.clim.core" "cl-dejavu" "zpb-ttf" "cl-vectors" "cl-paths-ttf" "cl-aa" "alexandria" "flexi-streams" "cffi")
   :components ((:static-file "README.md")
                (:file "truetype-package")
                (:file "fontconfig" :depends-on ("truetype-package"))
-               (:file "mcclim-native-ttf" :depends-on ("truetype-package"))))
+               (:file "mcclim-native-ttf" :depends-on ("truetype-package"))
+               (:file "freetype-font" :depends-on ("truetype-package" "mcclim-native-ttf"))))

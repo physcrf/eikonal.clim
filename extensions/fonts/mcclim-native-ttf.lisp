@@ -36,6 +36,17 @@
 
 (defvar *zpb-font-lock* (eikonal.clim.sys:make-lock "zpb-font"))
 
+;;; Fonts loaded through FreeType instead of zpb-ttf (see freetype-font.lisp).
+;;; zpb-ttf only understands TrueType `glyf' outlines; a modern desktop's CJK
+;;; faces (Noto Sans CJK and friends) are OpenType/PostScript (CFF) collections
+;;; it refuses to open.  This map has the same shape as *FAMILIES/FACES* except
+;;; that the value is a plist (:PATH PATH :INDEX N), so a collection face can be
+;;; selected.  The functions are defined in freetype-font.lisp, loaded after
+;;; this file.
+(defvar *freetype-families/faces* nil)
+(declaim (ftype (function (t t t &key (:index t)) t) ensure-freetype-font))
+(declaim (ftype (function (t) t) freetype-font-close))
+
 (defclass truetype-font-family (font-family)
   ((all-faces :initform nil
               :accessor all-faces
@@ -215,8 +226,10 @@
 ;;;
 ;;; The file below is only a default.  It is picked because it carries Latin
 ;;; beside the ideographs (a fallback glyph then sits on the same baseline as
-;;; the text around it) and because it is a plain .ttf -- the Noto CJK families
-;;; are collections in PostScript flavour (.ttc), which ZPB-TTF refuses to open.
+;;; the text around it) and because it is a plain TrueType `glyf' .ttf.  The
+;;; Noto CJK families are OpenType/PostScript (CFF) outlines -- often inside a
+;;; collection -- and ZPB-TTF parses only `glyf'; those faces go through
+;;; FreeType instead (see freetype-font.lisp and *FREETYPE-FAMILIES/FACES*).
 (defvar *fallback-font-pathname*
   #p"/usr/share/fonts/truetype/arphic-gbsn00lp/gbsn00lp.ttf"
   "Second font, for the characters the primary one does not have.  NIL, or a
@@ -579,6 +592,10 @@ of resulting sequence are equal."
    (font-direct-cache :initform (make-hash-table))
    ;; Cache for the extended standard text styles (see the manual).
    (text-style-cache  :initform (make-hash-table))
+   ;; (FILE INDEX SIZE) -> FreeType font (see freetype-font.lisp).  Kept apart
+   ;; from the zpb-ttf caches because those fonts come from another library and
+   ;; are keyed differently.
+   (freetype-font-cache :initform (make-hash-table :test #'equal))
    ;; All registered families. Populated by ensure-truetype-font.
    (font-families :initform '() :accessor font-families)
    ;; DPI (for font scaling)
@@ -597,12 +614,15 @@ of resulting sequence are equal."
     (setf (slot-value port 'font-dpi) dpi)))
 
 (defun invalidate-port-font-cache (port)
-  (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
+  (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache
+               freetype-font-cache) port
     (maphash-values (lambda (val) (zpb-ttf:close-font-loader val)) font-loader-cache)
     (clrhash font-loader-cache)
     (clrhash font-family-cache)
     (clrhash font-direct-cache)
-    (clrhash text-style-cache))
+    (clrhash text-style-cache)
+    (maphash-values (lambda (font) (freetype-font-close font)) freetype-font-cache)
+    (clrhash freetype-font-cache))
   (setf (font-families port) nil))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))
@@ -684,9 +704,13 @@ of resulting sequence are equal."
   (setf text-style (parse-text-style* text-style))
   (or (gethash text-style (slot-value port 'text-style-cache))
       (multiple-value-bind (family face size) (text-style-components text-style)
-        (when-let ((source (assoc-value *families/faces* (list family face) :test #'equal)))
-          (eikonal.clim.sys:with-lock-held (*zpb-font-lock*)
-            (ensure-truetype-font port source source size))))
+        (or (when-let ((source (assoc-value *freetype-families/faces*
+                                            (list family face) :test #'equal)))
+              (ensure-freetype-font port (getf source :path) size
+                                    :index (getf source :index 0)))
+            (when-let ((source (assoc-value *families/faces* (list family face) :test #'equal)))
+              (eikonal.clim.sys:with-lock-held (*zpb-font-lock*)
+                (ensure-truetype-font port source source size)))))
       (error "~s can't map the text style ~s." port text-style)))
 
 (defclass ttf-device-text-style (climi::device-font-text-style)

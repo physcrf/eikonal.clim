@@ -16,6 +16,10 @@
   ;; Fontconfig
   (:export #:*truetype-font-path*
            #:*families/faces*
+           #:*freetype-families/faces*
+           #:ensure-freetype-font
+           #:freetype-font
+           #:freetype-font-close
            #:*zpb-font-lock*
            #:truetype-device-font-name
            #:fontconfig-font-name
