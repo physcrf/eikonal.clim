@@ -359,7 +359,15 @@
   (make-instance 'window-manager-focus-event :sheet sheet))
 
 (defmethod handle-sdl2-window-event ((key (eql :focus-lost)) sheet stamp d1 d2)
-  (log:debug "Window keyboard focus lost (ignoring)"))
+  (declare (ignore stamp d1 d2))
+  (log:debug "Window keyboard focus lost (ignoring)")
+  ;; A composition (the text being composed by the input method) cannot survive
+  ;; the window losing the keyboard focus, and SDL2 does not necessarily report
+  ;; the end of the composition, so drop it here - otherwise the application
+  ;; would keep drawing the abandoned preedit.  See NOTE-TEXT-EDITING.
+  (alx:when-let ((port (port sheet)))
+    (when (typep port 'sdl2-port)
+      (note-text-editing port nil "" 0))))
 
 (defmethod handle-sdl2-window-event ((key (eql :take-focus)) sheet stamp d1 d2)
   (log:debug "Window keyboard take focus opportunity (ignoring)"))

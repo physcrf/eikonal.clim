@@ -331,6 +331,33 @@ extension.")
   (:method (port sheet x y width height)
     (declare (ignore port sheet x y width height))
     nil))
+(defgeneric note-text-editing (port sheet text caret)
+  (:documentation "Notify PORT that SHEET is being edited with an input method
+and that its composition (\"preedit\") text is TEXT, with the input method's own
+cursor at CARET characters from the beginning of TEXT.  TEXT is empty when the
+composition ended (the text was either committed or cancelled).
+
+An input method usually draws its own composition, but a backend (like SDL2) may
+only report it, expecting the application to show it.  A backend which supports
+this stores the composition and arranges for SHEET to be redrawn; the
+application reads it back with TEXT-EDITING-STATE and draws it where its own
+text cursor is.  The default method does nothing, so backends without an input
+method are unaffected.  This is a McCLIM extension.")
+  (:method (port sheet text caret)
+    (declare (ignore port sheet text caret))
+    nil))
+(defgeneric text-editing-state (port sheet)
+  (:documentation "Return the composition (\"preedit\") text the input method is
+currently editing in SHEET together with the position of the input method's own
+cursor within it, as (VALUES TEXT CARET).  TEXT is NIL when nothing is being
+composed.
+
+A backend which does not support input methods never reports a composition, so
+the default method always returns no text.  See NOTE-TEXT-EDITING.  This is a
+McCLIM extension.")
+  (:method (port sheet)
+    (declare (ignore port sheet))
+    (values nil 0)))
 (defgeneric port-properties (port indicator))
 (defgeneric (setf port-properties) (property port indicator))
 (defgeneric restart-port (port))

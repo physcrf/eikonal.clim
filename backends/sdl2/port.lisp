@@ -20,7 +20,16 @@
    (sdl2-clients
     :allocation :class
     :initform '()
-    :accessor sdl2-clients)))
+    :accessor sdl2-clients)
+   ;; Input method (IME) state. The sheet is the one which last reported where
+   ;; its text cursor is (NOTE-TEXT-INPUT-POSITION); the composition and its
+   ;; internal cursor are what the input method reported last
+   ;; (NOTE-TEXT-EDITING). Together they say what to draw, and where to draw it,
+   ;; without the backend knowing anything about the application's cursor.
+   (text-input-sheet :initform nil)
+   (text-input-caret :initform nil)     ; (X Y WIDTH HEIGHT) in sheet coordinates
+   (text-editing-text :initform nil)
+   (text-editing-caret :initform 0)))
 
 (defmethod print-object ((port sdl2-port) stream)
   (print-unreadable-object (port stream :type t :identity t)

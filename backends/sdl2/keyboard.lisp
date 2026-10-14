@@ -46,6 +46,11 @@
   (eikonal.sdl2:set-text-input-rect x y width height))
 
 (defmethod note-text-input-position ((port sdl2-port) sheet x y width height)
+  ;; The sheet is remembered as the one the input method is editing, so a
+  ;; composition reported later (NOTE-TEXT-EDITING) knows where to show up and
+  ;; what to repaint.  See TEXT-EDITING-STATE.
+  (setf (slot-value port 'text-input-sheet) sheet
+        (slot-value port 'text-input-caret) (list x y width height))
   ;; The sheet coordinates are translated to the window coordinates expected by
   ;; SDL_SetTextInputRect. The native transformation of an ordinary pane is
   ;; exactly the sheet -> window mapping (see SHEET-NATIVE-TRANSFORMATION).
@@ -55,6 +60,70 @@
       (sdl2-set-text-input-rect mirror
                                 (floor wx) (floor wy)
                                 (ceiling width) (ceiling height)))))
+
+;;; The composition (the text being composed by the input method) is reported
+;;; with a :TEXTEDITING event, which SDL2 does not draw: the backend records it
+;;; and lets the application draw it next to its own cursor (see
+;;; TEXT-EDITING-STATE). The committed text is reported separately with a
+;;; :TEXTINPUT event (see below).
+;;;
+;;; Recording must happen on the thread which draws: the SDL2 loop runs in its
+;;; own thread, so repainting from an event handler would race the frame's
+;;; redisplay and the backend's locks.  The work is therefore handed to SHEET's
+;;; event queue (a LAMBDA-EVENT), which the command loop handles on the frame
+;;; thread.  In the single-threaded mode the loop is driven by that very thread,
+;;; so the work may run in place.
+
+(defun text-editing-region (port sheet)
+  "The area the composition can cover: the line the text cursor is on, from the
+cursor to the right edge of SHEET.  The composition is drawn at the cursor and
+extends to the right of it, so repainting this row (rather than the whole pane)
+is enough - and a pane full of text is not redrawn on every composed character."
+  (if (and (slot-value port 'text-input-caret) (sheetp sheet))
+      (destructuring-bind (x y width height) (slot-value port 'text-input-caret)
+        (declare (ignore width))
+        (multiple-value-bind (left top right bottom)
+            (eikonal.clim:bounding-rectangle* (sheet-region sheet))
+          (declare (ignore left top bottom))
+          (eikonal.clim:make-rectangle* (max 0 (- x 2)) (max 0 (- y 2))
+                                        right (+ y height 2))))
+      (sheet-region sheet)))
+
+(defun apply-text-editing (port sheet text caret)
+  (setf (slot-value port 'text-input-sheet) sheet
+        (slot-value port 'text-editing-text) text
+        (slot-value port 'text-editing-caret) caret)
+  (when (and (sheetp sheet) (eikonal.clim:sheet-viewable-p sheet))
+    (eikonal.clim:dispatch-repaint sheet (text-editing-region port sheet))))
+
+(defmethod note-text-editing ((port sdl2-port) sheet text caret)
+  (let* ((sheet (or sheet (slot-value port 'text-input-sheet)))
+         (inline-p (or (null sheet)
+                       (not *multiprocessing-p*)
+                       (null (main-thread port))
+                       (not (eq (bt:current-thread) (main-thread port))))))
+    (if inline-p
+        (apply-text-editing port sheet text caret)
+        ;; Distribute a LAMBDA-EVENT rather than call DISPATCH-REPAINT from the
+        ;; SDL2 loop thread (see the note above).  The event reaches the command
+        ;; loop through the frame's shared queue.
+        ;;
+        ;; WITH-SYNCHRONIZATION takes the sheet and the test as two arguments,
+        ;; the shape the toolkit itself uses:
+        ;;   (with-synchronization (frame-top-level-sheet frame) test body...)
+        ;; Writing the pair as one list -- `(sheet nil)' -- binds SHEET to that
+        ;; list and the test to the first BODY form, so the expansion evaluated
+        ;; `(sheet nil)' as a function: every composition event signaled "The
+        ;; function ...:SHEET is undefined", and the repaint that was meant to be
+        ;; deferred ran on the loop thread instead.
+        (climi::with-synchronization sheet nil
+          (apply-text-editing port sheet text caret)))))
+
+(defmethod text-editing-state ((port sdl2-port) sheet)
+  (if (eq sheet (slot-value port 'text-input-sheet))
+      (values (slot-value port 'text-editing-text)
+              (slot-value port 'text-editing-caret))
+      (values nil 0)))
 
 (defmethod enable-mirror :after
     ((port sdl2-port) (sheet mirrored-sheet-mixin))
@@ -176,6 +245,10 @@ navigation) use codes far above that range and produce no text."
           (modifier-state (port-modifier-state port))
           (string (cffi:foreign-string-to-lisp
                    (plus-c:c-ref ev eikonal.sdl2.ffi:sdl-event :text :text plus-c:&))))
+      ;; The composition ended (the candidate was accepted or the input method
+      ;; was dismissed): drop the preedit so the application stops drawing it.
+      ;; Only the composed text is reported, so the sheet is left to the port.
+      (note-text-editing port nil "" 0)
       (multiple-value-bind (x y)
           (climi::sheet-pointer-position sheet (port-pointer port))
         ;; The committed text may consist of several characters, but the event
@@ -185,15 +258,19 @@ navigation) use codes far above that range and produce no text."
           (distribute-event port event))
         nil))))
 
-;;; NOTE The preedit (the text being composed by the input method) is reported
-;;; with a :TEXTEDITING event. We don't display it, because this would require
-;;; an interface between the port and the input editor (the input method
-;;; usually shows its own window, so the user still sees the composition).
+;;; The composition (the text being composed by the input method) is reported
+;;; with a :TEXTEDITING event: TEXT is the composition, START is the position of
+;;; the input method's own cursor within it (in bytes), and LENGTH is the length
+;;; of the selection.  SDL2 does not draw it, so the port remembers it and
+;;; repaints the text cursor's sheet - the application draws it there (see
+;;; TEXT-EDITING-STATE and NOTE-TEXT-EDITING).  An empty TEXT clears it, which
+;;; is what SDL2 sends when the composition ends.
 (define-sdl2-handler (ev :textediting) (window-id text start length)
-  (declare (ignore window-id start length))
-  (log:debug "Text editing: ~s"
-             (cffi:foreign-string-to-lisp
-              (plus-c:c-ref ev eikonal.sdl2.ffi:sdl-event :edit :text plus-c:&))))
+  (with-sdl2-window (mirror port) window-id
+    (declare (ignore mirror text length))
+    (let ((string (cffi:foreign-string-to-lisp
+                   (plus-c:c-ref ev eikonal.sdl2.ffi:sdl-event :edit :text plus-c:&))))
+      (eikonal.clim:note-text-editing port nil string (max 0 (or start 0))))))
 
 ;;; Mentioned, but not documented(!)
 (define-sdl2-handler (ev :keymapchanged) ()

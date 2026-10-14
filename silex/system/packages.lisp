@@ -1028,6 +1028,7 @@
    #:note-sheet-grafted                 ;generic function
    #:note-sheet-region-changed          ;generic function
    #:note-sheet-transformation-changed  ;generic function
+   #:note-text-editing                  ;generic function (McCLIM extension)
    #:note-text-input-position           ;generic function (McCLIM extension)
    #:note-space-requirements-changed    ;generic function
    #:notify-user                        ;generic function
@@ -1465,6 +1466,7 @@
    #:text-displayed-output-record       ;protocol class
    #:text-displayed-output-record-p     ;predicate
    #:text-displayed-output-record-string ;generic function
+   #:text-editing-state                 ;generic function (McCLIM extension)
    #:text-editor                        ;class
    #:text-editor-pane                   ;class
    #:text-field                         ;class
