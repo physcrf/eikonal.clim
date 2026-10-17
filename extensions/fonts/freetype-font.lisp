@@ -364,3 +364,87 @@ FONT-GENERATE-GLYPH signature shared with the zpb-ttf path."
         (freetype-glyph-pixarray font char next direction)
       (make-glyph-info code array origin-x origin-y advance-x advance-y
                        xmin ymin xmax ymax x1 y1 x2 y2))))
+
+;;; ---------------------------------------------------------------------------
+;;; The FreeType half of the per-character fallback
+;;; ---------------------------------------------------------------------------
+;;;
+;;; ZPB-TTF cannot parse the CFF outlines (or the collections) the system's CJK
+;;; fonts come in, so *FALLBACK-FONT-PATHNAME* in mcclim-native-ttf.lisp never
+;;; reaches them.  When *FREETYPE-FALLBACK-FONT-SOURCE* names such a face, the
+;;; characters the primary zpb-ttf font lacks are drawn by it, at the primary
+;;; font's own size and in exactly the shape FONT-GENERATE-GLYPH promises.
+
+(defun freetype-fallback-font (port size)
+  "The FreeType face named by *FREETYPE-FALLBACK-FONT-SOURCE* at SIZE, or NIL
+when none is configured or the file is not there."
+  (when-let ((source *freetype-fallback-font-source*))
+    (when (probe-file (car source))
+      (ensure-freetype-font port (car source) size :index (or (cdr source) 0)))))
+
+(defun freetype-font-has-char-p (font char)
+  "Whether FONT has a real glyph for CHAR (FT_Get_Char_Index gives 0 for the
+.notdef box)."
+  (let ((face (freetype-font-face font)))
+    (and face (plusp (%ft-get-char-index face (char-code char))))))
+
+(defmethod font-generate-glyph :around
+    (port (font cached-truetype-font) code direction)
+  "Draw CODE with the configured FreeType fallback when FONT has no glyph for it.
+
+Characters the fallback lacks as well fall through to the primary method and
+its own, older zpb-ttf fallback (*FALLBACK-FONT-PATHNAME*)."
+  (multiple-value-bind (char next) (glyph-code-char code)
+    (declare (ignore next))
+    (let ((fallback (and (not (zpb-ttf:glyph-exists-p
+                               char (zpb-ttf-font-loader (font-face font))))
+                         (freetype-fallback-font port (font-size font)))))
+      (if (and fallback (freetype-font-has-char-p fallback char))
+          (font-glyph-info fallback code direction)
+          (call-next-method)))))
+
+;;; ---------------------------------------------------------------------------
+;;; The zpb-ttf half of the per-character fallback (the reverse direction)
+;;; ---------------------------------------------------------------------------
+;;;
+;;; The method above gives a zpb-ttf primary face the ideographs its zpb-ttf
+;;; fallback cannot carry.  When the PRIMARY font is itself a FreeType face
+;;; (see *FREETYPE-FAMILIES/FACES*) it carries the ideographs, but not the
+;;; pictographs a UI draws beside them (the panel's category icons, emoji).
+;;; When the file below is set, those characters are drawn by it, at the
+;;; primary font's own size and in exactly the shape FONT-GENERATE-GLYPH
+;;; promises -- the mirror image of *FREETYPE-FALLBACK-FONT-SOURCE*, which
+;;; serves a zpb-ttf primary with FreeType faces.
+
+(defvar *truetype-fallback-font-pathname* nil
+  "Font for the characters the primary font does not have when that primary is
+a FreeType face (see *FREETYPE-FAMILIES/FACES*): a plain TrueType `glyf' .ttf
+that zpb-ttf can open.  NIL, or a file that is not there, means no fallback and
+the .notdef box is drawn as before.")
+
+(defun truetype-fallback-font (port size)
+  "The zpb-ttf face named by *TRUETYPE-FALLBACK-FONT-PATHNAME* at SIZE, or NIL
+when none is configured or the file is not there."
+  (when (and *truetype-fallback-font-pathname*
+             (probe-file *truetype-fallback-font-pathname*))
+    (ensure-truetype-font port *truetype-fallback-font-pathname*
+                          *truetype-fallback-font-pathname* size)))
+
+(defun truetype-font-has-char-p (font char)
+  "Whether FONT has a real glyph for CHAR."
+  (zpb-ttf:glyph-exists-p char (zpb-ttf-font-loader (font-face font))))
+
+(defmethod font-generate-glyph :around
+    (port (font freetype-font) code direction)
+  "Draw CODE with the configured zpb-ttf fallback when the FreeType primary has
+no glyph for it (the panel's icon characters, emoji).
+
+Characters the fallback lacks as well fall through to the primary method (the
+.notdef box)."
+  (multiple-value-bind (char next) (glyph-code-char code)
+    (declare (ignore next))
+    (let ((fallback (and (not (freetype-font-has-char-p font char))
+                         (truetype-fallback-font port (font-size font)))))
+      (if (and fallback (truetype-font-has-char-p fallback char))
+          (font-glyph-info fallback code direction)
+          (call-next-method)))))

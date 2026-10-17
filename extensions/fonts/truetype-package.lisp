@@ -17,9 +17,12 @@
   (:export #:*truetype-font-path*
            #:*families/faces*
            #:*freetype-families/faces*
+           #:*freetype-fallback-font-source*
+           #:*truetype-fallback-font-pathname*
            #:ensure-freetype-font
            #:freetype-font
            #:freetype-font-close
+           #:freetype-font-has-char-p
            #:*zpb-font-lock*
            #:truetype-device-font-name
            #:fontconfig-font-name

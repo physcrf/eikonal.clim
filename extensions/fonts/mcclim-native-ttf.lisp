@@ -235,6 +235,17 @@
   "Second font, for the characters the primary one does not have.  NIL, or a
 file that is not there, means no fallback.")
 
+;;; The same idea one step earlier, for the faces ZPB-TTF cannot open at all.
+;;; The system's Chinese sans (Noto Sans CJK, a.k.a. Source Han Sans) is
+;;; OpenType/PostScript (CFF) outlines, usually inside a collection, so it never
+;;; reaches the zpb-ttf fallback above.  When the primary font has no glyph for
+;;; a character and this is set, the character is drawn by that FreeType face
+;;; instead -- see FREETYPE-FONT.LISP, which implements the glyph and should be
+;;; the only place that reads this.  A cons (PATH . INDEX) names PATH's face
+;;; INDEX inside an OpenType collection; NIL, or a file that is not there,
+;;; keeps the old behaviour.
+(defvar *freetype-fallback-font-source* nil)
+
 (defvar *fallback-font-loader* nil)
 (defvar *fallback-font-absent-p* nil)
 
