@@ -5,10 +5,6 @@
                "eikonal.clim.core/streams"
                "eikonal.clim.core/frames"))
 
-;;; These two systems are provided only for backward compatibility.
-(defsystem "eikonal.clim.core/system")
-(defsystem "eikonal.clim.core/silex")
-
 (defsystem "eikonal.clim.core/streams"
   :depends-on ("eikonal.silex" "spatial-trees" "trivial-garbage" "eikonal.cluffer")
   :components

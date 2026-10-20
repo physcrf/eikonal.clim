@@ -66,10 +66,6 @@ interface management system."
                "eikonal.mcclim.sdl2")
   :in-order-to ((test-op (test-op "eikonal.mcclim/test"))))
 
-;;; Backward compatibility aliases. This fork ships a single windowing
-;;; backend (SDL2), so LOOKS is just an alias for the main system.
-(defsystem "eikonal.mcclim/looks" :depends-on ("eikonal.mcclim"))
-
 (defsystem "eikonal.mcclim/extensions"
   :depends-on ("eikonal.mcclim.render"
                "eikonal.mcclim.fonts/truetype"

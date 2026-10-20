@@ -1,6 +1,5 @@
 (in-package #:asdf-user)
 
-#| dummy system to make Quicklisp happy |#
 (defsystem "eikonal.mcclim.fonts"
   :depends-on ("eikonal.clim.core")
   :components ((:file "common")))
