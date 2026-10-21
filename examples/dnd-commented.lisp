@@ -10,10 +10,10 @@
 ;;; could be added to the application.
 ;;;
 
-(defpackage #:eikonal.clim.demo.drag.and.drop.example 
+(defpackage #:eikonal.clim.demo.drag-and-drop-example 
   (:use #:eikonal.clim.lisp #:eikonal.clim)
   (:export #:dnd-commented))
-(in-package #:eikonal.clim.demo.drag.and.drop.example)
+(in-package #:eikonal.clim.demo.drag-and-drop-example)
 
 
 ;;;  CUSTOM-PANE is built outside of CLIM abstractions which are
@@ -215,7 +215,7 @@ any presentation in tracking-pointer and check type as we go.")))
 
 ;;; Pointer tracking
 ;;;
-;;; McCLIM dragging is built on top of the pointer tracking. We may
+;;; CLIM dragging is built on top of the pointer tracking. We may
 ;;; use directly TRACKING-POINTER macro but more convenient way is to
 ;;; depend on DRAG-OUTPUT-RECORD method or DRAGGING-OUTPUTQ macro.
 

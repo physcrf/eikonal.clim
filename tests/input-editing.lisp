@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.input-editing
-  :in :mcclim)
+(def-suite* :eikonal.clim.input-editing
+  :in :eikonal.clim)
 
 (defclass test-stream (eikonal.clim:standard-extended-input-stream) ())
 

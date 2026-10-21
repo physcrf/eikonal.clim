@@ -5,10 +5,10 @@
   :depends-on ("alexandria"
                "closer-mop"
                "lorem-ipsum"
-               "eikonal.mcclim"
-               "eikonal.mcclim.bitmaps"
-               "eikonal.mcclim.layouts/tab"
-               "eikonal.mcclim.raster.image")
+               "eikonal.clim"
+               "eikonal.clim.bitmaps"
+               "eikonal.clim.layouts/tab"
+               "eikonal.clim.raster-image")
   :components ((:file "package")
                (:file "text-size-util")
                (:file "seos-baseline")
@@ -19,7 +19,7 @@
                (:file "address-book")
                (:file "av-dingus")
                (:file "traffic-lights")
-               (:file "clim-fig")
+               (:file "clim.fig")
                (:file "puzzle")
                (:file "transformations-test")
                (:file "town-example")
@@ -88,5 +88,5 @@
                              (:static-file "White_Balance_RGB.png")))))
 
 (defsystem "eikonal.clim.examples/superapp"
-  :depends-on ("eikonal.mcclim" "bordeaux-threads")
+  :depends-on ("eikonal.clim" "bordeaux-threads")
   :components ((:file "superapp")))

@@ -336,18 +336,18 @@ look at the definition of \class{hello-world-pane}.
 \lstset{style=inlinestyle} \lstinputlisting{hello-world-defclass.cut}
 
 The one and only superclass of \class{hello-world-pane} is
-\class{clim-stream-pane}.\footnote{See Section 29.4 ``CLIM Stream
+\class{clim.stream-pane}.\footnote{See Section 29.4 ``CLIM Stream
   Panes'' in \cite{clim-spec}.} As there are no additional slots, an
 experienced \CLOS{} programmer might guess that we will use
 \class{hello-world-pane} solely for method specialization.  Before doing so,
 let us have a look what we have actually
-inherited from \class{clim-stream-pane}:\footnote{Internal classes
+inherited from \class{clim.stream-pane}:\footnote{Internal classes
   removed from listing.}
 
 \lstset{style=inlinestyle}
 \begin{lstlisting}
 CLIM-USER> (describe (find-class 
-                      'clim-stream-pane))
+                      'clim.stream-pane))
 DIRECT-SUPERCLASSES: 
 PERMANENT-MEDIUM-SHEET-OUTPUT-MIXIN
 STANDARD-REPAINTING-MIXIN
@@ -368,7 +368,7 @@ protocol class \class{pane}. In turn, \class{pane} inherits from
 \class{basic-sheet}. Hence, all panes we construct via
 \class{basic-pane} automatically adhere to the sheet protocol.
 
-% The standard extended-input provides \class{clim-stream-pane} with a
+% The standard extended-input provides \class{clim.stream-pane} with a
 % concept called \concept{command-inversion}. This concept allows the
 % treatment of events as if they were coming from a stream with
 % blocking reads.
@@ -1034,10 +1034,10 @@ responsible for dequeuing and executing commands that have been
 invoked by the user. This loop is to a application frame what the REPL
 is to a terminal.
 
-This is the first example that does not use \class{clim-stream-pane}
+This is the first example that does not use \class{clim.stream-pane}
 (or one of its subclasses) as a pane class.\footnote{When using \mcclim{},
 we have to do this as there are bugs in the behavior of
-\class{clim-stream-pane} that have not been fixed yet.} Instead, we
+\class{clim.stream-pane} that have not been fixed yet.} Instead, we
 compose our own drawing pane using
 \class{standard-extended-input-stream}, \class{basic-pane} and
 \class{permanent-medium-sheet-output-mixin}. The first class is used

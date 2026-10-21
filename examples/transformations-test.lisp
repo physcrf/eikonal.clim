@@ -7,10 +7,10 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(defpackage #:eikonal.clim.demo.transformations.test 
+(defpackage #:eikonal.clim.demo.transformations-test 
   (:use #:eikonal.clim #:eikonal.clim.lisp))
 
-(in-package #:eikonal.clim.demo.transformations.test)
+(in-package #:eikonal.clim.demo.transformations-test)
 
 (defparameter *transformations-test-file* #p"transformations-test.ps")
 

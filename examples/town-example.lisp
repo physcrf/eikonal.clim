@@ -9,7 +9,7 @@
 ;;;
 ;;; Example CLIM Application: Large Cities of Germany.
 ;;;
-;;; To run the example application, call (eikonal.clim.demo.town.example:run).
+;;; To run the example application, call (eikonal.clim.demo.town-example:run).
 ;;;
 ;;; Covered topics: custom view classes, different present presentation methods
 ;;; for different views, completion for accept presentation methods,
@@ -17,11 +17,11 @@
 ;;; commands in menus, automatically generated menus, and keystroke gestures for
 ;;; commands.
 
-(defpackage #:eikonal.clim.demo.town.example 
+(defpackage #:eikonal.clim.demo.town-example 
   (:use #:eikonal.clim #:eikonal.clim.lisp)
   (:export #:run #:town-example))
 
-(in-package #:eikonal.clim.demo.town.example)
+(in-package #:eikonal.clim.demo.town-example)
 
 ;;; view class for graphical presentations
 

@@ -115,7 +115,7 @@
                  (:file "notify-user")
                  (:file "menu-choose")))
    (:module "builtin"                   ;
-    :description "McCLIM goodies in global command table"
+    :description "CLIM goodies in global command table"
     :depends-on ("commands" "presentations" "input-editor")
     :components ((:file "global-commands")
                  (:file "output-selection")))))

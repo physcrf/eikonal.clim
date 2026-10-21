@@ -1,11 +1,11 @@
-# McCLIM native TrueType implementation internal notes
+# CLIM native TrueType implementation internal notes
 
-The mcclim-fonts/truetype system extends the CLX backend with
+The eikonal.clim.fonts/truetype system extends the CLX backend with
 antialiased font rendering in 100% Common Lisp (no foreign code),
 using the `XRender` extension and the libraries `zpb-ttf` and
 `cl-vectors`.
 
-## mcclim-native-ttf
+## clim-native-ttf
 
 This component contains native implementation of ttf fonts access and
 drawing. It is decoupled from `xrender-fonts` component and may be eventually
@@ -13,7 +13,7 @@ reused in the future.
 
 Also implementation of `Font listing extension` (see
 `Core/clim-basic/ports.lisp`) is provided (except port part, because
-it is dependent on the backend which uses `mcclim-native-ttf`).
+it is dependent on the backend which uses `clim-native-ttf`).
 
 ### Features
 
@@ -71,7 +71,7 @@ during the configuration) if it looks for a particular font.
 
 ## xrender-fonts
 
-Component is responsible for glueing `mcclim-native-ttf` and the
+Component is responsible for glueing `clim-native-ttf` and the
 XRender extension in our CLX backend. Moreover it provides port-wise
 part of the implementation for `Font listing extension`
 (`port-all-font-families` and `register-all-ttf-fonts`).

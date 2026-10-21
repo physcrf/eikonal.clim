@@ -26,7 +26,7 @@
 
 (in-package "EIKONAL.CLIM.INTERNALS")
 
-(defclass accept-values-pane (accept-values-mixin clim-stream-pane)
+(defclass accept-values-pane (accept-values-mixin clim.stream-pane)
   ()
   (:default-initargs :default-view +gadget-dialog-view+
                      :display-time t))

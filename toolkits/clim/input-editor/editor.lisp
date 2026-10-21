@@ -39,7 +39,7 @@
 
 ;;; GESTURES - gestures that must be typed in order to invoke the command
 ;;; FUNCTION - lambda list: (sheet buffer event numeric-argument)
-;;; COMMAND-TABLE - [McCLIM extension] the command table of the new command
+;;; COMMAND-TABLE - [CLIM extension] the command table of the new command
 (defun add-input-editor-command
     (gestures command &optional (editor-table *input-editor-commands*))
   (when (rest gestures)

@@ -8,11 +8,11 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(defpackage #:eikonal.clim.demo.menu.test 
+(defpackage #:eikonal.clim.demo.menu-test 
   (:use #:eikonal.clim #:eikonal.clim.extensions #:eikonal.clim.lisp)
   (:export #:menu-test))
 
-(in-package #:eikonal.clim.demo.menu.test)
+(in-package #:eikonal.clim.demo.menu-test)
 
 (define-application-frame menu-test ()
   ()
@@ -91,8 +91,8 @@
          ("Toggle Kenobi" :command com-toggle-kenobi)
          ;; horizontal divider
          ("divider" :divider nil)
-         ;; literal submenu (McCLIM extension)
-         ("About"   :menu (("McCLIM"
+         ;; literal submenu (CLIM extension)
+         ("About"   :menu (("CLIM"
                             :menu (("super!" :divider nil)
                                    ("kenobi" :command (com-kenobi))
                                    ("extra!" :divider nil

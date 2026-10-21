@@ -1,7 +1,7 @@
-(defpackage "EIKONAL.CLIM.DEMO.AV.TEST" (:nicknames "CLIM-DEMO.AV-TEST")
+(defpackage "EIKONAL.CLIM.DEMO.AV-TEST" (:nicknames "CLIM-DEMO.AV-TEST")
   (:use "EIKONAL.CLIM" "EIKONAL.CLIM.LISP"))
 
-(in-package "EIKONAL.CLIM.DEMO.AV.TEST")
+(in-package "EIKONAL.CLIM.DEMO.AV-TEST")
 
 (define-application-frame av-test () ()
   (:geometry :width 1280 :height 720)

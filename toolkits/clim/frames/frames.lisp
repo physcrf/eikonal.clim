@@ -316,7 +316,7 @@
            (input-pane (or interactor
                            application
                            (find-pane-of-type all-panes 'accept-values-pane)
-                           (find-pane-of-type all-panes 'clim-stream-pane)))
+                           (find-pane-of-type all-panes 'clim.stream-pane)))
            (pdoc-pane (find-pane-of-type all-panes 'pointer-documentation-pane)))
       (setf (frame-current-panes frame) current-panes
             (frame-standard-output frame) output-pane
@@ -338,7 +338,7 @@
 
 (defmethod get-frame-pane ((frame application-frame) pane-name)
   (let ((pane (find-pane-named frame pane-name)))
-    (find-pane-of-type pane 'clim-stream-pane)))
+    (find-pane-of-type pane 'clim.stream-pane)))
 
 (defmethod find-pane-named ((frame application-frame) pane-name)
   (map-over-sheets #'(lambda (p)
@@ -386,7 +386,7 @@
       (when clearp
         (window-clear pane))
       (funcall cont)))
-  (:method ((pane clim-stream-pane) cont clearp)
+  (:method ((pane clim.stream-pane) cont clearp)
     (with-output-buffered (pane)
       (with-output-recording-options (pane :record t :draw nil)
         (changing-space-requirements ()
@@ -888,7 +888,7 @@ frames and will not have focus.
 
 (defmethod frame-document-highlighted-presentation
     ((frame standard-application-frame) presentation input-context
-     window-context x y (stream clim-stream-pane))
+     window-context x y (stream clim.stream-pane))
   (declare (ignore presentation))
   (let ((*pointer-documentation-output* stream))
     (update-pointer-documentation frame input-context window-context x y)))

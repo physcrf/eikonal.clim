@@ -100,7 +100,7 @@ this is equivalent to funcall'ing function."
   (bt:interrupt-thread process function))
 
 ;;; These functions aren't supported by bordeaux-threads and arguably
-;;; shouldn't be supported by McCLIM to keep backend as portable as
+;;; shouldn't be supported by CLIM to keep backend as portable as
 ;;; possible.
 ;;;
 ;;; DISABLE-PROCESS, ENABLE-PROCESS, RESTART-PROCESS,

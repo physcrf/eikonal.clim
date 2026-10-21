@@ -10,7 +10,7 @@
 ;;; This file configures TTF paths and maps them to the standard text styles.
 ;;;
 
-(in-package #:eikonal.mcclim.truetype)
+(in-package #:eikonal.clim.truetype)
 
 ;;; This path may be used by clime:port-all-font-familes by the
 ;;; port-specific implementation to list "system" fonts.

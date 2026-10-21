@@ -1,6 +1,6 @@
 ;;; Syntactic sugar for code cariosity.
 
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 
 ;;; Bitmasks, type accessors etc -- cl-libsdl2 has incomplete definitions, so
@@ -26,7 +26,7 @@
 (autowrap:define-bitmask-from-enum
     (sdl2-cursor-flags eikonal.sdl2.ffi:sdl-system-cursor))
 
-(defun sdl2-bool (value)
+(defun sdl2.bool (value)
   (if value
       (autowrap:enum-value 'eikonal.sdl2.ffi:sdl-bool :true)
       (autowrap:enum-value 'eikonal.sdl2.ffi:sdl-bool :false)))
@@ -145,7 +145,7 @@
 ;;; every time the clipboard is updated).
 
 #+unix
-(cffi:define-foreign-library mcclim-sdl2-x11
+(cffi:define-foreign-library eikonal.clim.sdl2-x11
   (:unix (:or "libX11.so.6" "libX11.so" "libX11")))
 
 #+unix
@@ -185,7 +185,7 @@
   (when *x11-error-handler-installed-p*
     (return-from install-x11-error-handler t))
   (handler-case
-      (let* ((library (cffi:load-foreign-library 'mcclim-sdl2-x11))
+      (let* ((library (cffi:load-foreign-library 'eikonal.clim.sdl2-x11))
              (function (cffi:foreign-symbol-pointer "XSetErrorHandler"
                                                     :library library)))
         (when (null function)
@@ -217,8 +217,8 @@
 ;;;
 ;;; If you need any of them, then add the respective keyword, i.e
 ;;;
-;;;     (pushnew :audio *sdl2-init-flags*)
-(defparameter *sdl2-init-flags* '(:video :events :timer))
+;;;     (pushnew :audio *sdl2.init-flags*)
+(defparameter *sdl2.init-flags* '(:video :events :timer))
 
 (defvar *initialized-p* nil)
 (defvar *initialized-cv* (eikonal.clim.sys:make-condition-variable))
@@ -228,12 +228,12 @@
 ;;; will never complete.
 (defvar *initialized-error* nil)
 
-(defun sdl2-thread-p ()
+(defun sdl2.thread-p ()
   (or (and (null *multiprocessing-p*) *initialized-p*)
       (eq (eikonal.clim.sys:current-process) *initialized-p*)))
 
 (defun assert-sdl2-thread ()
-  (assert (sdl2-thread-p)))
+  (assert (sdl2.thread-p)))
 
 (defun %init-sdl2 ()
   (unless *initialized-p*
@@ -241,7 +241,7 @@
     ;; handler restored by SDL2 when the subsystem is quit is ours.
     (install-x11-error-handler)
     (let ((rc (eikonal.sdl2.ffi.functions:sdl-init
-               (autowrap:mask-apply 'sdl-init-flags *sdl2-init-flags*))))
+               (autowrap:mask-apply 'sdl-init-flags *sdl2.init-flags*))))
       (if (zerop rc)
           (setf *initialized-error* nil)
           (setf *initialized-error* (eikonal.sdl2.ffi.functions:sdl-get-error))))
@@ -293,7 +293,7 @@
           (values nil :wait-function)
           (values nil :timeout)))))
 
-(defun sdl2-window (window-id)
+(defun sdl2.window (window-id)
   (let ((window (eikonal.sdl2.ffi.functions:sdl-get-window-from-id window-id)))
     (if (autowrap:wrapper-null-p window)
         (log:warn "Window ~s doesn't exist." window-id)
@@ -337,7 +337,7 @@
            (eikonal.sdl2:register-user-event-type ,event-type)
            (defun ,name (,@args &key ((:synchronize ,sync) nil))
              (cond
-               ((sdl2-thread-p)
+               ((sdl2.thread-p)
                 (handle-sdl2-event ,event-type ,user-data-no-sync))
                ((null *initialized-p*)
                 ,(if teardown-p

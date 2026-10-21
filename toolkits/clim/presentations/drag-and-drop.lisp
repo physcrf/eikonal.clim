@@ -93,7 +93,7 @@
                                  ,multiple-window window x y))))))
 
 ;;; It is unspecified what happens when there are multiple dnd
-;;; translators which are applicable at the same time. McCLIM sets
+;;; translators which are applicable at the same time. CLIM sets
 ;;; default feedback and highlight functions to those associated with
 ;;; the translator which got us here. When we drag over presentation
 ;;; which has applicable dnd translator we use its functions until the

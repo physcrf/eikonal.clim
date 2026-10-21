@@ -63,7 +63,7 @@
              (consp (cdr x))
              (member (cadr x) '(:point :pixel :mm :character :line))
              (null (cddr x)))
-        ;; For clim-stream-pane
+        ;; For clim.stream-pane
         (eq x :compute))))
 
 (deftype spacing-value ()

@@ -10,8 +10,8 @@
 
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.presentations.standard-presentations
-  :in :mcclim.presentations)
+(def-suite* :eikonal.clim.presentations.standard-presentations
+  :in :eikonal.clim.presentations)
 
 (defun make-presentation-type (presentation-type-name parameters)
   (if (typep parameters '(cons list t))

@@ -21,7 +21,7 @@
 ;;;
 ;;; Moreover the abstraction is defined in a separate package, because we really
 ;;; want to use "CLOSER-COMMON-LISP" here, so that it works on broken MOPs like
-;;; LW (McCLIM is not ready to use "CLOSER-COMMON-LISP" due to some issues with
+;;; LW (CLIM is not ready to use "CLOSER-COMMON-LISP" due to some issues with
 ;;; gf keyword args). Additional kludge is added for LispWorks to make it work.
 ;;;
 

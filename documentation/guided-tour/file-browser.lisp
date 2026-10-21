@@ -1,5 +1,5 @@
 (cl:eval-when (:compile-toplevel :load-toplevel :execute)
-  (ql:quickload '(:mcclim :cl-fad)))
+  (ql:quickload (:eikonal.clim :cl-fad)))
 
 (cl:in-package #:eikonal.clim.user)
 

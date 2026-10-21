@@ -1,11 +1,11 @@
 (in-package #:asdf-user)
 
-(defsystem "eikonal.mcclim.render"
-  :description "Support for raster images McCLIM."
+(defsystem "eikonal.clim.render"
+  :description "Support for raster images CLIM."
   :depends-on ("alexandria"
                "cl-vectors"
                "eikonal.clim.core"
-               "eikonal.mcclim.fonts/truetype")
+               "eikonal.clim.fonts/truetype")
   :serial t
   :components ((:file "package")
                (:file "types")

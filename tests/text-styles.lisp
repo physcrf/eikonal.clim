@@ -18,8 +18,8 @@
 
 (in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.text-styles
-  :in :mcclim)
+(def-suite* :eikonal.clim.text-styles
+  :in :eikonal.clim)
 
 (test parse-text-style.smoke
   "Smoke test for the `parse-text-style' function."

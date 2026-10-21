@@ -18,7 +18,7 @@
 ;;; :TEXTINPUT events instead (see KEYBOARD.LISP). This table is only about
 ;;; the key names, which are used to match the gestures.
 
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 (defparameter *keysym-from-code* (make-hash-table))
 (defparameter *keysym-from-name* (make-hash-table))
@@ -37,7 +37,7 @@
     (integer (gethash code-or-name *keysym-from-code*))
     (symbol  (gethash code-or-name *keysym-from-name*))))
 
-(defun sdl2-mod-to-clim-mod (state)
+(defun sdl2.mod-to-clim-mod (state)
   (flet ((maybe-mod (mod &rest mask)
            (if (plusp (logand state (autowrap:mask-apply 'sdl2-keymod mask)))
                mod
@@ -48,22 +48,22 @@
             (maybe-mod +super-key+ :lgui)
             (maybe-mod +hyper-key+ :rgui))))
 
-(defun sdl2-key-to-clim-key (scancode keycode modifier)
+(defun sdl2.key-to-clim-key (scancode keycode modifier)
   "Return the modifier state and the CLIM key name of the key KEYCODE. Note
 that no character is returned: the character depends on the layout and on the
 input method, so it is reported by the text input events."
   (declare (ignore scancode))
-  (let ((mod-state (sdl2-mod-to-clim-mod modifier)))
+  (let ((mod-state (sdl2.mod-to-clim-mod modifier)))
     (alx:if-let ((keysym (find-keysym keycode)))
       (values mod-state (keysym-keyname keysym))
       ;; The key is not in the table - report the name provided by SDL2. It
       ;; is not necessarily a standard CLIM name, but it is stable for the
       ;; window system and it may be used to match a gesture.
-      (let ((key-name (sdl2-key-name keycode)))
+      (let ((key-name (sdl2.key-name keycode)))
         (log:debug "Non-portable key ~s" key-name)
         (values mod-state key-name)))))
 
-(defun sdl2-key-name (keycode)
+(defun sdl2.key-name (keycode)
   "The name of the key KEYCODE as reported by SDL2, interned as a keyword. The
 name is specific to the window system, so the whitespace is replaced with a
 hyphen (i.e \"Keypad 0\" becomes :KEYPAD-0).

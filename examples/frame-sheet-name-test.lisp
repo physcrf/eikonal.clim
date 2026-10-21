@@ -12,13 +12,13 @@
 ;;; environment, these changes may or may not be immediately picked up
 ;;; and displayed by the window manager and/or graphical environment.
 
-(cl:defpackage #:eikonal.clim.demo.names.and.icons 
+(cl:defpackage #:eikonal.clim.demo.names-and-icons 
   (:use
    #:eikonal.clim.lisp
    #:eikonal.clim)
   (:export
    #:frame-sheet-name-test))
-(cl:in-package #:eikonal.clim.demo.names.and.icons)
+(cl:in-package #:eikonal.clim.demo.names-and-icons)
 
 (define-presentation-type icon ()
   :inherit-from t)

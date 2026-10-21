@@ -6,7 +6,7 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;; A simple program for displaying images of formats known to McCLIM.
+;;; A simple program for displaying images of formats known to CLIM.
 ;;;
 
 (in-package :eikonal.clim.demo)

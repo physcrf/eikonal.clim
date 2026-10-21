@@ -8,8 +8,8 @@
 
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.gestures
-  :in :mcclim)
+(def-suite* :eikonal.clim.gestures
+  :in :eikonal.clim)
 
 (test gestures.1.add-gesture-name.smoke
   "Test errors signaled by `add-gesture-name'."

@@ -1,4 +1,4 @@
-(in-package #:eikonal.mcclim.render)
+(in-package #:eikonal.clim.render)
 
 ;;; path utility
 

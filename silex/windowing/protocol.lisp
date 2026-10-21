@@ -91,7 +91,7 @@
 (defgeneric note-input-focus-changed (sheet state)
   (:documentation "Called when a sheet receives or loses the keyboard input
 focus. STATE argument is T when the sheet gains focus and NIL otherwise. This
-is a McCLIM extension."))
+is a CLIM extension."))
 (defgeneric distribute-event (port event))
 (defgeneric dispatch-event (client event))
 (defgeneric queue-event (client event))
@@ -326,7 +326,7 @@ coordinates are expressed in SHEET coordinates: the backend is responsible for
 translating them to native ones.
 
 The default method does nothing, so backends without an input method (and
-applications that never call this) are unaffected. This is a McCLIM
+applications that never call this) are unaffected. This is a CLIM
 extension.")
   (:method (port sheet x y width height)
     (declare (ignore port sheet x y width height))
@@ -342,7 +342,7 @@ only report it, expecting the application to show it.  A backend which supports
 this stores the composition and arranges for SHEET to be redrawn; the
 application reads it back with TEXT-EDITING-STATE and draws it where its own
 text cursor is.  The default method does nothing, so backends without an input
-method are unaffected.  This is a McCLIM extension.")
+method are unaffected.  This is a CLIM extension.")
   (:method (port sheet text caret)
     (declare (ignore port sheet text caret))
     nil))
@@ -354,7 +354,7 @@ composed.
 
 A backend which does not support input methods never reports a composition, so
 the default method always returns no text.  See NOTE-TEXT-EDITING.  This is a
-McCLIM extension.")
+CLIM extension.")
   (:method (port sheet)
     (declare (ignore port sheet))
     (values nil 0)))
@@ -374,7 +374,7 @@ McCLIM extension.")
 (declfun stored-object (port selection))
 (declfun remove-stored-object (port selection))
 
-;;; McCLIM extension: Font listing
+;;; CLIM extension: Font listing
 (defgeneric port-all-font-families (port &key invalidate-cache &allow-other-keys)
   (:documentation "Returns the list of all FONT-FAMILY instances known by PORT.
 With INVALIDATE-CACHE, cached font family information is discarded, if any."))

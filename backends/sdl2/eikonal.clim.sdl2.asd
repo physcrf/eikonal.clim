@@ -1,15 +1,15 @@
 (in-package #:asdf-user)
 
-(defsystem "eikonal.mcclim.sdl2"
+(defsystem "eikonal.clim.sdl2"
   :author "Daniel Kochmański"
   :description "SDL2 backend"
-  :depends-on ("eikonal.mcclim.sdl2/base"
-               "eikonal.mcclim.sdl2/slow"
-               "eikonal.mcclim.sdl2/fast"))
+  :depends-on ("eikonal.clim.sdl2/base"
+               "eikonal.clim.sdl2/slow"
+               "eikonal.clim.sdl2/fast"))
 
-(defsystem "eikonal.mcclim.sdl2/base"
+(defsystem "eikonal.clim.sdl2/base"
   :depends-on ("eikonal.clim.core"
-               "eikonal.mcclim.null"
+               "eikonal.clim.null"
                "eikonal.sdl2"
                "log4cl"
                "lparallel"
@@ -28,33 +28,33 @@
                ))
 
 ;;; Frame staging shared by the render-based ports.
-(defsystem "eikonal.mcclim.sdl2/staging"
-  :depends-on ("eikonal.mcclim.sdl2/base" "eikonal.mcclim.render")
+(defsystem "eikonal.clim.sdl2/staging"
+  :depends-on ("eikonal.clim.sdl2/base" "eikonal.clim.render")
   :components ((:file "staging")))
 
 ;;; Soft renderer (slow)
-(defsystem "eikonal.mcclim.sdl2/slow"
-  :depends-on ("eikonal.mcclim.sdl2/staging")
+(defsystem "eikonal.clim.sdl2/slow"
+  :depends-on ("eikonal.clim.sdl2/staging")
   :components ((:file "medium-sw")))
 
 ;;; SDL2 renderer (fast) - uses the SDL2 2D rendering API (SDL_Renderer).
-(defsystem "eikonal.mcclim.sdl2/fast"
-  :depends-on ("eikonal.mcclim.sdl2/staging")
+(defsystem "eikonal.clim.sdl2/fast"
+  :depends-on ("eikonal.clim.sdl2/staging")
   :components ((:file "medium-hw")))
 
-(defsystem "eikonal.mcclim.sdl2/full"
-  :depends-on ("eikonal.mcclim"
-               "eikonal.mcclim.bitmaps"         ; PLAIN-SHEET decodes a PNG at load time
-               "eikonal.mcclim.sdl2/base"
-               "eikonal.mcclim.sdl2/slow"
-               "eikonal.mcclim.sdl2/fast")
+(defsystem "eikonal.clim.sdl2/full"
+  :depends-on ("eikonal.clim"
+               "eikonal.clim.bitmaps"         ; PLAIN-SHEET decodes a PNG at load time
+               "eikonal.clim.sdl2/base"
+               "eikonal.clim.sdl2/slow"
+               "eikonal.clim.sdl2/fast")
   :components ((:file "plain-sheet")))  ; testing
 
-(defsystem "eikonal.mcclim.sdl2/test"
-  :depends-on ("eikonal.mcclim.sdl2")
+(defsystem "eikonal.clim.sdl2/test"
+  :depends-on ("eikonal.clim.sdl2")
   :components ((:file "sdl2-backend-tests"))
   :perform (test-op (operation component)
-             (let ((failures (uiop:symbol-call '#:eikonal.mcclim.sdl2
+             (let ((failures (uiop:symbol-call '#:eikonal.clim.sdl2
                                                '#:run-backend-tests)))
                (when (plusp failures)
                  (error "The SDL2 backend test suite failed (~d checks)."

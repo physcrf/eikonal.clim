@@ -1,21 +1,21 @@
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 ;;; This variable is bound in the context of event processing so it is
 ;;; possible to reference the port making it a requiered argument for
 ;;; clim-agnostic handlers.
-(defvar *sdl2-port*)
+(defvar *sdl2.port*)
 
 ;;; SDL2 is always expecting to run in a single thread. Moreover a process may
 ;;; have only a one context. Ergo SDL2 thread is a synchronized singleton.
 
-(defclass sdl2-port (resource-manager-mixin basic-port)
+(defclass sdl2.port (resource-manager-mixin basic-port)
   ((main-thread
     :allocation :class
     :initform nil
     :accessor main-thread)
    (main-thread-lock
     :allocation :class
-    :initform (eikonal.clim.sys:make-lock "McCLIM SDL2 lock")
+    :initform (eikonal.clim.sys:make-lock "CLIM SDL2 lock")
     :reader main-thread-lock)
    (sdl2-clients
     :allocation :class
@@ -31,7 +31,7 @@
    (text-editing-text :initform nil)
    (text-editing-caret :initform 0)))
 
-(defmethod print-object ((port sdl2-port) stream)
+(defmethod print-object ((port sdl2.port) stream)
   (print-unreadable-object (port stream :type t :identity t)
     (if (member port (sdl2-clients port))
         (format stream "(active)")
@@ -43,9 +43,9 @@
     `(,type :version ,version)))
 
 (defmethod find-port-type ((port (eql :sdl2-base)))
-  (values 'sdl2-port 'parse-server-path))
+  (values 'sdl2.port 'parse-server-path))
 
-(defmethod climi::port-active-p ((port sdl2-port))
+(defmethod climi::port-active-p ((port sdl2.port))
   ;; SDL2 is driven by a single thread shared by all ports, so when that
   ;; thread is gone then every port is unusable. In the single-threaded mode
   ;; the loop is run by the user, so the port is always considered active.
@@ -61,45 +61,45 @@ is unwinding (a port being destroyed is waited for with that lock held)."
   (setf (sdl2-clients port)
         (remove-if-not #'climi::port-active-p (sdl2-clients port))))
 
-(defmethod initialize-instance :after ((port sdl2-port) &key server-path)
+(defmethod initialize-instance :after ((port sdl2.port) &key server-path)
   (declare (ignore server-path))
   (eikonal.clim.sys:with-lock-held ((main-thread-lock port))
     (%init-port port)
     (%forget-dead-clients port)
     (push port (sdl2-clients port))))
 
-(defun clim-free-port (port)
+(defun clim.free-port (port)
   (map-over-grafts (lambda (g)
                      (dolist (child (sheet-children g))
                        (sheet-disown-child g child)))
                    port)
   (sdl2-free-port port :synchronize t))
 
-(defmethod destroy-port ((port sdl2-port))
+(defmethod destroy-port ((port sdl2.port))
   ;; Close the SDL2 loop only after the last port is destroyed.
   (when (member port (sdl2-clients port))
     (eikonal.clim.sys:with-lock-held ((main-thread-lock port))
       (%forget-dead-clients port)
-      (clim-free-port port)
+      (clim.free-port port)
       (alx:removef (sdl2-clients port) port)
       (when (null (sdl2-clients port))
         (%quit-port port))))
   port)
 
-(defmethod restart-port ((port sdl2-port))
+(defmethod restart-port ((port sdl2.port))
   (eikonal.clim.sys:with-lock-held ((main-thread-lock port))
-    (clim-free-port port))
+    (clim.free-port port))
   port)
 
-(define-condition sdl2-clim () ())
-(define-condition sdl2-error (sdl2-clim simple-error) ())
-(define-condition sdl2-exit-port (sdl2-clim) ())
+(define-condition sdl2.clim () ())
+(define-condition sdl2.error (sdl2.clim simple-error) ())
+(define-condition sdl2.exit-port (sdl2.clim) ())
 
 (defun maybe-funcall (fn)
   (and fn (funcall fn)))
 
-(defmethod process-next-event ((port sdl2-port) &key wait-function timeout)
-  (let ((*sdl2-port* port))
+(defmethod process-next-event ((port sdl2.port) &key wait-function timeout)
+  (let ((*sdl2.port* port))
     (loop (multiple-value-bind (result reason)
               (%next-sdl2 wait-function timeout)
             (cond ((eventp result)
@@ -135,7 +135,7 @@ is unwinding (a port being destroyed is waited for with that lock held)."
 (defun %quit-loop (port)
   (alx:when-let ((main (main-thread port)))
     (when (bt:thread-alive-p main)
-      (sdl2-exit-port :synchronize t)
+      (sdl2.exit-port :synchronize t)
       (unless (eql main (bt:current-thread))
         (bt:join-thread main)))
     (setf (main-thread port) nil)))
@@ -151,7 +151,7 @@ to NIL when debugging the event loop.")
     (%init-sdl2)
     (unwind-protect
          (let ((exit-port nil))
-           (handler-bind ((sdl2-exit-port
+           (handler-bind ((sdl2.exit-port
                             (lambda (c)
                               (declare (ignore c))
                               ;; We don't return from the function eagerly
@@ -182,10 +182,10 @@ to NIL when debugging the event loop.")
   (log:info "Quit requested... ~a"
             (if *quit-stops-the-port-p* "signaling" "ignoring"))
   (when *quit-stops-the-port-p*
-    (signal 'sdl2-exit-port)))
+    (signal 'sdl2.exit-port)))
 
-(define-sdl2-request sdl2-exit-port ()
-  (signal 'sdl2-exit-port))
+(define-sdl2-request sdl2.exit-port ()
+  (signal 'sdl2.exit-port))
 
 ;;; Teardown request: when the library is not initialized anymore then its
 ;;; resources are gone, so there is nothing to free, see
@@ -207,5 +207,5 @@ to NIL when debugging the event loop.")
 
 ;;; This function is for testing.
 ;;; WARNING this function will signal an error in the event loop.
-(define-sdl2-request sdl2-error (message)
+(define-sdl2-request sdl2.error (message)
   (error message))

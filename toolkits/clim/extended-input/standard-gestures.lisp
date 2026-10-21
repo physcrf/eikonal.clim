@@ -112,7 +112,7 @@
   (define-standard-gesture completion-gesture    (:complete))
   (define-standard-gesture help-gesture          (:help))
   (define-standard-gesture possibilities-gesture (:possibilities))
-  ;; 24.5e (McCLIM extension)
+  ;; 24.5e (CLIM extension)
   (define-standard-gesture partial-completion-gesture ()))
 
 (define-condition abort-gesture (condition)

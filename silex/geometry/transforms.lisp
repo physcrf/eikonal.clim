@@ -667,7 +667,7 @@ real numbers, and default to 0."
 ;;;  * keep it because it might be used one day, but rename it to
 ;;;    the more idiomatic TRANSFORMATION-TRANSFORMER.
 ;;;  * keep it with its current name perhaps because this file is
-;;;    also used in software other than McCLIM.
+;;;    also used in software other than CLIM.
 (defgeneric transformation-transformator (transformation &optional input-type))
 
 (defmethod transformation-transformator ((transformation standard-transformation)

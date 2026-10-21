@@ -139,7 +139,7 @@
     (with-current-source-form (lambda-list)
       ;; What is a difference between TYPE-KEY and TYPE-CLASS?
       ;;
-      ;; In McCLIM there is no difference but CLIM-TOS makes a
+      ;; In CLIM there is no difference but CLIM-TOS makes a
       ;; distinction during the generic function dispatch:
       ;;
       ;; - TYPE-KEY   - methods are inherited

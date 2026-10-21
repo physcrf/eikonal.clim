@@ -3,8 +3,8 @@
 ;;; IMPLEMENTME Dimensionality rule
 ;;; IMPLEMENTME The principle of duality
 
-(def-suite* :mcclim.algebra
-  :in :mcclim)
+(def-suite* :eikonal.clim.algebra
+  :in :eikonal.clim)
 
 (defvar +basic-types+
   '(standard-point standard-line standard-rectangle))

@@ -1,4 +1,4 @@
-(in-package #:eikonal.mcclim.render)
+(in-package #:eikonal.clim.render)
 
 (defmacro do-regions (((src-j dest-j y1s y1d y2)
                        (src-i dest-i x1s x1d x2)
@@ -256,7 +256,7 @@ top-left. Useful when we iterate over the same array and mutate its state."
     (return-from %check-coords nil))
   (unless (and (array-in-bounds-p src-array (1- (+ sy height)) (1- (+ sx width)))
                (array-in-bounds-p dst-array (1- (+ dy height)) (1- (+ dx width))))
-    (error "mcclim-render operation: some coordinates are out of image bounds:~@
+    (error "eikonal.clim.render operation: some coordinates are out of image bounds:~@
              src array ~s, P1 ~s, P2 ~s,~@
              dst array ~s, P1 ~s, P2 ~s."
            (reverse (array-dimensions src-array))

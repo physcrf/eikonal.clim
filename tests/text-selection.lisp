@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.text-selection
-  :in :mcclim)
+(def-suite* :eikonal.clim.text-selection
+  :in :eikonal.clim)
 
 (test text-selection.smoke
   "Smoke test for the text selection protocol."

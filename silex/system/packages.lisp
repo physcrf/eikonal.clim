@@ -184,7 +184,7 @@
            #:with-output-to-string #:with-package-iterator #:with-simple-restart #:with-slots
            #:with-standard-io-syntax #:write #:write-byte #:write-char #:write-line #:write-sequence
            #:write-string #:write-to-string #:y-or-n-p #:yes-or-no-p #:zerop))
-        ;; XXX: we could use `closer-common-lisp', but some of McCLIM
+        ;; XXX: we could use `closer-common-lisp', but some of CLIM
         ;; MOP code is not conformant it seems (we have problems with
         ;; unknown `:default' argument dropping us in the debugger).
         ;(packages '(:closer-common-lisp))
@@ -500,7 +500,7 @@
    #:class-presentation-type-name       ;function
    #:clear-output-record                ;generic function
    #:client-setting                     ;setf method (through no reader)
-   #:clim-stream-pane                   ;pane
+   #:clim.stream-pane                   ;pane
    #:close                              ;generic function
    #:color                              ;protocol class
    #:color-ihs                          ;generic function
@@ -1028,8 +1028,8 @@
    #:note-sheet-grafted                 ;generic function
    #:note-sheet-region-changed          ;generic function
    #:note-sheet-transformation-changed  ;generic function
-   #:note-text-editing                  ;generic function (McCLIM extension)
-   #:note-text-input-position           ;generic function (McCLIM extension)
+   #:note-text-editing                  ;generic function (CLIM extension)
+   #:note-text-input-position           ;generic function (CLIM extension)
    #:note-space-requirements-changed    ;generic function
    #:notify-user                        ;generic function
    #:null                               ;presentation type
@@ -1466,7 +1466,7 @@
    #:text-displayed-output-record       ;protocol class
    #:text-displayed-output-record-p     ;predicate
    #:text-displayed-output-record-string ;generic function
-   #:text-editing-state                 ;generic function (McCLIM extension)
+   #:text-editing-state                 ;generic function (CLIM extension)
    #:text-editor                        ;class
    #:text-editor-pane                   ;class
    #:text-field                         ;class
@@ -1620,7 +1620,7 @@
   ;;; including CLIM 2.2 symbols.
   (:export
    ;; I forget where the wheel symbols come from. They aren't in the
-   ;; Franz guide. Are they from Lispworks, or did McCLIM invent them?
+   ;; Franz guide. Are they from Lispworks, or did CLIM invent them?
    #:+pointer-wheel-up+
    #:+pointer-wheel-down+
    #:+pointer-wheel-left+

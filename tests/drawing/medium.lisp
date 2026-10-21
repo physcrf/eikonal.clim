@@ -1,7 +1,7 @@
 (in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.drawing
-  :in :mcclim)
+(def-suite* :eikonal.clim.drawing
+  :in :eikonal.clim)
 
 (test make-text-style.cache
   "Test caching behavior of `make-text-style'."

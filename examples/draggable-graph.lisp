@@ -47,11 +47,11 @@
   (dolist (edge edges)
     (climi::layout-edge-1 graph (climi::from-node edge) (climi::to-node edge))))
 
-;;; (AH) McCLIM bug of the day:
+;;; (AH) CLIM bug of the day:
 ;;;
-;;; (I haven't looked in detail at the spec or McCLIM to confirm my
+;;; (I haven't looked in detail at the spec or CLIM to confirm my
 ;;; assumptions here, but as I understand things..)  CLIM regions are
-;;; immutable. Output records ARE mutable. A McCLIM output record can
+;;; immutable. Output records ARE mutable. A CLIM output record can
 ;;; be used as a rectangular region corresponding to its bounding
 ;;; rectangle.  But this bounding rectangle is not immutable! So,
 ;;; region operations such as region-union may build a rectangle-set

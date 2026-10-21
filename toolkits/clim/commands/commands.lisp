@@ -107,7 +107,7 @@
      (check-type value function-designator))
     (:menu
      ;; The value is specified to be either a command table designator.
-     ;; McCLIM extends that set to allow also lists which are verbatim
+     ;; CLIM extends that set to allow also lists which are verbatim
      ;; sub-menus.
      (check-type value (or command-table symbol cons))
      (when (listp value)

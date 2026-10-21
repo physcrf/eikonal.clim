@@ -45,7 +45,7 @@ To get up and running quickly with Clouseau:
 Load the @t{clouseau} system with @cl{(ql:quickload
 "clouseau")}.  Alternatively, use @cl{(asdf:load-system "clouseau")},
 potentially after manually loading
-@file{mcclim/Applications/Clouseau/clouseau.asd}.
+@file{clim/Applications/Clouseau/clouseau.asd}.
 
 @item
 Inspect an object with @cl{(@codefunref{clouseau:inspect} @var{object})} where

@@ -1,4 +1,4 @@
-(in-package #:eikonal.mcclim.raster.image)
+(in-package #:eikonal.clim.raster-image)
 
 ;;; Units
 
@@ -42,7 +42,7 @@
 (defclass raster-image-stream (sheet-leaf-mixin
                                sheet-mute-input-mixin
                                sheet-mute-repainting-mixin
-                               clim-stream-pane)
+                               clim.stream-pane)
   ())
 
 (defmethod initialize-instance :after ((sheet raster-image-stream)

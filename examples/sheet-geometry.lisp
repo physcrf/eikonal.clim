@@ -1,7 +1,7 @@
-(defpackage #:eikonal.clim.demo.sheet.geometry 
+(defpackage #:eikonal.clim.demo.sheet-geometry 
   (:use #:eikonal.clim.lisp #:eikonal.clim)
   (:export #:frame))
-(in-package #:eikonal.clim.demo.sheet.geometry)
+(in-package #:eikonal.clim.demo.sheet-geometry)
 
 (defparameter *redisplay-counter* 0)
 

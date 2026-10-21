@@ -13,7 +13,7 @@
 
 (in-package "EIKONAL.CLIM.INTERNALS")
 
-(defclass internal-buffer (eikonal.cluffer.standard.buffer:buffer)
+(defclass internal-buffer (eikonal.cluffer.standard-buffer:buffer)
   ((string-timestamp
     :accessor internal-buffer-string-timestamp
     :initform -1)
@@ -40,7 +40,7 @@
 
 (defun internal-buffer-string (buffer)
   (let ((string (%internal-buffer-string buffer))
-        (time (eikonal.cluffer.standard.buffer::current-time buffer)))
+        (time (eikonal.cluffer.standard-buffer::current-time buffer)))
     (unless (= (internal-buffer-string-timestamp buffer) time)
       (setf (internal-buffer-string-timestamp buffer) time)
       (setf (fill-pointer string) 0)

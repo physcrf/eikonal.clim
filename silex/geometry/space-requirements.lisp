@@ -403,7 +403,7 @@
                              (space-requirement-padding sr)
                              (space-requirement-margins sr))))
 
-;;; McCLIM extension.
+;;; CLIM extension.
 (defmethod equals ((a space-requirement) (b space-requirement))
   (space-requirement-equal a b))
 

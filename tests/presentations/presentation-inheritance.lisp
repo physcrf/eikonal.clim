@@ -1,5 +1,5 @@
 (cl:in-package #:eikonal.clim.tests)
-(in-suite :mcclim.presentations)
+(in-suite :eikonal.clim.presentations)
 
 ;;; When a presentation type is defined with the same name as an
 ;;; existing class, its inherit-from must match the superclasses of

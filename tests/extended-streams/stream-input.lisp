@@ -10,8 +10,8 @@
 
 (in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.extended-streams.stream-input
-  :in :mcclim)
+(def-suite* :eikonal.clim.extended-streams.stream-input
+  :in :eikonal.clim)
 
 (test stream-read-gesture.smoke
   "Smoke test for `stream-read-gesture'."

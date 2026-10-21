@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.transforms
-  :in :mcclim)
+(def-suite* :eikonal.clim.transforms
+  :in :eikonal.clim)
 
 (test transforms.+identity-transformation+
   (is (subtypep (class-of +identity-transformation+) 'transformation))

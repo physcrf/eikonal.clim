@@ -1,7 +1,7 @@
-(defpackage "EIKONAL.CLIM.DEMO.TWO.PROMPTS" (:nicknames "CLIM-DEMO.TWO-PROMPTS")
+(defpackage "EIKONAL.CLIM.DEMO.TWO-PROMPTS" (:nicknames "CLIM-DEMO.TWO-PROMPTS")
   (:use "EIKONAL.CLIM" "EIKONAL.CLIM.LISP"))
 
-(in-package "EIKONAL.CLIM.DEMO.TWO.PROMPTS")
+(in-package "EIKONAL.CLIM.DEMO.TWO-PROMPTS")
 
 (define-application-frame two-prompts () ()
   (:geometry :width 1280 :height 720)

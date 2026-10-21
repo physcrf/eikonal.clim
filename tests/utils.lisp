@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.utils
-  :in :mcclim)
+(def-suite* :eikonal.clim.utils
+  :in :eikonal.clim)
 
 
 ;;; Line splitting utility

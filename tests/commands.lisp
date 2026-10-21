@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.commands
-  :in :mcclim)
+(def-suite* :eikonal.clim.commands
+  :in :eikonal.clim)
 
 ;;; Utilities
 

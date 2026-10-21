@@ -764,7 +764,7 @@ this might be different from the sheet's native region and transformation.")))
   (:default-initargs
    :icon nil
    :name 'top-level
-   :pretty-name "McCLIM Window"))
+   :pretty-name "CLIM Window"))
 
 (defun get-top-level-sheet (sheet)
   "Returns the root window for sheet or nil."

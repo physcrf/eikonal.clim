@@ -1,4 +1,4 @@
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 (define-sdl2-request sdl2-get-num-video-displays ()
   (eikonal.sdl2.ffi.functions:sdl-get-num-video-displays))
@@ -67,19 +67,19 @@ range check rejects a NaN as well (all comparisons with a NaN are false)."
           (h (plus-c:c-ref rect eikonal.sdl2.ffi:sdl-rect :h)))
       (list x y w h))))
 
-(defclass sdl2-graft (graft)
+(defclass sdl2.graft (graft)
   ((dpi :accessor display-dpi :initarg :dpi)))
 
-(defmethod print-object ((self sdl2-graft) stream)
+(defmethod print-object ((self sdl2.graft) stream)
   (print-unreadable-object (self stream :type t :identity nil)
     (format stream ":dpi ~a" (display-dpi self))))
 
 ;;; XXX :native-region?
-(defmethod climb:make-graft ((port sdl2-port) &key orientation units)
+(defmethod climb:make-graft ((port sdl2.port) &key orientation units)
   (let ((region (apply #'make-bounding-rectangle 
                        (sdl2-get-display-bounds 0 :synchronize t)))
         (density (sdl2-get-display-dpi 0 :synchronize t)))
-    (make-instance 'sdl2-graft :port port
+    (make-instance 'sdl2.graft :port port
                                :region region
                                :orientation orientation
                                :units units
@@ -89,7 +89,7 @@ range check rejects a NaN as well (all comparisons with a NaN are false)."
   (let ((bounds (sdl2-get-display-bounds 0 :synchronize t)))
     (setf (rectangle-edges* (sheet-region graft)) (values-list bounds))))
 
-(defmethod graft-width ((graft sdl2-graft) &key (units :device))
+(defmethod graft-width ((graft sdl2.graft) &key (units :device))
   (case units
     (:screen-sized 1)
     (:device (bounding-rectangle-width (sheet-region graft)))
@@ -101,7 +101,7 @@ range check rejects a NaN as well (all comparisons with a NaN are false)."
         (/ (bounding-rectangle-width (sheet-region graft))
            (display-dpi graft))))))
 
-(defmethod graft-height ((graft sdl2-graft) &key (units :device))
+(defmethod graft-height ((graft sdl2.graft) &key (units :device))
   (case units
     (:screen-sized 1)
     (:device (bounding-rectangle-height (sheet-region graft)))

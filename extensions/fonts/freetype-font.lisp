@@ -1,6 +1,6 @@
 ;;;; freetype-font.lisp -- fonts rendered through the system FreeType library.
 ;;;;
-;;;; McCLIM's native TrueType code path parses `glyf' outlines itself with
+;;;; CLIM's native TrueType code path parses `glyf' outlines itself with
 ;;;; zpb-ttf.  That covers DejaVu, LXGW and the arphic families, but not what a
 ;;;; modern desktop actually uses for CJK: Noto Sans CJK (and Fandol, and Source
 ;;;; Han) are OpenType/PostScript -- CFF outlines, often in an OpenType
@@ -14,7 +14,7 @@
 ;;;; exactly like any other font.  Text styles are routed here through
 ;;;; *FREETYPE-FAMILIES/FACES* (see TEXT-STYLE-MAPPING).
 
-(in-package #:eikonal.mcclim.truetype)
+(in-package #:eikonal.clim.truetype)
 
 ;;; ---------------------------------------------------------------------------
 ;;; libfreetype bindings (the subset we need)
@@ -242,7 +242,7 @@ and return a FREETYPE-FONT.  Cached on PORT by (PATH INDEX SIZE)."
 ;;; ---------------------------------------------------------------------------
 ;;;
 ;;; The metric arithmetic below mirrors MAKE-GLYPH-PIXARRAY in
-;;; mcclim-native-ttf.lisp on purpose: the medium and the layout code only see
+;;; clim-native-ttf.lisp on purpose: the medium and the layout code only see
 ;;; ORIGIN-X/Y, ADVANCE-DX/DY and the bounding rectangles, so a pixarray built
 ;;; from a FreeType bitmap has to describe itself in exactly the same way.
 
@@ -370,7 +370,7 @@ FONT-GENERATE-GLYPH signature shared with the zpb-ttf path."
 ;;; ---------------------------------------------------------------------------
 ;;;
 ;;; ZPB-TTF cannot parse the CFF outlines (or the collections) the system's CJK
-;;; fonts come in, so *FALLBACK-FONT-PATHNAME* in mcclim-native-ttf.lisp never
+;;; fonts come in, so *FALLBACK-FONT-PATHNAME* in clim-native-ttf.lisp never
 ;;; reaches them.  When *FREETYPE-FALLBACK-FONT-SOURCE* names such a face, the
 ;;; characters the primary zpb-ttf font lacks are drawn by it, at the primary
 ;;; font's own size and in exactly the shape FONT-GENERATE-GLYPH promises.

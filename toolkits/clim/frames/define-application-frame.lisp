@@ -166,7 +166,7 @@
                  (:icon                  1)
                  (:geometry              * :type (satisfies geometry-specification-p))
                  (:resize-frame          1)
-                 ;; McCLIM extensions
+                 ;; CLIM extensions
                  (:current-layout        1 :type symbol)
                  (:pointer-documentation 1)
                  (:reinitialize-frames   * :type (or symbol list))
@@ -264,7 +264,7 @@
                             (icon nil icon-supplied-p)
                             geometry
                             resize-frame
-                            ;; McCLIM extensions
+                            ;; CLIM extensions
                             (pointer-documentation nil pdoc-bar-p)
                             reinitialize-frames
                             ;; Default initargs

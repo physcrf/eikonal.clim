@@ -22,9 +22,9 @@
 ;;; http://bauhh.dyndns.org:8000/mcclim/cookbook/
 ;;; License is "As public domain as it can get.".
 ;;;
-;;; Adapted for inclusion into McCLIM by David Lichteblau.
+;;; Adapted for inclusion into CLIM by David Lichteblau.
 
-(defpackage #:eikonal.clim.tab.layout 
+(defpackage #:eikonal.clim.tab-layout 
   (:use #:eikonal.clim #:eikonal.clim.lisp)
   (:import-from #:alexandria
                 #:when-let
@@ -50,7 +50,7 @@
            #:com-remove-tab-page
            #:note-tab-page-changed))
 
-(in-package #:eikonal.clim.tab.layout)
+(in-package #:eikonal.clim.tab-layout)
 
 ;;; Tab layout protocol
 

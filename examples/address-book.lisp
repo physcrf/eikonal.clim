@@ -2,10 +2,10 @@
 
 ;; $fiHeader: address-book.lisp,v 1.20 1993/07/27 01:45:06 colin Exp $
 
-(defpackage #:eikonal.clim.demo.address.book 
+(defpackage #:eikonal.clim.demo.address-book 
   (:use #:eikonal.clim.lisp #:eikonal.clim)
   (:export #:address-book))
-(in-package #:eikonal.clim.demo.address.book)
+(in-package #:eikonal.clim.demo.address-book)
 
 "Copyright (c) 1990 International Lisp Associates.  All rights reserved."
 

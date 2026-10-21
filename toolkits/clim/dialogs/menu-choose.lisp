@@ -152,7 +152,7 @@
                 :row-wise row-wise)
   (finish-output stream))
 
-(defclass menu-pane (clim-stream-pane)
+(defclass menu-pane (clim.stream-pane)
   ((menu-frame))
   (:default-initargs :background *3d-normal-color*))
 

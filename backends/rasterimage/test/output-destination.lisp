@@ -6,9 +6,9 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 
-(in-package #:eikonal.mcclim.raster.image.test)
+(in-package #:eikonal.clim.raster-image.test)
 
-(in-suite :mcclim-raster-image)
+(in-suite :eikonal.clim-raster-image)
 
 (eikonal.clim:define-command-table output-destination-test-command-table)
 
@@ -22,7 +22,7 @@
   "Smoke test for raster image command output destination."
 
   (finishes
-    (let ((destination (make-instance 'eikonal.mcclim.raster.image::raster-image-destination
+    (let ((destination (make-instance 'eikonal.clim.raster-image::raster-image-destination
                                       :file "raster-image-output-destination.png"
                                       :file-format "png")))
       (com-test-output-destination :output-destination destination))))

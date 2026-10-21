@@ -1,6 +1,6 @@
 (in-package #:asdf-user)
 
-(defsystem "eikonal.mcclim.null"
+(defsystem "eikonal.clim.null"
   :depends-on ("eikonal.clim.core")
   :components
   ((:file "package")

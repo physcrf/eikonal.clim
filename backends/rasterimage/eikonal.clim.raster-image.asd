@@ -1,0 +1,25 @@
+(in-package #:asdf-user)
+
+(defsystem "eikonal.clim.raster-image"
+  :depends-on ("eikonal.clim.core" ; for CLIMB:FILE-DESTINATION, CLIMB:REGISTER-OUTPUT-DESTINATION-TYPE
+               "eikonal.clim.render")
+  :serial t
+  :components ((:file "package")
+               (:file "sheets")
+               (:file "port")
+               (:file "output-to-image")
+               (:file "output-destination"))
+  :in-order-to ((test-op (test-op "eikonal.clim.raster-image/test"))))
+
+(defsystem "eikonal.clim.raster-image/test"
+  :depends-on ("eikonal.clim.raster-image"
+               "fiveam"
+               "eikonal.clim/test.util")
+  :components ((:module "test"
+                :serial t
+                :components ((:file "package")
+                             (:file "smoke")
+                             (:file "output-to-image")
+                             (:file "output-destination"))))
+  :perform (test-op (operation component)
+             (uiop:symbol-call '#:eikonal.clim.raster-image.test '#:run-tests)))

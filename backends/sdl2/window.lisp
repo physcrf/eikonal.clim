@@ -1,11 +1,11 @@
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 ;;; Usually ports start with a software renderer, and then evolve towards faster
 ;;; drawing. A separate base port with null medium saves us from the refactor in
 ;;; the future, because medium is often tightly coupled with mirror and port.
 
-(defmethod make-medium ((port sdl2-port) sheet)
-  (make-instance 'eikonal.mcclim.null:null-medium :port port :sheet sheet))
+(defmethod make-medium ((port sdl2.port) sheet)
+  (make-instance 'eikonal.clim.null:null-medium :port port :sheet sheet))
 
 ;;; SDL2 window on Wayland is not shown until the surface is created. For our
 ;;; null mirror to be visible, we need to do a minimal amount of "rendering".
@@ -23,21 +23,21 @@
       (eikonal.sdl2.ffi.functions:sdl-unlock-surface surface))
     (eikonal.sdl2.ffi.functions:sdl-update-window-surface window)))
 
-(defmethod realize-mirror ((port sdl2-port) (sheet unmanaged-sheet-mixin))
+(defmethod realize-mirror ((port sdl2.port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
-    (let* ((title "(McCLIM)")
+    (let* ((title "(CLIM)")
            (flags '(:borderless))
            (mirror (sdl2-create-mirror
-                    'sdl2-mirror sheet title x y w h flags :synchronize t)))
+                    'sdl2.mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       mirror)))
 
-(defmethod realize-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+(defmethod realize-mirror ((port sdl2.port) (sheet top-level-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title (sheet-pretty-name sheet))
            (flags '(:hidden :resizable))
            (mirror (sdl2-create-mirror
-                    'sdl2-mirror sheet title x y w h flags :synchronize t)))
+                    'sdl2.mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       (alx:when-let ((icon (sheet-icon sheet)))
         (let ((resource (ensure-resource (port (alx:ensure-car icon))
@@ -47,38 +47,38 @@
       mirror)))
 
 #+ (or) ;; SDL2 port does not implement mirrored sub-windows.
-(defmethod realize-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
+(defmethod realize-mirror ((port sdl2.port) (sheet mirrored-sheet-mixin))
   (error "ENOTIMLEMENTED"))
 
-(defmethod destroy-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
+(defmethod destroy-mirror ((port sdl2.port) (sheet mirrored-sheet-mixin))
   (alx:when-let ((mirror (sheet-direct-mirror sheet)))
     (destroy-window mirror :synchronize t)
     (deregister-resource port mirror)))
 
 (defmethod set-mirror-geometry
-    ((port sdl2-port) (sheet mirrored-sheet-mixin) region)
+    ((port sdl2.port) (sheet mirrored-sheet-mixin) region)
   (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h) region
     (change-window-size (sheet-direct-mirror sheet) x1 y1 w h)
     (values x1 y1 x2 y2)))
 
-(defmethod enable-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
+(defmethod enable-mirror ((port sdl2.port) (sheet mirrored-sheet-mixin))
   (alx:when-let ((window (sheet-direct-mirror sheet)))
     (show-window window)
     (prepare-surface window)))
 
-(defmethod disable-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
+(defmethod disable-mirror ((port sdl2.port) (sheet mirrored-sheet-mixin))
   (alx:when-let ((window (sheet-direct-mirror sheet)))
     (hide-window window)))
 
 ;;; The following functions are specific to top-level sheets.
 
 (defmethod set-mirror-name
-    ((port sdl2-port) (sheet top-level-sheet-mixin) name)
+    ((port sdl2.port) (sheet top-level-sheet-mixin) name)
   (alx:when-let ((window (sheet-direct-mirror sheet)))
     (change-window-title window name)))
 
 (defmethod set-mirror-icon
-    ((port sdl2-port) (sheet top-level-sheet-mixin) icon)
+    ((port sdl2.port) (sheet top-level-sheet-mixin) icon)
   (alx:when-let ((mirror (sheet-direct-mirror sheet)))
     (alx:if-let ((icon (sheet-icon sheet)))
       (let ((resource (ensure-resource (port (alx:ensure-car icon))
@@ -87,19 +87,19 @@
         (change-window-icon mirror resource))
       (log:warn "Unsupported operation: remove a window icon."))))
 
-(defmethod shrink-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+(defmethod shrink-mirror ((port sdl2.port) (sheet top-level-sheet-mixin))
   (alx:when-let ((window (sheet-direct-mirror sheet)))
     (minimize-window window)))
 
-(defmethod unshrink-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+(defmethod unshrink-mirror ((port sdl2.port) (sheet top-level-sheet-mixin))
   (alx:when-let ((window (sheet-direct-mirror sheet)))
     (restore-window window)))
 
-(defmethod raise-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+(defmethod raise-mirror ((port sdl2.port) (sheet top-level-sheet-mixin))
   (alx:when-let ((window (sheet-direct-mirror sheet)))
     (raise-window window)))
 
-(defmethod bury-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+(defmethod bury-mirror ((port sdl2.port) (sheet top-level-sheet-mixin))
   (log:warn "Unsupported operation: BURY-MIRROR."))
 
 
@@ -265,7 +265,7 @@
 ;;; %SET-SHEET-REGION-AND-TRANSFORMATION does nothing.
 (defmethod handle-event :after ((sheet mirrored-sheet-mixin)
                                 (event window-configuration-event))
-  (when (typep (ignore-errors (port sheet)) 'sdl2-port)
+  (when (typep (ignore-errors (port sheet)) 'sdl2.port)
     (with-bounding-rectangle* (x y :width width :height height)
         (window-event-native-region event)
       ;; We change the sheet geometry, not the window geometry, so the window
@@ -299,7 +299,7 @@
   (declare (ignore stamp d1 d2))
   (log:debug "Window hidden"))
 
-;;; Iconification. McCLIM does not define dedicated events for the window
+;;; Iconification. CLIM does not define dedicated events for the window
 ;;; being maximized, but from the perspective of the window manager the window
 ;;; is mapped in both cases (see also the CLX backend).
 
@@ -366,7 +366,7 @@
   ;; the end of the composition, so drop it here - otherwise the application
   ;; would keep drawing the abandoned preedit.  See NOTE-TEXT-EDITING.
   (alx:when-let ((port (port sheet)))
-    (when (typep port 'sdl2-port)
+    (when (typep port 'sdl2.port)
       (note-text-editing port nil "" 0))))
 
 (defmethod handle-sdl2-window-event ((key (eql :take-focus)) sheet stamp d1 d2)
@@ -375,11 +375,11 @@
 ;;; Pointer focus
 
 ;;; XXX SDL2 specifies both enter and leave events as window events while
-;;; McCLIM treats them as pointer events. To generate an appropriate boundary
+;;; CLIM treats them as pointer events. To generate an appropriate boundary
 ;;; event we need to query the pointer position.
 
 (defmethod handle-sdl2-window-event ((key (eql :enter)) sheet stamp d1 d2)
-  (let* ((port *sdl2-port*)
+  (let* ((port *sdl2.port*)
          (pointer (port-pointer port))
          (modifier-state (port-modifier-state port)))
     (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)
@@ -388,7 +388,7 @@
                      :pointer pointer :x x :y y))))
 
 (defmethod handle-sdl2-window-event ((key (eql :leave)) sheet stamp d1 d2)
-  (let* ((port *sdl2-port*)
+  (let* ((port *sdl2.port*)
          (pointer (port-pointer port))
          (modifier-state (port-modifier-state port)))
     (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)

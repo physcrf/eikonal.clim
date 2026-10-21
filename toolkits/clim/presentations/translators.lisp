@@ -370,7 +370,7 @@ and used to ensure that presentation-translators-caches are up to date.")
 ;;; - EVENT :: verify whether the argument matches the translator's gesture
 ;;;
 ;;; It is explicitly unspecified what happens when EVENT and MODIFIER-STATE
-;;; are supplied. McCLIM exploits this undefined behvaior as follows:
+;;; are supplied. CLIM exploits this undefined behvaior as follows:
 ;;;
 ;;; 1. When FOR-MENU is not NIL then all matching criteria are :IGNORE.
 ;;; 2. When any supplied criteria is not NIL then the event is ignored.

@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.presentations
-  :in :mcclim)
+(def-suite* :eikonal.clim.presentations
+  :in :eikonal.clim)
 
 
 ;;; Presentation Types
@@ -53,7 +53,7 @@
 ;;;   (presentation-subtypep '(integer 1 2) '(integer 2 4)) ; -> (nil t)
 ;;;   (stupid-subtypep       '(integer 1 2) '(integer 2 4)) ; -> t
 ;;;
-;;; McCLIM makes an exception for types OR, AND and SUBSET-COMPLETION and
+;;; CLIM makes an exception for types OR, AND and SUBSET-COMPLETION and
 ;;; sometimes accesses parameters. This is because subtypep relation in these
 ;;; cases may be an exception, because type A may be a subtype of type B despite
 ;;; not inheriting from it.
@@ -65,7 +65,7 @@
         "Expected (T T), got (~s ~s) for~%~
          ~2@T~2@T(presentation-subtypep ~s ~s)"
         yesp surep type supertype))
-  #+mcclim
+  #+eikonal.clim
   ;; we can do this because *presentation-type-supertypes* doesn't do
   ;; clever things with type parameters
   (is-true (climi::stupid-subtypep type supertype)
@@ -89,7 +89,7 @@
         yesp surep type supertype))
   ;; stupid-subtypep must be conservative in what it reports as possibly
   ;; acceptable.
-  #+mcclim
+  #+eikonal.clim
   (is-true (climi::stupid-subtypep type supertype)
            "(~S ~S ~S) did not return a true value"
            'climi::stupid-subtypep type supertype))
@@ -102,7 +102,7 @@
         yesp surep type supertype))
   ;; stupid-subtypep must be conservative in what it reports as possibly
   ;; acceptable.
-  #+mcclim
+  #+eikonal.clim
   (is-true (climi::stupid-subtypep type supertype)))
 
 (defun constantly-t (object)

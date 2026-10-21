@@ -1,15 +1,15 @@
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
-(defclass sdl2-pointer (standard-pointer) ())
+(defclass sdl2.pointer (standard-pointer) ())
 
-(defmethod port-pointer ((port sdl2-port))
+(defmethod port-pointer ((port sdl2.port))
   (or (call-next-method)
       (setf (port-pointer port)
-            (make-instance 'sdl2-pointer :port port))))
+            (make-instance 'sdl2.pointer :port port))))
 
 ;;; FIXME: The specification requires us to return only a single button. For now
 ;;; pick a canonical order after the clx backend: R, M, L, W-UP, W-DN.
-(defun sdl2-button-bitmask-to-clim-button (button-state)
+(defun sdl2.button-bitmask-to-clim-button (button-state)
   (cond ((logtest (expt 2 2) button-state) +pointer-right-button+)
         ((logtest (expt 2 1) button-state) +pointer-middle-button+)
         ((logtest (expt 2 0) button-state) +pointer-left-button+)
@@ -17,7 +17,7 @@
         ((logtest (expt 2 4) button-state) +pointer-wheel-down+)
         ((zerop button-state)       climi::+pointer-no-button+)))
 
-(defun sdl2-button-to-clim-button (button)
+(defun sdl2.button-to-clim-button (button)
   (cond ((= button eikonal.sdl2.ffi:+sdl-button-left+) +pointer-left-button+)
         ((= button eikonal.sdl2.ffi:+sdl-button-middle+) +pointer-middle-button+)
         ((= button eikonal.sdl2.ffi:+sdl-button-right+) +pointer-right-button+)
@@ -33,7 +33,7 @@
 ;;; button is pressed, because it queries only the primary pointer.
 ;;;
 ;;; The pointer position is queried with the *global* mouse state, because
-;;; McCLIM expects the port pointer position to be in the graft coordinates
+;;; CLIM expects the port pointer position to be in the graft coordinates
 ;;; (the graft covers the whole display). SDL_GetMouseState would return
 ;;; coordinates relative to the window with the mouse focus instead.
 (define-sdl2-request sdl2-get-global-mouse-state ()
@@ -41,26 +41,26 @@
     (let ((buttons (eikonal.sdl2.ffi.functions:sdl-get-global-mouse-state
                     (x plus-c:&)
                     (y plus-c:&))))
-      (list x y (sdl2-button-bitmask-to-clim-button buttons)))))
+      (list x y (sdl2.button-bitmask-to-clim-button buttons)))))
 
 (define-sdl2-request sdl2-get-mouse-state ()
   (plus-c:c-with ((x :int) (y :int))
     (let ((buttons (eikonal.sdl2.ffi.functions:sdl-get-mouse-state
                     (x plus-c:&)
                     (y plus-c:&))))
-      (list x y (sdl2-button-bitmask-to-clim-button buttons)))))
+      (list x y (sdl2.button-bitmask-to-clim-button buttons)))))
 
 (defun port-pointer-state (port pointer)
   (declare (ignore port pointer))
   (apply #'values (sdl2-get-global-mouse-state :synchronize t)))
 
-(defmethod pointer-button-state ((pointer sdl2-pointer))
+(defmethod pointer-button-state ((pointer sdl2.pointer))
   (multiple-value-bind (x y button-state)
       (port-pointer-state (port pointer) pointer)
     (declare (ignore x y))
     button-state))
 
-(defmethod pointer-position ((pointer sdl2-pointer))
+(defmethod pointer-position ((pointer sdl2.pointer))
   (multiple-value-bind (x y button-state)
       (port-pointer-state (port pointer) pointer)
     (declare (ignore button-state))
@@ -72,17 +72,17 @@
   nil)
 
 (eikonal.clim.sys:defmethod* (setf pointer-position)
-    (x y (pointer sdl2-pointer))
+    (x y (pointer sdl2.pointer))
   (sdl2-warp-mouse-global x y :synchronize t))
 
 
 ;;; Global grab
 (define-sdl2-request sdl2-capture-mouse (enabled)
-  (zerop (eikonal.sdl2.ffi.functions:sdl-capture-mouse (sdl2-bool enabled))))
+  (zerop (eikonal.sdl2.ffi.functions:sdl-capture-mouse (sdl2.bool enabled))))
 
 (define-sdl2-request sdl2-set-window-grab (mirror enabled)
   (alx:when-let ((window (sdl2-mirror-window mirror)))
-    (eikonal.sdl2.ffi.functions:sdl-set-window-grab window (sdl2-bool enabled))
+    (eikonal.sdl2.ffi.functions:sdl-set-window-grab window (sdl2.bool enabled))
     t))
 
 (define-sdl2-request sdl2-get-window-grab (mirror)
@@ -91,17 +91,17 @@
 
 (define-sdl2-request sdl2-get-grabbed-window ()
   (alx:when-let ((window (eikonal.sdl2.ffi.functions:sdl-get-grabbed-window)))
-    (find-sdl2-resource *sdl2-port*
+    (find-sdl2-resource *sdl2.port*
                         (eikonal.sdl2.ffi.functions:sdl-get-window-id window))))
 
 (defmethod port-grab-pointer
-    ((port sdl2-port) (pointer sdl2-pointer) sheet &key multiple-window)
+    ((port sdl2.port) (pointer sdl2.pointer) sheet &key multiple-window)
   (if multiple-window
       (sdl2-capture-mouse t :synchronize t)
       (alx:when-let ((mirror (sheet-mirror sheet)))
         (sdl2-set-window-grab mirror t :synchronize t))))
 
-(defmethod port-ungrab-pointer ((port sdl2-port) (pointer sdl2-pointer) sheet)
+(defmethod port-ungrab-pointer ((port sdl2.port) (pointer sdl2.pointer) sheet)
   (declare (ignore port pointer))
   (alx:when-let ((mirror (sheet-mirror sheet)))
     (if (not (sdl2-get-window-grab mirror :synchronize t))
@@ -118,15 +118,15 @@
 
 (define-sdl2-request sdl2-set-pointer-cursor (design)
   (sdl2-set-cursor
-   (ensure-resource (*sdl2-port* (list :cursor design))
+   (ensure-resource (*sdl2.port* (list :cursor design))
      (etypecase design
        (symbol (sdl2-create-system-cursor design :synchronize t))
        (design (sdl2-create-color-cursor design :synchronize t))))))
 
-(defmethod (setf pointer-cursor) ((design image-pattern) (pointer sdl2-pointer))
+(defmethod (setf pointer-cursor) ((design image-pattern) (pointer sdl2.pointer))
   (sdl2-set-pointer-cursor design :synchronize t))
 
-(defmethod (setf pointer-cursor) ((object symbol) (pointer sdl2-pointer))
+(defmethod (setf pointer-cursor) ((object symbol) (pointer sdl2.pointer))
   (sdl2-set-pointer-cursor object :synchronize t))
 
 
@@ -135,15 +135,15 @@
 (define-sdl2-request sdl2-get-mouse-focus ()
   (let* ((win (eikonal.sdl2.ffi.functions:sdl-get-mouse-focus))
          (wid (eikonal.sdl2.ffi.functions:sdl-get-window-id win)))
-    (find-sdl2-resource *sdl2-port* wid)))
+    (find-sdl2-resource *sdl2.port* wid)))
 
 (defmethod set-sheet-pointer-cursor
-    ((port sdl2-port) (sheet mirrored-sheet-mixin) cursor)
+    ((port sdl2.port) (sheet mirrored-sheet-mixin) cursor)
   (alx:when-let ((mirror (sdl2-get-mouse-focus :synchronize t)))
     (when (eq mirror (sheet-direct-mirror sheet))
       (setf (pointer-cursor (port-pointer (port sheet))) cursor))))
 
-(defmethod distribute-event :before ((port sdl2-port) (event pointer-enter-event))
+(defmethod distribute-event :before ((port sdl2.port) (event pointer-enter-event))
   (setf (pointer-cursor (pointer-event-pointer event))
         (sheet-pointer-cursor (event-sheet event))))
 
@@ -226,7 +226,7 @@
                            :button button
                            :delta-x delta-x :delta-y delta-y)))))))
 
-;;; FIXME McCLIM does not provide abstraction for multiple clicks.
+;;; FIXME CLIM does not provide abstraction for multiple clicks.
 (defun process-pointer-button-event (window-id which button clicks x y class)
   (declare (ignore clicks))
   (when (and *ignore-touch-events*
@@ -251,7 +251,7 @@
                      :sheet sheet
                      :pointer pointer
                      :x x :y y
-                     :button (sdl2-button-to-clim-button button)
+                     :button (sdl2.button-to-clim-button button)
                      :modifier-state modifier-state))))
 
 ;;; FIXME for some reason SDL2 sometimes does not generate a MOUSEBUTTONDOWN

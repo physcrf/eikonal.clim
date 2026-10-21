@@ -1,9 +1,9 @@
 (in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.design
-  :in :mcclim)
+(def-suite* :eikonal.clim.design
+  :in :eikonal.clim)
 
-(defvar *mcclim.design/foo*)
+(defvar *eikonal.clim.design/foo*)
 
 (test opacity-value.standard-color
   "Test that the standard-color is a solid design."
@@ -21,12 +21,12 @@
   "Test that color-rgba works on indirect inks."
   (let ((ink (make-instance 'climi::indirect-ink
                             :default eikonal.clim:+white+
-                            :symbol '*mcclim.design/foo*)))
+                            :symbol '*eikonal.clim.design/foo*)))
     (is (equalp '(1.0 1.0 1.0 1.0) (multiple-value-list (color-rgba ink))))
-    (let ((*mcclim.design/foo* +brown+))
+    (let ((*eikonal.clim.design/foo* +brown+))
       (is (equalp (multiple-value-list (color-rgba ink))
                   (multiple-value-list (color-rgba +brown+)))))
-    (let ((*mcclim.design/foo* +flipping-ink+))
+    (let ((*eikonal.clim.design/foo* +flipping-ink+))
       (signals error (color-rgba ink)))))
 
 (test design-ink.standard-color

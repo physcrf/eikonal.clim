@@ -20,7 +20,7 @@
 ;;; The loop uploads the staged frame to the presenter (a texture or a window
 ;;; surface) instead of reading the image.
 
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 (defclass staging-mirror-mixin ()
   ((staging-region
@@ -85,7 +85,7 @@ IMAGE, or NIL when the clipped region is empty."
 
 (defun copy-image-region-to-buffer (image buffer x1 y1 x2 y2)
   ;; The image is an instance of the type ARGB-PIXEL-ARRAY (a simple-array of
-  ;; (unsigned-byte 32)). The type is not exported from MCCLIM-RENDER.
+  ;; (unsigned-byte 32)). The type is not exported from EIKONAL.CLIM.RENDER.
   (declare (type (simple-array (unsigned-byte 32) (* *)) image)
            (type cffi:foreign-pointer buffer)
            (type fixnum x1 y1 x2 y2)
@@ -146,9 +146,9 @@ forced - the frame is complete at that moment.
 
 Returns T when the presenter has a frame to present."
   (eikonal.clim.sys:with-lock-held ((mirror-staging-lock mirror))
-    (eikonal.mcclim.render:with-image-locked (mirror)
-      (let* ((image (eikonal.mcclim.render:image-mirror-image mirror))
-             (dirty (eikonal.mcclim.render:image-dirty-region mirror))
+    (eikonal.clim.render:with-image-locked (mirror)
+      (let* ((image (eikonal.clim.render:image-mirror-image mirror))
+             (dirty (eikonal.clim.render:image-dirty-region mirror))
              (fresh (and image (not (mirror-frame-valid-p mirror image)))))
         (cond
           ((null image)
@@ -167,4 +167,4 @@ Returns T when the presenter has a frame to present."
            ;; staged: when staging fails (i.e the buffer can't be allocated)
            ;; then the region must be preserved so the frame is repainted.
            (prog1 (%stage-frame mirror image (if fresh +everywhere+ dirty))
-             (setf (eikonal.mcclim.render:image-dirty-region mirror) +nowhere+))))))))
+             (setf (eikonal.clim.render:image-dirty-region mirror) +nowhere+))))))))

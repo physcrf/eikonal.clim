@@ -120,7 +120,7 @@
   (setf (%stream-prompt-record self)
         (updating-output (stream :unique-id :editor
                                  :cache-test #'eql
-                                 :cache-value (eikonal.cluffer.standard.buffer::current-time
+                                 :cache-value (eikonal.cluffer.standard-buffer::current-time
                                                (input-editor-buffer self)))
           (replay-input-buffer self 0)))
   (replay-typeout self)

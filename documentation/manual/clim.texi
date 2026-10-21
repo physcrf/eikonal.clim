@@ -10,10 +10,10 @@
 
 @paragraphindent 0
 
-@setfilename mcclim
-@settitle McCLIM User's Manual
+@setfilename clim
+@settitle CLIM User's Manual
 
-@set MCCLIMVERSION 1.0.0
+@set CLIMVERSION 1.0.0
 
 @copying
 Copyright @copyright{} 2004,2005,2006,2007,2008,2017,2019 the McCLIM hackers.
@@ -21,11 +21,11 @@ Copyright @copyright{} 2004,2005,2006,2007,2008,2017,2019 the McCLIM hackers.
 
 @dircategory Common Lisp
 @direntry
-* McCLIM User's Manual: (mcclim). A free implementation of CLIM.
+* CLIM User's Manual: (clim). A free implementation of CLIM.
 @end direntry
 
 @titlepage
-@title McCLIM User's Manual
+@title CLIM User's Manual
 
 @sp 5
 @center @titlefont{The Users Guide}
@@ -45,7 +45,7 @@ Copyright @copyright{} 2004,2005,2006,2007,2008,2017,2019 the McCLIM hackers.
 
 @ifnottex
 @node Top
-@top McCLIM User's Manual
+@top CLIM User's Manual
 @insertcopying
 @end ifnottex
 

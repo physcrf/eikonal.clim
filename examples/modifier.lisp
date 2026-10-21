@@ -12,10 +12,10 @@
 ;;; feature of CLIM (See Spec 23.2). You can also change the text size of the
 ;;; application always using the PRESENTATION-MODIFIER.
 
-(defpackage #:eikonal.clim.demo.modifier.demo 
+(defpackage #:eikonal.clim.demo.modifier-demo 
   (:use #:eikonal.clim.lisp #:eikonal.clim)
   (:export #:modifier-demo))
-(in-package #:eikonal.clim.demo.modifier.demo)
+(in-package #:eikonal.clim.demo.modifier-demo)
 
 ;; Here the ABBREVIATION class and some instance of it.
 (defclass abbreviation ()
@@ -135,5 +135,5 @@
            :modifier (lambda (new-value) (setf (expansion object) new-value))))
 
 #|
-(eikonal.clim:find-application-frame 'eikonal.clim.demo.modifier.demo:modifier-demo)
+(eikonal.clim:find-application-frame 'eikonal.clim.demo.modifier-demo:modifier-demo)
 |#

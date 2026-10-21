@@ -34,7 +34,7 @@
 ;;; not abort on a benign race we install our own error handler - see the
 ;;; section "X11 protocol errors" in the file UTILITIES.
 
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 ;;; ---------------------------------------------------------------------------
 ;;; Access to the clipboard of the window system. All these operations must be
@@ -112,10 +112,10 @@
 
 (defmacro define-clipboard-method (name (port box &rest args) &body body)
   `(progn
-     (defmethod ,name ((,port sdl2-port) (,box (eql :clipboard)) ,@args)
+     (defmethod ,name ((,port sdl2.port) (,box (eql :clipboard)) ,@args)
        ,@body)
      (when (primary-selection-supported-p)
-       (defmethod ,name ((,port sdl2-port) (,box (eql :primary)) ,@args)
+       (defmethod ,name ((,port sdl2.port) (,box (eql :primary)) ,@args)
          ,@body))))
 
 ;;; The clipboard transports text in UTF-8, but a client may also request the

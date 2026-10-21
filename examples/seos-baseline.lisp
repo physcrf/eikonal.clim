@@ -1,7 +1,7 @@
-(defpackage "EIKONAL.CLIM.DEMO.SEOS.BASELINE" (:nicknames "CLIM-DEMO.SEOS-BASELINE")
+(defpackage "EIKONAL.CLIM.DEMO.SEOS-BASELINE" (:nicknames "CLIM-DEMO.SEOS-BASELINE")
   (:use "EIKONAL.CLIM.LISP" "EIKONAL.CLIM" "CLIME")
   (:export "SEOS-BASELINE"))
-(in-package "EIKONAL.CLIM.DEMO.SEOS.BASELINE")
+(in-package "EIKONAL.CLIM.DEMO.SEOS-BASELINE")
 
 (define-application-frame seos-baseline ()
   ()

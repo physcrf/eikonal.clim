@@ -7,7 +7,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(in-package "EIKONAL.MCCLIM.NULL")
+(in-package "EIKONAL.CLIM.NULL")
 
 (defclass null-medium (basic-medium)
   ())

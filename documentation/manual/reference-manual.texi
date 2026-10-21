@@ -35,18 +35,18 @@ applying each transformation as a separate step.
 @glossentry{Direct mirror}
 
 A @glossref{mirror, Mirror} of a sheet which is not shared with any of the
-ancestors of the sheet.  All grafted @mcclim{} sheets have mirrors, but not
-all have direct mirrors.  A @mcclim{} sheet that does not have a direct
+ancestors of the sheet.  All grafted @clim{} sheets have mirrors, but not
+all have direct mirrors.  A @clim{} sheet that does not have a direct
 mirror uses the direct mirror of its first ancestor having a direct
 mirror for graphics output.  Asking for the direct mirror of a sheet
 that does not have a direct mirror returns @t{nil}.
 
-Whether a @mcclim{} sheet has a direct mirror or not, is decided by the
+Whether a @clim{} sheet has a direct mirror or not, is decided by the
 frame manager.  Some frame managers may only allow for the graft to be a
 mirrored sheet.  Even frame managers that @emph{allow} hierarchical
 mirrors may decide not to allocate a direct mirror for a particular
 sheet.  Although sheets with a direct mirror must be instances of the
-class @class{mirrored-sheet-mixin}, whether a @mcclim{} sheet has a
+class @class{mirrored-sheet-mixin}, whether a @clim{} sheet has a
 direct mirror or not is not determined statically by the class of a
 sheet, but dynamically by the frame manager.
 
@@ -314,7 +314,7 @@ determines the @glossref{potentially visible area,Potentially visible
 area} of the otherwise infinite drawing plane of the sheet.  The sheet
 region is given in the coordinate system of the sheet.
 
-In @mcclim{}, every grafted sheet has a @glossref{native
+In @clim{}, every grafted sheet has a @glossref{native
 transformation,Native transformation}.  The native transformation is
 used by drawing functions to translate sheet coordinates to
 @glossref{native coordinates,Native coordinates}, so that drawing can
@@ -322,10 +322,10 @@ occur on the (not necessarily immediate) mirror of the sheet.  It would
 therefore be enough for sheets that support the @gloss{output protocol}
 to have a native transformation.  However, it is easier to generalize it
 to all sheets, in order to simplify the programming of the computation
-of the native transformation.  Thus, in @mcclim{}, even sheets that are
+of the native transformation.  Thus, in @clim{}, even sheets that are
 mute for output have a native transformation.
 
-In @mcclim{}, every grafted sheet also has a @glossref{native
+In @clim{}, every grafted sheet also has a @glossref{native
 region,Native region}.  The native region is intersection the sheet
 region and the region of all of its ancestors, except that the native
 region is given in @gloss{native coordinates}, i.e. the coordinates
@@ -559,7 +559,7 @@ specific to each particular type of layout pane.  Examples of layout
 panes are vertical and horizontal boxes, tables etc.
 
 According to the @clim{} specification, all @clim{} panes are
-@emph{rectangular objects}.  For @mcclim{}, we interpret that phrase to
+@emph{rectangular objects}.  For @clim{}, we interpret that phrase to
 mean that:
 
 @itemize
@@ -584,11 +584,11 @@ enough that the @gloss{sheet-transformation} of some ancestor of the
 pane contain a rotation component.  In that case, the layout protocol
 would be insufficient in its current version.
 
-@mcclim{} panes have the following additional restrictions:
+@clim{} panes have the following additional restrictions:
 
 @itemize
 @item
-@mcclim{} panes have a coordinate system that is only a translation
+@clim{} panes have a coordinate system that is only a translation
 compared to that of the frame manager;
 
 @item
@@ -630,7 +630,7 @@ these application panes do not in themselves contain any scroll bars,
 using that option results in a pane hierarchy being created with the
 topmost pane being a pane of type @cl{scroller-pane}.
 
-As far as @mcclim{} is concerned, this option to @cl{make-pane} is
+As far as @clim{} is concerned, this option to @cl{make-pane} is
 obsolete. @footnote{In the specification, there is no example of the
 use of this option to @code{make-pane} or to the equivalent keywords
 in the @code{:panes} section of @code{define-application-frame}.
@@ -651,7 +651,7 @@ scroll bars are added in the @code{layouts} section of
 @cindex Panes order
 
 When specification talks about panes in a fashion implying some order
-(i.e ``first application-pane'') @mcclim{} assumes order of definition,
+(i.e ``first application-pane'') @clim{} assumes order of definition,
 not order of appearing in layout.  Particularly that means, that if one
 pane is put before another in @code{:panes} option, then it precedes
 it. It is relevant to @code{frame-standard-output} (therefore binding of
@@ -673,7 +673,7 @@ dictionary.
 The function @code{find-pane-named} searches the pane hierarchy of the
 application frame, consulting the names of each pane until a matching
 name is found.  The @clim{} specification does not say what happens if a
-name is given that does not correspond to any pane.  @mcclim{} returns
+name is given that does not correspond to any pane.  @clim{} returns
 @code{nil} in that case.  If pane names are not unique, it is
 unspecified which of several panes is returned by a call to this
 function.
@@ -688,7 +688,7 @@ If that advice is not followed, then the name given to a pane in the
 may not become the name of the pane that is constructed by the
 @code{body} that follows the name.  Recall that the syntax of the
 expression that defines a pane in the @code{:panes} option is
-@code{(name . body)}.  Currently, @mcclim{} does the following:
+@code{(name . body)}.  Currently, @clim{} does the following:
 
 @itemize
 @item
@@ -897,7 +897,7 @@ To compress multiple calls to @genfun{change-space-requirements} the user
 should wrap the body in a macro @fmacro{changing-space-requirements} that
 defers them until the end of the dynamic context of the body.
 
-@mcclim{} propagates the change by calling
+@clim{} propagates the change by calling
 @genfun{note-space-requirement-changed} and the specialization is responsible
 for accommodating new requirements, or propagating the change upwards. New
 requirements are usually accomodated by invoking the layout protocol.

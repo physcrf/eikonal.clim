@@ -25,7 +25,7 @@
 
 ;;; For these methods, stream should be of type
 ;;; (or EXTENDED-OUTPUT-STREAM OUTPUT-RECORDING-STREAM)
-;;; but CLIM-STREAM-PANE is used instead.
+;;; but CLIM.STREAM-PANE is used instead.
 
 (eikonal.clim.internals::with-system-redefinition-allowed
     (defmethod describe-object ((object t) stream)

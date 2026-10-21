@@ -1,4 +1,4 @@
-(in-package #:eikonal.mcclim.raster.image)
+(in-package #:eikonal.clim.raster-image)
 
 ;;;
 ;;; with-output-to ...

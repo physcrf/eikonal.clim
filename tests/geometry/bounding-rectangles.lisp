@@ -13,8 +13,8 @@
 ;;; - test other instationable bounding-rectangle subclasses
 
 
-(def-suite* :mcclim.bounding-rectangles
-  :in :mcclim)
+(def-suite* :eikonal.clim.bounding-rectangles
+  :in :eikonal.clim)
 
 (defun has-valid-bounding-rectangle (region x1 y1 x2 y2)
   (is (bounding-rectangle-p (bounding-rectangle region)))

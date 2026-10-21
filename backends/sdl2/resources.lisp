@@ -1,4 +1,4 @@
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 (defclass resource-manager-mixin ()
   ((clim->resource                      ; clim (obj) -> resource
@@ -93,7 +93,7 @@
   (multiple-value-bind (forms declarations)
       (alx:parse-body body :documentation nil)
     `(multiple-value-bind (,window ,port)
-         (find-sdl2-resource *sdl2-port* ,id)
+         (find-sdl2-resource *sdl2.port* ,id)
        ,@declarations
        (when ,window
          ,@forms))))
@@ -101,7 +101,7 @@
 
 ;;; An abstract resource class.
 
-(defclass sdl2-resource ()
+(defclass sdl2.resource ()
   ((deallocated-p :initform nil :accessor sdl2-resource-deallocated-p)
    (resource-id :initarg :resource-id :reader sdl2-resource-id) ;may be null
    (clim-object :initarg :clim-object :reader sdl2-resource-clim-object))
@@ -110,7 +110,7 @@
    :clim-object (error ":clim-object is a required argument.")))
 
 (defgeneric free-sdl2-resource (object)
-  (:method :around ((object sdl2-resource))
+  (:method :around ((object sdl2.resource))
     (unless (sdl2-resource-deallocated-p object)
       (assert-sdl2-thread)
       (call-next-method)
@@ -118,8 +118,8 @@
     nil))
 
 
-;;; Mirror stands for a connection between the SDL2 window and McCLIM sheet.
-(defclass sdl2-mirror (sdl2-resource)
+;;; Mirror stands for a connection between the SDL2 window and CLIM sheet.
+(defclass sdl2.mirror (sdl2.resource)
   ((window :initarg :window :reader sdl2-mirror-window)
    (clim-object :reader sdl2-mirror-sheet)))
 
@@ -135,7 +135,7 @@
          (id (eikonal.sdl2.ffi.functions:sdl-get-window-id window)))
     (make-sdl2-mirror class :window-id id :window window :sheet sheet)))
 
-(defmethod free-sdl2-resource ((object sdl2-mirror))
+(defmethod free-sdl2-resource ((object sdl2.mirror))
   (let ((window (sdl2-mirror-window object)))
     (eikonal.sdl2.ffi.functions:sdl-destroy-window window)
     (autowrap:invalidate window)))
@@ -148,15 +148,15 @@
 ;;; This operation allocates foreign memory that must be freed afterwards. The
 ;;; caller is responsible for retaining the surface and freeing it when no
 ;;; longer necessary (i.e when the port or the window is destroyed).
-(defclass sdl2-image (sdl2-resource)
+(defclass sdl2.image (sdl2.resource)
   ((clim-object :reader sdl2-image-design)
    (carray :initarg :carray :reader sdl2-image-carray)
    (surface :initarg :surface :reader sdl2-image-surface)))
 
 (defun make-sdl2-image (&key design surface carray)
-  (make-instance 'sdl2-image :clim-object design :surface surface :carray carray))
+  (make-instance 'sdl2.image :clim-object design :surface surface :carray carray))
 
-;;; FIXME McCLIM should and will have more image formats ranging from
+;;; FIXME CLIM should and will have more image formats ranging from
 ;;; black/white to full RGBA (like here). When we get to it then tthis
 ;;; function will need to account for other pattern types too.
 (define-sdl2-request sdl2-create-rgb-surface-from-image (design)
@@ -173,7 +173,7 @@
                      #x00ff0000 #x0000ff00 #x000000ff #xff000000)))
       (make-sdl2-image :design design :surface surface :carray c-array))))
 
-(defmethod free-sdl2-resource ((object sdl2-image))
+(defmethod free-sdl2-resource ((object sdl2.image))
   (let ((surface (sdl2-image-surface object))
         (carray (sdl2-image-carray object)))
     (eikonal.sdl2.ffi.functions:sdl-free-surface surface)
@@ -184,13 +184,13 @@
 ;;; Cursor maintains a image. We could reuse the design cache but it will be
 ;;; cleaner to have cursors in a separate collection.
 
-(defclass sdl2-cursor (sdl2-resource)
+(defclass sdl2.cursor (sdl2.resource)
   ((clim-object :reader sdl2-cursor-design)
    (image :initarg :image :reader sdl2-cursor-image)
    (cursor :initarg :cursor :reader sdl2-cursor-ptr)))
 
 (defun make-sdl2-cursor (&key object image cursor)
-  (make-instance 'sdl2-cursor :clim-object object :image image :cursor cursor))
+  (make-instance 'sdl2.cursor :clim-object object :image image :cursor cursor))
 
 ;;; SDL2 (unlike CLIM) allows specifying "hot-x" and "hot-y" as a tip of the
 ;;; pointer. Perhaps this is a good opportunity for adding an extension.
@@ -210,7 +210,7 @@
 (define-sdl2-request sdl2-create-cursor (data mask w h hot-x hot-y)
   (error "ENOTIMLEMENTED"))
 
-(defmethod free-sdl2-resource ((object sdl2-cursor))
+(defmethod free-sdl2-resource ((object sdl2.cursor))
   (let ((cursor (sdl2-cursor-ptr object)))
     (alx:when-let ((image (sdl2-cursor-image object)))
       (free-sdl2-resource image))

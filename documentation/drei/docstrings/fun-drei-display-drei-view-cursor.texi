@@ -11,7 +11,7 @@ subclass of @code{drei-cursor}) and @code{syntax} is the syntax object of
 want, but they should not assume that they are the only user of
 @code{stream}, unless the @code{stream} argument has been specialized to
 some application-specific pane class that can guarantee this. It
-is permitted to only specialise @code{stream} on @code{clim-stream-pane}
+is permitted to only specialise @code{stream} on @code{clim.stream-pane}
 and not @code{extended-output-stream}. It is recommended to use the
 function @code{offset-to-screen-position} to determine where to draw
 the visual representation for the cursor. It is also recommended

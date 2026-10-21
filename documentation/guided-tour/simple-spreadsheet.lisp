@@ -1,5 +1,5 @@
 (cl:eval-when (:compile-toplevel :load-toplevel :execute)
-  (ql:quickload :mcclim))
+  (ql:quickload :eikonal.clim))
 
 (cl:in-package #:eikonal.clim.user)
 

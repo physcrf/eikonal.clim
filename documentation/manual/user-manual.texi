@@ -2,30 +2,30 @@
 @chapter User manual
 
 @menu
-* Running McCLIM::
+* Running CLIM::
 * Getting started::
 * Advanced concepts::
 @c * How-To Guides::
 @c * Case Studies::
 @end menu
 
-@node Running McCLIM
-@section Running McCLIM
+@node Running CLIM
+@section Running CLIM
 
-The @mcclim{} source code comes with a number of examples and
+The @clim{} source code comes with a number of examples and
 applications. They are intended to showcase specific @clim{} features,
 demonstrate programming techniques or provide useful tools. You may
 find them in directories @file{Examples} and @file{Applications}.
 
 @subheading Smoke Test
 
-To run a minimal @mcclim{} application frame you need to load the system
-@t{mcclim}, define the frame and call @t{find-application-frame} on it:
+To run a minimal @clim{} application frame you need to load the system
+@t{eikonal.clim}, define the frame and call @t{find-application-frame} on it:
 
 @lisp
 (eval-when (:compile-toplevel :load-toplevel :execute)
-  (unless (member :eikonal.mcclim *features*)
-    (ql:quickload "eikonal.mcclim")))
+  (unless (member :eikonal.clim *features*)
+    (ql:quickload "eikonal.clim")))
 
 (in-package "CLIM-USER")
 
@@ -62,7 +62,7 @@ This will open a window presenting a set of available examples.
 
 @subheading Applications
 
-Additionally @mcclim{} has a few bundled applications:
+Additionally @clim{} has a few bundled applications:
 
 @table @file
 @item Applications/Listener
@@ -212,7 +212,7 @@ provided in subsequent sections and are concluded with a full listing.
 
 @lisp
 (defpackage "FIRST-APP"
-  ;; Imports symbols from McCLIM.
+  ;; Imports symbols from CLIM.
   (:use "CLIM-LISP" "eikonal.clim" "CLIM-EXTENSIONS")
   ;; The package will only export the frame name.
   (:export "STUDY"))
@@ -253,7 +253,7 @@ provided in subsequent sections and are concluded with a full listing.
 
 @lisp
 (defpackage "FIRST-APP"
-  ;; Imports symbols from McCLIM.
+  ;; Imports symbols from CLIM.
   (:use "CLIM-LISP" "eikonal.clim" "CLIM-EXTENSIONS")
   ;; The package will only export the frame name.
   (:export "STUDY"))
@@ -271,7 +271,7 @@ for @clim{} applications.  It is essentially the same as the
 @package{COMMON-LISP} package as far as the user is concerned, the
 @package{CLIM} package is the one that contains all the symbols needed
 for using @clim, and the package @package{CLIM-EXTENSIONS} contains all
-the symbols defined for @mcclim extensions.
+the symbols defined for @clim extensions.
 
 In our example, we export the symbol that corresponds to the frame class
 that may be used to start our application using functions
@@ -576,7 +576,7 @@ each individual object that is part of the presentation.
 
 @lisp
 (defpackage "FIRST-APP"
-  ;; Imports symbols from McCLIM.
+  ;; Imports symbols from CLIM.
   (:use "CLIM-LISP" "eikonal.clim" "CLIM-EXTENSIONS")
   ;; The package will only export the frame name.
   (:export "STUDY"))
@@ -1173,7 +1173,7 @@ extended output streams.
 
 The example shown here has been stripped to a bare minimum in order to
 illustrate the important concepts.  A more complete version can be found
-in @file{examples/views.lisp} in the @mcclim{} source tree.
+in @file{examples/views.lisp} in the @clim{} source tree.
 
 Here is the example:
 
@@ -1261,8 +1261,8 @@ is @emph{false}, otherwise @t{nil} is returned.
 @end menu
 
 Menu bar has become essential part of every GUI system, including
-@mcclim{}. Ideally, @mcclim{} should try to use the menu bar provided by
-host window system via @mcclim{} backends, but the current
+@clim{}. Ideally, @clim{} should try to use the menu bar provided by
+host window system via @clim{} backends, but the current
 @t{clx-backend} doesn't supports native menu bars. That's why it has
 some quirks of its own, like you need to keep mouse button pressed
 while accessing the sub-menus.
@@ -1270,7 +1270,7 @@ while accessing the sub-menus.
 @node Creating Menu bar
 @subsubsection Creating Menu bar
 
-@mcclim{} makes creating menu bar quite easy.
+@clim{} makes creating menu bar quite easy.
 
 @lisp
 (clim:define-application-frame foo ()
@@ -1283,12 +1283,12 @@ while accessing the sub-menus.
 The only argument for @t{:menu-bar} can be:
 @table @code
 @item T (default)
-@mcclim{} will provide the menu bar. Later, when you start defining
+@clim{} will provide the menu bar. Later, when you start defining
 commands, you can provide a @code{(:menu t)} argument to command
 definition that will add this command to menu bar.
 
 @item NIL
-@mcclim{} won't provide the menu bar.
+@clim{} won't provide the menu bar.
 
 @item command-table
 If you provide a named command table as argument, that command table
@@ -1338,7 +1338,7 @@ will appear as @samp{File}.
 @table @code
 @item :command
 @var{value} must be a command or a cons of command name and its
-arguments. If you omit the arguments @mcclim{} will prompt for them.
+arguments. If you omit the arguments @clim{} will prompt for them.
 
 @item :function
 @var{value} must be a function having indefinite extent that, when
@@ -1528,7 +1528,7 @@ but when the user issues @code{:complete} gesture, the completion will
 be succesful.
 
 This is under the assumption that default matcher is used that considers
-only prefixes. @mcclim{} has an extension that allows the user to
+only prefixes. @clim{} has an extension that allows the user to
 customize matchers to use i.e a fuzzy completer. More on that later.
 
 @end itemize
@@ -1546,7 +1546,7 @@ by calling the function @code{complete-from-generator} with a callback
 function that suggests possibilities to the caller. Matching on the
 other hand has no specified customization interface.
 
-@mcclim{} defines an extension macro @code{with-complete-input-matcher}
+@clim{} defines an extension macro @code{with-complete-input-matcher}
 that accepts functions that perform matching a single chunk and for
 matching compound input (that is composed of multiple chunks). These
 functions are called with user input and with the suggested possibility,

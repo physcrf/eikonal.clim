@@ -11,13 +11,13 @@
 ;;; Tests for FORMAT-GRAPH-FROM-ROOT[S]
 ;;;
 
-(defpackage #:eikonal.clim.demo.graph.formatting.test 
+(defpackage #:eikonal.clim.demo.graph-formatting-test 
   (:use
    #:eikonal.clim.lisp
    #:eikonal.clim)
   (:export
    #:graph-formatting-test))
-(in-package #:eikonal.clim.demo.graph.formatting.test)
+(in-package #:eikonal.clim.demo.graph-formatting-test)
 
 (define-application-frame graph-formatting-test ()
   ()

@@ -94,7 +94,7 @@
 (pledge :class standard-rectangle (rectangle))
 (declfun make-rectangle (point1 point2))
 (declfun make-rectangle* (x1 y1 x2 y2))
-;;; The setter is McCLIM extension. STANDARD-RECTANGLES are immutable and all
+;;; The setter is CLIM extension. STANDARD-RECTANGLES are immutable and all
 ;;; that, but we still need to set output record positions and dimensions.
 (define-accessor rectangle-edges* (x1 y1 x2 y2 rectangle))
 (defgeneric rectangle-min-point (rectangle))
@@ -122,7 +122,7 @@
 (defgeneric ellipse-start-angle (elliptical-object))
 (defgeneric ellipse-end-angle (elliptical-object))
 
-;;; 3.2.6 The Bezigon and Bezier Curve Protocol (McCLIM extension)
+;;; 3.2.6 The Bezigon and Bezier Curve Protocol (CLIM extension)
 (define-protocol-class bezigon (area))
 (define-protocol-class polybezier (path))
 (pledge :class standard-bezigon (bezigon))
@@ -206,7 +206,7 @@
 (defgeneric even-scaling-transformation-p (transformation))
 (defgeneric scaling-transformation-p (transformation))
 (defgeneric rectilinear-transformation-p (transformation))
-;;; McCLIM extension:
+;;; CLIM extension:
 (defgeneric y-inverting-transformation-p (transformation))
 
 ;;; 5.3.2 Composition of Transformations
@@ -246,7 +246,7 @@
 (defgeneric space-requirement-max-height (space-req))
 (defgeneric space-requirement-components (space-req))
 
-(defgeneric space-requirement-equal (sr1 sr2) ; McCLIM extension
+(defgeneric space-requirement-equal (sr1 sr2) ; CLIM extension
   (:documentation
    "Return true if the components of SR1 and SR2 are EQL."))
 

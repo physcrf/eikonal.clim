@@ -11,7 +11,7 @@
 @node Coding conventions
 @section Coding conventions
 
-In the @mcclim{} codebase, we try to follow certain coding conventions
+In the @clim{} codebase, we try to follow certain coding conventions
 for consistency and better maintainability.  We default to conventions
 mentioned in the @url{http://bauhh.dyndns.org:8000/clim-spec/2.html,
 specification} and to the
@@ -21,12 +21,12 @@ aspects not discussed in these documents.
 
 @subsection Packages
 
-In addition to the packages mentioned in the specification, @mcclim{}
+In addition to the packages mentioned in the specification, @clim{}
 defines the packages @code{clim-extensions} and @code{clim-backend}.
 Both are used by the @code{clim-internals} package to avoid conflicts.
 
 @code{clim-extensions} (which has the nickname @code{clime}) exports all
-extensions provided by @mcclim. While each extension may define its own
+extensions provided by @clim. While each extension may define its own
 package for implementation purposes, application programmers should
 access symbols only via the @code{clim-extensions} package.
 
@@ -36,7 +36,7 @@ packages @code{clim} and @code{clim-extensions}.
 
 @subsection Examples
 
-Examples and demos which are distributed with @mcclim{} are loaded from
+Examples and demos which are distributed with @clim{} are loaded from
 a separate system named @code{clim-examples}.  Each example should be
 put either directly in the package @code{clim-demo} or live in its own
 package the name of which should be start with @code{clim-demo.}, for
@@ -48,7 +48,7 @@ instance @code{clim-demo.foobar-example}.
 @clim specifies the protocol to set the pointer cursor but does not
 specify what are its valid values.
 
-@mcclim specifies an obligaory set of system cursors designated by a
+@clim specifies an obligaory set of system cursors designated by a
 symbol. They are listed in the table below.
 
 Backends may implement other valid cursor values. Backends are also
@@ -118,7 +118,7 @@ part of @emph{@clim{} II} specification.
 
 OpenGL, X, or HTML 5 canvas are resources which provide only drawing and
 event handling primitives. In this case we need to wrap their APIs
-for @mcclim{} to use. @mcclim{} will then use these drawing and windowing
+for @clim{} to use. @clim{} will then use these drawing and windowing
 primitives to implement portable widgets.
 
 @item Native backend
@@ -126,7 +126,7 @@ primitives to implement portable widgets.
 Native backend is based on already complete GUI library which provides
 a rich set of widgets (for example Cocoa or Win32 API). Additionally
 to the things needed to be implement in the first two cases, we can
-also map these native look and feel widgets in @mcclim{}.
+also map these native look and feel widgets in @clim{}.
 @end table
 
 The @class{clim-null} backend can be used as a template to start with a

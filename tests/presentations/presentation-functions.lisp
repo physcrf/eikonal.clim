@@ -1,5 +1,5 @@
 (cl:in-package #:eikonal.clim.tests)
-(in-suite :mcclim.presentations)
+(in-suite :eikonal.clim.presentations)
 
 ;;; Presentation methods depend on the presentation generic function
 ;;; being defined during macroexpansion of the method macros.

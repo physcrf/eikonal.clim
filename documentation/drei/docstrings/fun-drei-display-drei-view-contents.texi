@@ -12,7 +12,7 @@ some application-specific pane class that can guarantee this. For
 example, when accepting multiple values using the
 @code{accepting-values} macro, several Drei instances will be
 displayed simultaneously on the same stream. It is permitted to
-only specialise @code{stream} on @code{clim-stream-pane} and not
+only specialise @code{stream} on @code{clim.stream-pane} and not
 @code{extended-output-stream}. When writing methods for this function,
 be aware that you cannot assume that the buffer will contain only
 characters, and that any subsequence of the buffer is coercable

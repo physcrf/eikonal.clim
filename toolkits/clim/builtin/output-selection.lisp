@@ -11,7 +11,7 @@
 
 (in-package "EIKONAL.CLIM.INTERNALS")
 
-;;; This class is mixed into clim-stream-pane, so all caches and temporary data
+;;; This class is mixed into clim.stream-pane, so all caches and temporary data
 ;;; can be safely stored in here.
 (defclass text-selection-mixin () ())
 

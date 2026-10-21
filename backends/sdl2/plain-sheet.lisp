@@ -1,4 +1,4 @@
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 ;;; A complete sheet should subclass basic-sheet and pick its mixins:
 ;;;
@@ -80,14 +80,14 @@ failing the whole system."
                        basic-sheet)
   ()
   (:default-initargs :icon *glider*
-                     :pretty-name "McCLIM Test Sheet"
+                     :pretty-name "CLIM Test Sheet"
                      :region (make-rectangle* -200 -200 200 200)
                      :transformation (make-scaling-transformation 2 2)))
 
 (defmethod handle-event ((sheet plain-sheet) event)
   (log:info "Unhandled event ~s has arrived." (class-name (class-of event))))
 
-(defvar *title* "McCLIM Test Sheet")
+(defvar *title* "CLIM Test Sheet")
 (defvar *extra* nil)
 
 (defun update-title (sheet)

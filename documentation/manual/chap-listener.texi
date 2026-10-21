@@ -4,7 +4,7 @@
 @cindex CLIM Listener
 @cindex Listener
 
-The @mcclim{} Listener provides an interactive toplevel with full access
+The @clim{} Listener provides an interactive toplevel with full access
 to the graphical capabilities of @clim{} and a set of built-in commands
 intended to be useful for Lisp development and experimentation. Present
 features include:
@@ -57,7 +57,7 @@ To get up and running quickly with the Listener:
 Load the @t{clim-listener} system with @cl{(ql:quickload
 "clim-listener")}.  Alternatively, use @cl{(asdf:load-system
 "clim-listener")}, potentially after manually loading
-@file{mcclim/Applications/Listener/clim-listener.asd}.
+@file{clim/Applications/Listener/clim-listener.asd}.
 
 @item
 Once loaded, you can run the Listener using:
@@ -195,7 +195,7 @@ hyphens, and prepending @t{COM-} (e.g., @command{Show Directory} becomes
 @node Command output destinations
 @subsection Command output destinations
 
-@mcclim{}'s implementation of the @fmacro{clim:define-command} macro
+@clim{}'s implementation of the @fmacro{clim:define-command} macro
 accepts a @cl{:provide-output-destination-keyword} keyword argument
 which allows redirecting the output of the command from
 @cl{*standard-output*} to some other destination.  The Listener code
@@ -216,7 +216,7 @@ will redirect the command's output to the file @file{/tmp/output.ps}.
 @subsection Debugger integration
 
 When a command executed in the Listener signals an error, the default
-behavior consists in invoking the @mcclim{} Debugger (@pxref{Debugger}).
+behavior consists in invoking the @clim{} Debugger (@pxref{Debugger}).
 This behavior can be controlled by supplying a Boolean value for the
 @cl{:debugger} keyword argument when calling the
 @cl{clim-listener:run-listener} function.

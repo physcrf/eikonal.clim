@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.frames
-  :in :mcclim)
+(def-suite* :eikonal.clim.frames
+  :in :eikonal.clim)
 
 (test parse-define-application.smoke
   "Test errors signaled by `define-application-frame' at

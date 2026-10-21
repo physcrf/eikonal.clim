@@ -1,5 +1,5 @@
-(defpackage "EIKONAL.MCCLIM.NULL"
-  (:nicknames "MCCLIM-NULL" "CLIM-NULL")
+(defpackage "EIKONAL.CLIM.NULL"
+  (:nicknames "CLIM-NULL")
   (:use "EIKONAL.CLIM" "EIKONAL.CLIM.LISP" "EIKONAL.CLIM.BACKEND")
   (:import-from "CLIMI" "MAYBE-FUNCALL")
   (:export "NULL-PORT" "NULL-GRAFT" "NULL-MEDIUM" "NULL-FRAME-MANAGER"))

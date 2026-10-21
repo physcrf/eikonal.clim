@@ -797,7 +797,7 @@
 ;;; they call them :one-of and :some-of. I've supported these aliases for
 ;;; compatibility. They also state the default mode is :some-of, which
 ;;; contradicts the CLIM 2.0 Spec and doesn't make a lot of sense.
-;;; McCLIM defaults to :one-of.
+;;; CLIM defaults to :one-of.
 
 ;;; TODO: Improve performance in order to scale to extremely large lists.
 ;;;        * Computing text-size for a 100k list items is expensive
@@ -819,7 +819,7 @@
 ;;;       single-click: toggle selected item
 ;;;        shift-click: select/deselect multiple items. Selection or deselection
 ;;;                     is chosen according to the result of your previous click.
-;;;  McCLIM adds an initarg :prefer-single-selection. If true, a nonexclusive pane
+;;;  CLIM adds an initarg :prefer-single-selection. If true, a nonexclusive pane
 ;;;  will deselect other items selected when a new selection is made. Multiple
 ;;;  items can be selected using control-click, or shift-click as before. This
 ;;;  imitates the behvior of certain GUIs and may be useful in applications.

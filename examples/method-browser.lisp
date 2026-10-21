@@ -36,8 +36,8 @@
 ;;;     To do this right really involes some nonportable fun and a codewalker.
 ;;;     You could probably write something that just understood the standard
 ;;;     method combination and qualifiers with substantially less work.
-;;;   * Change focus behavior of McCLIM text entry gadget
-;;;   * Implement focus-aware cursor shapes in McCLIM
+;;;   * Change focus behavior of CLIM text entry gadget
+;;;   * Implement focus-aware cursor shapes in CLIM
 ;;;   * Make sure the MOP usage works outside CMUCL/SBCL
 
 (in-package #:eikonal.clim.demo)
@@ -251,7 +251,7 @@ available for that argument."
     (let ((fm (frame-manager *application-frame*)))
       (with-look-and-feel-realization (fm *application-frame*)
         (sheet-adopt-child container
-          (make-pane 'table-pane :spacing 8    ;; McCLIM issue: spacing initarg
+          (make-pane 'table-pane :spacing 8    ;; CLIM issue: spacing initarg
             :contents (loop for index from 0 by 1
                             for curval in arg-types
                             for specs  in (sorted-gf-specializers (gf frame))

@@ -1,6 +1,6 @@
-(defpackage #:eikonal.mcclim.render
+(defpackage #:eikonal.clim.render
   (:nicknames #:clim-render)
-  (:use #:eikonal.clim #:clime #:climb #:eikonal.clim.lisp #:eikonal.mcclim.truetype)
+  (:use #:eikonal.clim #:clime #:climb #:eikonal.clim.lisp #:eikonal.clim.truetype)
   ;; FIXME document mixins and add examples.
   (:export #:render-port-mixin
            #:render-medium-mixin

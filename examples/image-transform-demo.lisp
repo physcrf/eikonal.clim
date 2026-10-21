@@ -8,11 +8,11 @@
 ;;;
 ;;; Demonstrates the application of transforms to image patterns and text.
 
-(defpackage #:eikonal.clim.demo.image.transform.demo 
+(defpackage #:eikonal.clim.demo.image-transform-demo 
   (:use #:eikonal.clim.lisp)
   (:export #:image-transform-demo))
 
-(in-package #:eikonal.clim.demo.image.transform.demo)
+(in-package #:eikonal.clim.demo.image-transform-demo)
 
 (defun make-slider (initial-value min-value max-value)
   (eikonal.clim:make-pane :slider

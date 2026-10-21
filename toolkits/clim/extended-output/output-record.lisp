@@ -35,7 +35,7 @@
 ;;;   OUTPUT-RECORD-{START,END}-CURSOR-POSITION: "text" and "updating" records
 ;;;
 ;;; CLIM does not specify the concept of a baseline in output records, but other
-;;; parts of the specification require it. McCLIM implementation details follow:
+;;; parts of the specification require it. CLIM implementation details follow:
 ;;;
 ;;; Initargs :{X,Y}-POSITION specify the output record origin and may be inside
 ;;; and/or outside of the record's bounding rectangle. Both baselines are

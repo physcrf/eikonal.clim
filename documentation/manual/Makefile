@@ -1,8 +1,8 @@
-SOURCES=mcclim.texi user-manual.texi reference-manual.texi developer-manual.texi extensions.texi chap-debugger.texi chap-inspector.texi chap-listener.texi docstrings
+SOURCES=clim.texi user-manual.texi reference-manual.texi developer-manual.texi extensions.texi chap-debugger.texi chap-inspector.texi chap-listener.texi docstrings
 
 INCLUDES=-I docstrings -I examples -I figures
 
-RESULTS=mcclim.pdf mcclim.info mcclim mcclim.html
+RESULTS=clim.pdf clim.info clim clim.html
 
 VPATH=./figures
 
@@ -10,21 +10,21 @@ VPATH=./figures
 
 all: $(RESULTS)
 
-mcclim.info: $(SOURCES)
-	makeinfo $(INCLUDES) --output mcclim.info mcclim.texi
+clim.info: $(SOURCES)
+	makeinfo $(INCLUDES) --output clim.info clim.texi
 
-mcclim.pdf: $(SOURCES)
-	texi2pdf $(INCLUDES) mcclim.texi
+clim.pdf: $(SOURCES)
+	texi2pdf $(INCLUDES) clim.texi
 
-mcclim: $(SOURCES)
-	makeinfo $(INCLUDES) --html --css-include=style-multi.css mcclim.texi
+clim: $(SOURCES)
+	makeinfo $(INCLUDES) --html --css-include=style-multi.css clim.texi
 
-mcclim.html: $(SOURCES)
-	makeinfo $(INCLUDES) --html --no-split --css-include=style-common.css --css-include=style-single.css mcclim.texi
+clim.html: $(SOURCES)
+	makeinfo $(INCLUDES) --html --no-split --css-include=style-common.css --css-include=style-single.css clim.texi
 
 clean:
-	rm -rf mcclim.cp mcclim.cps mcclim.fn mcclim.fns mcclim.toc \
-		mcclim.tp mcclim.tps mcclim.vr mcclim.vrs mcclim.aux mcclim.log
+	rm -rf clim.cp clim.cps clim.fn clim.fns clim.toc \
+		clim.tp clim.tps clim.vr clim.vrs clim.aux clim.log
 
 distclean: clean
 	rm -rf $(RESULTS)

@@ -117,7 +117,7 @@
     (set-property record :move-cursor move-cursor)
     (stream-cursor-position stream)))
 
-;;; This macro is badly specified in CLIM II. McCLIM implements it for extended
+;;; This macro is badly specified in CLIM II. CLIM implements it for extended
 ;;; output streams that maintain the text line. WIDTH and HEIGHT are interpreted
 ;;; as baselines for appropriate line directions. There is no implicit clipping.
 (defmacro with-room-for-graphics ((&optional (stream t) &rest arguments

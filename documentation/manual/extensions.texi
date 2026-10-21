@@ -26,7 +26,7 @@ existing instances are not changed. To update the frame programmer
 must call the function @code{reinitialize-instance}. The function may
 be called on a running frame ouside of its event loop.
 
-@mcclim{} extends the macro @code{clim:define-application-frame} to
+@clim{} extends the macro @code{clim:define-application-frame} to
 update existing frames automatically when the new option
 @code{:reinitialize-frames} is not @code{nil}. Instances are updated
 by defining a method @code{update-instance-for-redefined-class :after}
@@ -82,7 +82,7 @@ example-frame will be reinitialized with:
 
 According to the @clim{} specification, an icon can be defined for an
 application frame class using the @initarg{:icon} initarg of the
-@fmacro{define-application-frame} macro.  @mcclim{} extends this design to
+@fmacro{define-application-frame} macro.  @clim{} extends this design to
 top-level sheets and adds
 
 @include docstrings/fun-clim-extensions-sheet-icon.texi
@@ -95,7 +95,7 @@ top-level sheets and adds
 @section Frame and sheet names
 
 According to the @clim{} specification, a frame has a name and a pretty
-name the latter of which can be changed. @mcclim{} extends this design to
+name the latter of which can be changed. @clim{} extends this design to
 top-level sheets in form of the following protocol:
 
 @include docstrings/fun-clim-extensions-sheet-name.texi
@@ -108,7 +108,7 @@ default methods on @code{clim-extensions:sheet-name} and
 @code{clim-extensions:sheet-pretty-name} return @t{nil} and @t{"(Unnamed
 sheet)"} respectively.
 
-Furthermore @mcclim{} provides a way for clients to be notified when the
+Furthermore @clim{} provides a way for clients to be notified when the
 pretty name of a frame changes:
 
 @include docstrings/fun-clim-extensions-note-frame-pretty-name-changed.texi
@@ -120,7 +120,7 @@ According to the @clim{} specification, a frame may be shrunk the
 function @func{shrink-frame}. This operation disables a top-level
 sheet by minimizing it.
 
-@mcclim{} extends this design to top-level sheets and ports in form of
+@clim{} extends this design to top-level sheets and ports in form of
 the following protocol:
 
 @include docstrings/fun-clim-extensions-shrink-sheet.texi
@@ -130,7 +130,7 @@ the following protocol:
 @section Frame command table change
 
 When the command table is changed this may result in necessity to
-change the menu. Menu is managed by the frame manager so @mcclim{}
+change the menu. Menu is managed by the frame manager so @clim{}
 adds the appropriate notification protocol.
 
 @include docstrings/fun-clim-extensions-note-frame-command-table-changed.texi
@@ -222,7 +222,7 @@ that represents places at which no other presentation is applicable
 given the current input context.  The value of
 @code{clim:*null-presentation*} is specified to a presentation instance
 with presentation type @code{clim:blank-area}.  The specification
-implies that there is only one such instance.  @mcclim{} slightly
+implies that there is only one such instance.  @clim{} slightly
 deviates from this by
 @enumerate
 @item
@@ -263,7 +263,7 @@ exactly one child is visible at any time, with a row of buttons
 allowing the user to choose between them.
 
 See also the @file{tabdemo.lisp} example code located under
-@file{Examples} in the @mcclim{} distribution.  It can be started using
+@file{Examples} in the @clim{} distribution.  It can be started using
 @code{(clim-demo:demodemo)}.
 
 @include class-clim-tab-layout-tab-layout.texi
@@ -303,7 +303,7 @@ See also the @file{tabdemo.lisp} example code located under
 @node Extended Text Styles
 @subsection Extended Text Styles
 
-@mcclim{} extends the legal values for the @cl{family} and @cl{face}
+@clim{} extends the legal values for the @cl{family} and @cl{face}
 arguments to @cl{make-text-style} to include strings (in additional to
 the portable keyword symbols), as permitted by the @clim{} spec, section
 11.1.
@@ -332,7 +332,7 @@ documentation for details on the syntax of face names.  Example:
 @node Listing Fonts
 @subsection Listing Fonts
 
-@mcclim{}'s font listing functions allow applications to list all
+@clim{}'s font listing functions allow applications to list all
 available fonts available on a @class{port} and create text style
 instances for them.
 
@@ -417,7 +417,7 @@ backend including a medium that implements:
 @item @clim's output stream protocol.
 @end itemize
 
-@mcclim{} generalizes this operator by defining a macro and a
+@clim{} generalizes this operator by defining a macro and a
 specializable generic function:
 
 @anchor{Macro clime:with-output-to-drawing-stream}
@@ -484,7 +484,7 @@ This backends accepts the same set of options as the PostScript backend.
 @subsection SVG
 
 This backend symbol designator is @code{:svg}. To make this backend
-available load the system @code{"mcclim-svg"}.
+available load the system @code{"eikonal.clim.svg"}.
 
 Valid values of @code{destination} are:
 
@@ -547,7 +547,7 @@ otherwise, they are drawn as lines.
 @node Gestures and Gesture Names extensions
 @section Gestures and Gesture Names extensions
 
-@mcclim{} extends the set of gesture types and specs with the following:
+@clim{} extends the set of gesture types and specs with the following:
 
 @itemize
 

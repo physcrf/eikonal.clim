@@ -6,7 +6,7 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;; Random McCLIM tests.
+;;; Random CLIM tests.
 ;;;
 ;;; Have some subtle stream/graphics/recording behavior which you'd
 ;;; like to ensure continues to work? Add a test for it here!
@@ -91,21 +91,21 @@
            :report (lambda (stream) (format stream "Skip ~A" (misc-test-name test)))))))
 
 (define-misc-test "Empty Records 1" (stream)
-    "Tests the effect of empty output records on their parent's bounding rectangle. If successful, you will see a circle enclosed in a square. The square should tightly fit the circle. If the rectangle extends all the way to the top/left edges of the pane, McCLIM is not handling this correctly. This specifically exercises addition of empty children in recompute-extent-for-new-child."
+    "Tests the effect of empty output records on their parent's bounding rectangle. If successful, you will see a circle enclosed in a square. The square should tightly fit the circle. If the rectangle extends all the way to the top/left edges of the pane, CLIM is not handling this correctly. This specifically exercises addition of empty children in recompute-extent-for-new-child."
   (surrounding-output-with-border (stream :shape :rectangle)
     (draw-circle* stream 200 200 40)
     (with-new-output-record (stream))))
 
 
 (define-misc-test "Empty Records 2" (stream)
- "Tests the effect of empty output records on their parent's bounding rectangle. If successful, you will see a circle enclosed in a square. The square should fit the circle within a few pixels distance. If the rectangle extends all the way to the top/left edges of the pane, McCLIM is not handling this correctly. This specifically tests addition and deletion of an empty child, and failure may point to recompute-extent-for-new-child or recompute-extent-for-changed-child."
+ "Tests the effect of empty output records on their parent's bounding rectangle. If successful, you will see a circle enclosed in a square. The square should fit the circle within a few pixels distance. If the rectangle extends all the way to the top/left edges of the pane, CLIM is not handling this correctly. This specifically tests addition and deletion of an empty child, and failure may point to recompute-extent-for-new-child or recompute-extent-for-changed-child."
   (surrounding-output-with-border (stream :shape :rectangle)
     (draw-circle* stream 200 200 40)
     (let ((record (with-new-output-record (stream))))
       (delete-output-record record (output-record-parent record)))))
 
 (define-misc-test "Empty Records 3" (stream)
-  "Tests the effect of empty output records on their parent's bounding rectangle. If successful, you will see a circle enclosed in a square. The square should fit the circle within a few pixels distance. If the rectangle extends all the way to the top/left edges of the pane, McCLIM is not handling this correctly. This test creates a new output record, fills it with content, then clears the record contents."
+  "Tests the effect of empty output records on their parent's bounding rectangle. If successful, you will see a circle enclosed in a square. The square should fit the circle within a few pixels distance. If the rectangle extends all the way to the top/left edges of the pane, CLIM is not handling this correctly. This test creates a new output record, fills it with content, then clears the record contents."
   (surrounding-output-with-border (stream :shape :rectangle)
     (draw-circle* stream 200 200 40)
     (let ((record (with-new-output-record (stream)

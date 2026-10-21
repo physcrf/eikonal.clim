@@ -1,8 +1,8 @@
-(defpackage "EIKONAL.CLIM.DEMO.AV.TEST" (:nicknames "CLIM-DEMO.AV-TEST")
+(defpackage "EIKONAL.CLIM.DEMO.AV-TEST" (:nicknames "CLIM-DEMO.AV-TEST")
   (:use "EIKONAL.CLIM" "EIKONAL.CLIM.LISP")
   (:export "AV-TEST"))
 
-(in-package "EIKONAL.CLIM.DEMO.AV.TEST")
+(in-package "EIKONAL.CLIM.DEMO.AV-TEST")
 
 (define-application-frame av-test ()
   ((results :initform nil :accessor results))

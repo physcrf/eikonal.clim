@@ -11,17 +11,17 @@
 ;;; rendering API when the hardware renderer is exercised. On a headless
 ;;; system set the video driver to "offscreen" (SDL2 2.0.22 and later):
 ;;;
-;;;     (asdf:test-system "eikonal.mcclim.sdl2/test")
+;;;     (asdf:test-system "eikonal.clim.sdl2/test")
 ;;;
 ;;; or from the shell:
 ;;;
-;;;     SDL_VIDEODRIVER=offscreen sbcl --eval '(asdf:test-system "eikonal.mcclim.sdl2/test")'
+;;;     SDL_VIDEODRIVER=offscreen sbcl --eval '(asdf:test-system "eikonal.clim.sdl2/test")'
 ;;;
 ;;; When neither DISPLAY nor WAYLAND_DISPLAY is set then the offscreen driver
 ;;; is selected automatically. Note that the "dummy" driver has no renderer
 ;;; support, so the hardware renderer test is skipped in that case.
 
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 ;;; ---------------------------------------------------------------------------
 ;;; Trivial test harness
@@ -276,8 +276,8 @@ the window has the requested size and return the observed dimensions."
 
 (define-sdl2-request %tests-image-pixel (mirror x y)
   "The ink of the frame image at the point [X Y], or NIL."
-  (eikonal.mcclim.render:with-image-locked (mirror)
-    (let* ((image (eikonal.mcclim.render:image-mirror-image mirror))
+  (eikonal.clim.render:with-image-locked (mirror)
+    (let* ((image (eikonal.clim.render:image-mirror-image mirror))
            (array (and image (pattern-array image))))
       (when (and array (< x (pattern-width image)) (< y (pattern-height image)))
         (format nil "~8,'0x" (aref array y x))))))
@@ -338,12 +338,12 @@ the window has the requested size and return the observed dimensions."
 
 ;;; ---------------------------------------------------------------------------
 ;;; Key mapping. SDL2 reports a keycode (the key under the current layout) and
-;;; a modifier mask; McCLIM expects a key name. Characters are not derived
+;;; a modifier mask; CLIM expects a key name. Characters are not derived
 ;;; from the keycode - they are reported by the text input events (see the
 ;;; section about the text input).
 
 (defun test-key (keycode &optional (modifier 0))
-  (multiple-value-list (sdl2-key-to-clim-key 0 keycode modifier)))
+  (multiple-value-list (sdl2.key-to-clim-key 0 keycode modifier)))
 
 (defparameter *test-mod-shift*
   (autowrap:mask-apply 'sdl2-keymod '(:shift)))
@@ -400,15 +400,15 @@ the window has the requested size and return the observed dimensions."
   (test-check "menu" (list 0 :menu) (test-key eikonal.sdl2.ffi:+sdlk-menu+))
   ;; Modifier state masks.
   (test-check "control modifier" +control-key+
-              (sdl2-mod-to-clim-mod *test-mod-ctrl*))
+              (sdl2.mod-to-clim-mod *test-mod-ctrl*))
   (test-check "meta modifier" +meta-key+
-              (sdl2-mod-to-clim-mod *test-mod-lalt*))
+              (sdl2.mod-to-clim-mod *test-mod-lalt*))
   (test-check "super modifier" +super-key+
-              (sdl2-mod-to-clim-mod *test-mod-lgui*))
+              (sdl2.mod-to-clim-mod *test-mod-lgui*))
   (test-check "hyper modifier" +hyper-key+
-              (sdl2-mod-to-clim-mod *test-mod-rgui*))
+              (sdl2.mod-to-clim-mod *test-mod-rgui*))
   (test-check "combined modifiers" (logior +shift-key+ +control-key+)
-              (sdl2-mod-to-clim-mod (logior *test-mod-shift* *test-mod-ctrl*)))
+              (sdl2.mod-to-clim-mod (logior *test-mod-shift* *test-mod-ctrl*)))
   ;; The name of a key that is not in the table is provided by SDL2. The name
   ;; is specific to the window system, so we may only check that it is a
   ;; keyword (the whitespace is replaced with a hyphen).
@@ -499,7 +499,7 @@ the window has the requested size and return the observed dimensions."
   ;; An error signaled in the request handler is reported to the requesting
   ;; process and it doesn't stop the event loop.
   (test-check "error is delivered to the caller" t
-              (typep (sdl2-error "expected error" :synchronize t) 'error))
+              (typep (sdl2.error "expected error" :synchronize t) 'error))
   (test-check "port is alive after an error" :pong
               (sdl2-ping :synchronize 2)))
 
@@ -555,7 +555,7 @@ the window has the requested size and return the observed dimensions."
                              (list x y) (list ex ey))
                  (test-check (format nil "~a: resized event size" label)
                              (list 320 240) (list (- ex2 ex) (- ey2 ey)))))
-             ;; A window resized behind the back of McCLIM (i.e by the window
+             ;; A window resized behind the back of CLIM (i.e by the window
              ;; manager): the sheet still holds the old geometry, but the event
              ;; must describe the window.
              (change-window-size mirror 0 0 320 240 :synchronize t)
@@ -586,8 +586,8 @@ the window has the requested size and return the observed dimensions."
 ;;; the test display has a scaling factor of 1.
 
 (define-sdl2-request %tests-scaled-frame-pixels (mirror points scale)
-  (eikonal.mcclim.render:with-image-locked (mirror)
-    (let* ((image (eikonal.mcclim.render:image-mirror-image mirror))
+  (eikonal.clim.render:with-image-locked (mirror)
+    (let* ((image (eikonal.clim.render:image-mirror-image mirror))
            (width (pattern-width image))
            (height (pattern-height image))
            (surface (eikonal.sdl2.ffi.functions:sdl-create-rgb-surface
@@ -646,10 +646,10 @@ the window has the requested size and return the observed dimensions."
 ;;; doesn't, so a frame which is smaller than the surface is presented instead:
 ;;; the solid color must cover the whole window.
 (define-sdl2-request %tests-present-scaled-frame (mirror points scale)
-  (let* ((image (eikonal.mcclim.render:image-mirror-image mirror))
+  (let* ((image (eikonal.clim.render:image-mirror-image mirror))
          (width (floor (pattern-width image) scale))
          (height (floor (pattern-height image) scale))
-         (frame (eikonal.mcclim.render:make-image width height))
+         (frame (eikonal.clim.render:make-image width height))
          (array (pattern-array frame)))
     (dotimes (y height)
       (dotimes (x width)
@@ -723,9 +723,9 @@ the window has the requested size and return the observed dimensions."
       (unwind-protect
            (progn
              ;; The text is stored in the clipboard and read back from it.
-             (store-text :clipboard "McCLIM clipboard")
+             (store-text :clipboard "CLIM clipboard")
              (check-text "the text is stored in the clipboard"
-                         "McCLIM clipboard" :clipboard)
+                         "CLIM clipboard" :clipboard)
              ;; A sheet must be adopted, because the selection actions are
              ;; bound to the port of the sheet.
              (sheet-adopt-child graft sheet)
@@ -860,9 +860,9 @@ the window has the requested size and return the observed dimensions."
            (setf mirror (sheet-direct-mirror sheet))
            (set-mirror-geometry port sheet (make-rectangle* 0 0 200 120))
            (climi::update-mirror-geometry sheet)
-           (eikonal.mcclim.render:with-image-locked (mirror)
-             (setf (eikonal.mcclim.render:image-mirror-image mirror) nil
-                   (eikonal.mcclim.render:image-dirty-region mirror) +everywhere+))
+           (eikonal.clim.render:with-image-locked (mirror)
+             (setf (eikonal.clim.render:image-mirror-image mirror) nil
+                   (eikonal.clim.render:image-dirty-region mirror) +everywhere+))
            (port-force-output port)
            (sleep 0.5)
            ;; When the request signals then the loop is gone and the port can't
@@ -870,8 +870,8 @@ the window has the requested size and return the observed dimensions."
            (test-check (format nil "~a: the loop survives a missing image" label)
                        :pong (handler-case (sdl2-ping :synchronize 2)
                                (error (e) (format nil "signalled ~a" e)))))
-      (eikonal.mcclim.render:with-image-locked (mirror)
-        (setf (eikonal.mcclim.render:image-mirror-image mirror) nil))
+      (eikonal.clim.render:with-image-locked (mirror)
+        (setf (eikonal.clim.render:image-mirror-image mirror) nil))
       (destroy-mirror port sheet))))
 
 ;;; ---------------------------------------------------------------------------
@@ -888,7 +888,7 @@ the window has the requested size and return the observed dimensions."
     ;; frame is scaled to the drawable when it is presented, so the metrics
     ;; use the logical DPI (see *METRICS-DPI*).
     (test-check (format nil "~a: the metrics use the logical dpi" label)
-                *metrics-dpi* (eikonal.mcclim.truetype::font-dpi port)))
+                *metrics-dpi* (eikonal.clim.truetype::font-dpi port)))
   (test-check "a plausible dpi is accepted" t (plausible-display-dpi-p 72.0))
   (test-check "a plausible dpi is accepted (fractional)"
               t (plausible-display-dpi-p 174.64975))

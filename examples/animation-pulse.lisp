@@ -13,10 +13,10 @@
 ;;; This code is much faster than concurrent drawing from different threads,
 ;;; because there are no competition to access the output record history.
 
-(defpackage "EIKONAL.CLIM.DEMO.ANIMATION.PULSE" (:nicknames "CLIM-DEMO.ANIMATION-PULSE")
+(defpackage "EIKONAL.CLIM.DEMO.ANIMATION-PULSE" (:nicknames "CLIM-DEMO.ANIMATION-PULSE")
   (:use "EIKONAL.CLIM.LISP" "EIKONAL.CLIM")
   (:export "ANIMATION-PULSE"))
-(in-package "EIKONAL.CLIM.DEMO.ANIMATION.PULSE")
+(in-package "EIKONAL.CLIM.DEMO.ANIMATION-PULSE")
 
 
 ;;; Drawing functions and utilities
@@ -71,7 +71,7 @@
   ((repaint-function :initarg :repaint-function :reader repaint-function))
   (:default-initargs :repaint-function 'paint-1))
 
-(defclass my-rapp (common-mixin clim-stream-pane)
+(defclass my-rapp (common-mixin clim.stream-pane)
   ()
   (:default-initargs :display-function 'paint-1))
 

@@ -1,7 +1,7 @@
-(defpackage #:eikonal.clim.demo.reinitialize.frame 
+(defpackage #:eikonal.clim.demo.reinitialize-frame 
   (:use #:eikonal.clim.lisp #:eikonal.clim)
   (:export #:example-frame))
-(in-package #:eikonal.clim.demo.reinitialize.frame)
+(in-package #:eikonal.clim.demo.reinitialize-frame)
 
 (define-application-frame example-frame ()
   ((value :initarg :value :accessor frame-value))

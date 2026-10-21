@@ -1,6 +1,6 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite :dynamic-vars :in :mcclim
+(def-suite :dynamic-vars :in :eikonal.clim
   :description "Dynamic variables and dynamic slots.")
 
 (def-suite :variables :in :dynamic-vars

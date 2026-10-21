@@ -7,9 +7,9 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(in-package #:eikonal.mcclim.raster.image.test)
+(in-package #:eikonal.clim.raster-image.test)
 
-(in-suite :mcclim-raster-image)
+(in-suite :eikonal.clim-raster-image)
 
 (test with-output-to-drawing-stream.smoke
   "Smoke test for the WITH-OUTPUT-TO-RASTER-IMAGE macro."

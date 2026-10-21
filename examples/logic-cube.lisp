@@ -7,7 +7,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 ;;; 3D Logic Cube flash game (http://www.newgrounds.com/portal/view/315702),
-;;; translated into CL/McCLIM.
+;;; translated into CL/CLIM.
 ;;;
 
 (in-package #:eikonal.clim.demo)

@@ -1,5 +1,5 @@
 (cl:eval-when (:compile-toplevel :load-toplevel :execute)
-  (ql:quickload :mcclim))
+  (ql:quickload :eikonal.clim))
 
 (cl:in-package #:eikonal.clim.user)
 
@@ -12,7 +12,7 @@
 
 ; LTAG-start:hello-world-defclass
 (defclass hello-world-pane
-  (clim-stream-pane) ())
+  (clim.stream-pane) ())
 ; LTAG-end
 ; LTAG-start:hello-world-handle-repaint
 ;;; Behavior defined by the Handle Repaint Protocol

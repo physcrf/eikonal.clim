@@ -51,15 +51,15 @@
 (define-accessor stream-text-margin (margin stream))
 (defgeneric stream-line-height (stream &key text-style))
 (defgeneric stream-line-width (stream)
-  (:documentation "McCLIM extension which returns a space between left and right margin for text output."))
+  (:documentation "CLIM extension which returns a space between left and right margin for text output."))
 
-;;; McCLIM extends these protocols to allow for multidirectional pages.
+;;; CLIM extends these protocols to allow for multidirectional pages.
 (define-accessor stream-baseline (baseline stream))
 (define-accessor stream-vertical-spacing (value stream))
 (define-accessor stream-horizontal-spacing (value stream))
 
 (defgeneric stream-text-style (stream)
-  (:documentation "McCLIM extension returning a default text style of the stream."))
+  (:documentation "CLIM extension returning a default text style of the stream."))
 
 
 ;;; 15.4.1 Mixing Text and Graphics [complete]
@@ -81,7 +81,7 @@
 (define-accessor stream-end-of-page-action (action stream))
 (pledge :macro with-end-of-page-action (stream action) &body body)
 
-;;; McCLIM extensions.
+;;; CLIM extensions.
 (define-accessor stream-line-direction (direction stream))
 (define-accessor stream-page-direction (direction stream))
 
@@ -92,7 +92,7 @@
 (define-protocol-class displayed-output-record (output-record)
   ())
 
-;;; McCLIM extension.
+;;; CLIM extension.
 (define-protocol-class formatted-output-record (output-record)
   ())
 
@@ -101,10 +101,10 @@
 (define-accessor output-record-start-cursor-position (x y record))
 (define-accessor output-record-end-cursor-position (x y record))
 
-;;; The setter is McCLIM extension.
+;;; The setter is CLIM extension.
 (define-accessor output-record-parent (new-value record))
 
-;;; McCLIM extension.
+;;; CLIM extension.
 (defgeneric format-output-record (record stream)
   (:method ((record formatted-output-record) stream)
     (declare (ignore stream))

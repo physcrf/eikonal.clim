@@ -19,7 +19,7 @@
 
 (defparameter *testing-image-directory*
   (uiop/pathname:merge-pathnames*
-   "examples/images/" (asdf:system-source-directory (asdf:find-system :mcclim))))
+   "examples/images/" (asdf:system-source-directory (asdf:find-system :eikonal.clim))))
 
 (defparameter *testing-image-rgb-file* "RGBXPLORER8.png")
 (defparameter *testing-image-bn1-file* "White_Balance_RGB.png")

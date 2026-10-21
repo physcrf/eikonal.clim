@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.presentation-translators
-  :in :mcclim)
+(def-suite* :eikonal.clim.presentation-translators
+  :in :eikonal.clim)
 
 (test presentation-translators.smoke
   (define-command-table pt.smoke-ct)

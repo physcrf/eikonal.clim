@@ -7,10 +7,10 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(defpackage #:eikonal.clim.demo.presentation.translators.test 
+(defpackage #:eikonal.clim.demo.presentation-translators-test 
   (:use #:eikonal.clim #:eikonal.clim.lisp)
   (:export #:run #:presentation-translators-test))
-(in-package #:eikonal.clim.demo.presentation.translators.test)
+(in-package #:eikonal.clim.demo.presentation-translators-test)
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defclass foo () ())

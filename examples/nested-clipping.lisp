@@ -20,10 +20,10 @@
 ;;; For clarity below each circle we draw grey circle to show the full extent
 ;;; of the figure.
 
-(defpackage #:eikonal.clim.demo.nested.clipping 
+(defpackage #:eikonal.clim.demo.nested-clipping 
   (:use #:eikonal.clim.lisp #:eikonal.clim)
   (:export #:run #:nested-clipping))
-(in-package #:eikonal.clim.demo.nested.clipping)
+(in-package #:eikonal.clim.demo.nested-clipping)
 
 (define-presentation-type circle ())
 (define-presentation-method presentation-refined-position-test

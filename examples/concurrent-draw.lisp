@@ -7,7 +7,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 ;;; In this demo I'm demonstrating concurrent drawing to a stream. Note that
-;;; only CLIM-STREAM-PANE instances are thread-safe for drawing. It is possible
+;;; only CLIM.STREAM-PANE instances are thread-safe for drawing. It is possible
 ;;; to implement animations using this method, but they are not very performant
 ;;; because the output record history is a shared resource. That said it is a
 ;;; good way to show output of independent programs and for rapid prototyping.
@@ -16,10 +16,10 @@
 ;;; There are still possible race conditions on the display level and other
 ;;; frame operations. Generally this demo is experimental.
 
-(defpackage "EIKONAL.CLIM.DEMO.CONCURRENT.DRAW" (:nicknames "CLIM-DEMO.CONCURRENT-DRAW")
+(defpackage "EIKONAL.CLIM.DEMO.CONCURRENT-DRAW" (:nicknames "CLIM-DEMO.CONCURRENT-DRAW")
   (:use "EIKONAL.CLIM.LISP" "EIKONAL.CLIM")
   (:export "CONCURRENT-DRAW"))
-(in-package "EIKONAL.CLIM.DEMO.CONCURRENT.DRAW")
+(in-package "EIKONAL.CLIM.DEMO.CONCURRENT-DRAW")
 
 (defgeneric display (frame stream))
 

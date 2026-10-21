@@ -1,4 +1,4 @@
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
 ;;; Handling the keyboard with SDL2.
 
@@ -6,14 +6,14 @@
 (define-sdl2-request sdl2-get-keyboard-focus ()
   (let* ((win (eikonal.sdl2.ffi.functions:sdl-get-keyboard-focus))
          (wid (eikonal.sdl2.ffi.functions:sdl-get-window-id win)))
-    (find-sdl2-resource *sdl2-port* wid)))
+    (find-sdl2-resource *sdl2.port* wid)))
 
 (define-sdl2-request sdl2-grab-keyboard (mirror grabbed)
   (let ((window (sdl2-mirror-window mirror)))
     (eikonal.sdl2.ffi.functions:sdl-set-window-keyboard-grab window grabbed)))
 
 (define-sdl2-request sdl2-get-modifier-state ()
-  (sdl2-mod-to-clim-mod (eikonal.sdl2.ffi.functions:sdl-get-mod-state)))
+  (sdl2.mod-to-clim-mod (eikonal.sdl2.ffi.functions:sdl-get-mod-state)))
 
 ;;; https://wiki.libsdl.org/sdl2/SDL_StartTextInput
 ;;;
@@ -45,7 +45,7 @@
   ;; asked for it.
   (eikonal.sdl2:set-text-input-rect x y width height))
 
-(defmethod note-text-input-position ((port sdl2-port) sheet x y width height)
+(defmethod note-text-input-position ((port sdl2.port) sheet x y width height)
   ;; The sheet is remembered as the one the input method is editing, so a
   ;; composition reported later (NOTE-TEXT-EDITING) knows where to show up and
   ;; what to repaint.  See TEXT-EDITING-STATE.
@@ -96,7 +96,7 @@ is enough - and a pane full of text is not redrawn on every composed character."
   (when (and (sheetp sheet) (eikonal.clim:sheet-viewable-p sheet))
     (eikonal.clim:dispatch-repaint sheet (text-editing-region port sheet))))
 
-(defmethod note-text-editing ((port sdl2-port) sheet text caret)
+(defmethod note-text-editing ((port sdl2.port) sheet text caret)
   (let* ((sheet (or sheet (slot-value port 'text-input-sheet)))
          (inline-p (or (null sheet)
                        (not *multiprocessing-p*)
@@ -119,17 +119,17 @@ is enough - and a pane full of text is not redrawn on every composed character."
         (climi::with-synchronization sheet nil
           (apply-text-editing port sheet text caret)))))
 
-(defmethod text-editing-state ((port sdl2-port) sheet)
+(defmethod text-editing-state ((port sdl2.port) sheet)
   (if (eq sheet (slot-value port 'text-input-sheet))
       (values (slot-value port 'text-editing-text)
               (slot-value port 'text-editing-caret))
       (values nil 0)))
 
 (defmethod enable-mirror :after
-    ((port sdl2-port) (sheet mirrored-sheet-mixin))
+    ((port sdl2.port) (sheet mirrored-sheet-mixin))
   (sdl2-start-text-input :synchronize t))
 
-(defmethod port-modifier-state ((port sdl2-port))
+(defmethod port-modifier-state ((port sdl2.port))
   (sdl2-get-modifier-state :synchronize t))
 
 ;;; Keyboard SDL2 event handlers.
@@ -171,7 +171,7 @@ is enough - and a pane full of text is not redrawn on every composed character."
       (multiple-value-bind (x y)
           (climi::sheet-pointer-position sheet pointer)
         (multiple-value-bind (mod-state key-name)
-            (sdl2-key-to-clim-key scancode key-code modifier)
+            (sdl2.key-to-clim-key scancode key-code modifier)
           (make-instance class
                          :sheet sheet :x x :y y
                          :modifier-state mod-state
@@ -197,7 +197,7 @@ is enough - and a pane full of text is not redrawn on every composed character."
     ;; case-insensitive match picks whichever of the two bindings was
     ;; registered first (see INSERT-TABLE in Second-Climacs, which binds both
     ;; #\A and #\a).  Dispatching both events inserts every character twice.
-    (unless (key-produces-text-p key-code (sdl2-mod-to-clim-mod modifier))
+    (unless (key-produces-text-p key-code (sdl2.mod-to-clim-mod modifier))
       (process-keyboard-event window-id keysym 'key-press-event))))
 
 (define-sdl2-handler (ev :keyup) (window-id keysym)

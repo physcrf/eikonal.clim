@@ -6,7 +6,7 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 
-(in-package #:eikonal.mcclim.raster.image)
+(in-package #:eikonal.clim.raster-image)
 
 (defclass raster-image-destination (file-destination)
   ((%file-format :initarg :file-format

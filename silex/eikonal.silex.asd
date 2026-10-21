@@ -1,5 +1,5 @@
 
-;;; Silex is a reusable system and windowing substrate used by McCLIM. While
+;;; Silex is a reusable system and windowing substrate used by CLIM. While
 ;;; independent from CLIM overall, some package names and features are common to
 ;;; avoid unnecessary duplication.
 
@@ -25,7 +25,7 @@ windowing abstraction Silica."
 
 (defsystem "eikonal.silex/tests"
   :pathname "tests"
-  :depends-on ("eikonal.silex" "eikonal.mcclim.null" "fiveam")
+  :depends-on ("eikonal.silex" "eikonal.clim.null" "fiveam")
   :components
   ((:file "common")
    (:file "selections"))
@@ -49,7 +49,7 @@ windowing abstraction Silica."
         (and digitool ccl-5.1)
         (and sbcl sb-thread)
         scl)
-  (unless (member :mcclim-no-threads *features*)
+  (unless (member :eikonal.clim-no-threads *features*)
     (pushnew :clim-mp *features*)))
 
 ;;; silex/system is a base abstraction that provides a portability layer between

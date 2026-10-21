@@ -9,10 +9,10 @@
 ;;; In this demo I'm demonstrating an example use of the timer as an accelerator
 ;;; gesture. Features also pulse and varying qualifiers.
 
-(defpackage "EIKONAL.CLIM.DEMO.TIMER.GESTURES" (:nicknames "CLIM-DEMO.TIMER-GESTURES")
+(defpackage "EIKONAL.CLIM.DEMO.TIMER-GESTURES" (:nicknames "CLIM-DEMO.TIMER-GESTURES")
   (:use "EIKONAL.CLIM.LISP" "EIKONAL.CLIM")
   (:export "LE-DOT"))
-(in-package "EIKONAL.CLIM.DEMO.TIMER.GESTURES")
+(in-package "EIKONAL.CLIM.DEMO.TIMER-GESTURES")
 
 (defgeneric display (frame stream))
 

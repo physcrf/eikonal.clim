@@ -12,9 +12,9 @@
 
 (in-package #:asdf-user)
 
-(defsystem "eikonal.mcclim.bitmaps"
-  :description "Support for various image formats in McCLIM."
-  :long-description "Support for various image formats in McCLIM
+(defsystem "eikonal.clim.bitmaps"
+  :description "Support for various image formats in CLIM."
+  :long-description "Support for various image formats in CLIM
 bitmap reading functions.
 
 Currently supported formats are the formats covered by opticl

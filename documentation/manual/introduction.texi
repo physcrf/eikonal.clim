@@ -28,20 +28,20 @@ specification.
 @node Standards
 @section Standards
 
-This manual documents @mcclim{} @value{MCCLIMVERSION} which is a mostly
+This manual documents @clim{} @value{CLIMVERSION} which is a mostly
 complete implementation of the @clim{} 2.0 specification and its revision
 2.2. To our knowledge version 2.2 of the @clim{} specification is only
 documented in the ``CLIM 2 User's Guide'' by Franz. While that document
 is not a formal specification, it does contain many cleanups and is
 often clearer than the official specification; on the other hand, the
 original specification is a useful reference. This manual will note
-where @mcclim{} has followed the 2.2 API.
+where @clim{} has followed the 2.2 API.
 @cindex specification
 
 Also, some protocols mentioned in the 2.0 specification, such as parts
 of the incremental redisplay protocol, are clearly internal to @clim{} and
 not well described.  It will be noted here when they are partially
-implemented in @mcclim{} or not implemented at all.
+implemented in @clim{} or not implemented at all.
 
 @node How CLIM Is Different
 @section How CLIM Is Different
@@ -136,7 +136,7 @@ separately and independently.
 
 @subsection Early years (1998-2000)
 
-Mike McDonald started developing @mcclim{} in 1998.  His initial objective
+Mike McDonald started developing @clim{} in 1998.  His initial objective
 was to be able to run the famous ``address book'' demo, and to
 distribute the first version when this demo ran.  With this in mind, he
 worked ``horizontally'', i.e., writing enough of the code for many of
@@ -168,7 +168,7 @@ Mike.
 
 @subsection Consolidation (2000–2002)
 
-Following the early development of @mcclim{}, the project entered a
+Following the early development of @clim{}, the project entered a
 period of consolidation, unifying the code base and expanding its
 functionality. In 2000, Arthur Lemmens developed the first version of
 the gadget library, while Bordeaux students Iban Hatchondo and Julien
@@ -191,7 +191,7 @@ worked together to make sure the manipulation of sheet transformations
 and sheet regions as part of scrolling and space allocation respected
 the specification.
 
-One of the first complex applications built on @mcclim{} during this
+One of the first complex applications built on @clim{} during this
 period was Gsharp, an interactive score editor. Gsharp served as a
 ``killer app'', exercising many toolkit features. As part of the Gsharp
 project, Robert wrote the code for menu bars and for a large part of
@@ -206,7 +206,7 @@ protocols. Arnaud Rouanet and Lionel Vergé were later hired in the
 summer of 2001 and worked on output recording, various sheet protocols,
 and the first version of the PostScript backend. They also developed
 @clim{}-fig, a demonstration of output recording. Arnaud Rouanet became
-increasingly involved with @mcclim{}, contributing fixes and new code
+increasingly involved with @clim{}, contributing fixes and new code
 for regions, graphics, and CLX mediums.
 
 Timothy Moore contributed essential functionality to the presentation
@@ -221,13 +221,13 @@ worked on internationalization support, including enabling Unicode in
 SBCL and CMUCL, and also contributed to a GTK-like gadget set and early
 OpenGL backend work.
 
-By 2002, @mcclim{} had evolved into a robust, unified system capable of
+By 2002, @clim{} had evolved into a robust, unified system capable of
 supporting complex applications like Gsharp and providing a solid
 foundation for the rapid expansion that followed.
 
 @subsection Expansion (2003-2009)
 
-From 2003 onward, @mcclim{} entered a period of rapid functional
+From 2003 onward, @clim{} entered a period of rapid functional
 growth, evolving from an experimental system into a fully usable and
 extensible graphical toolkit. Core infrastructure saw significant
 improvements, including enhancements to the presentation system,
@@ -236,10 +236,10 @@ gadget support, formatting, and backend integration. Mike McDonald
 and integrated external patches, ensuring a solid foundation for
 further development. Alexey Dejneka (until 2003) contributed to output
 recording, formatting, presentations, and drawing primitives, helping
-stabilize the core functionality. In 2004 @mcclim{} hosting has moved
+stabilize the core functionality. In 2004 @clim{} hosting has moved
 to common-lisp.net.
 
-During this period several contributors strengthened @mcclim{}’s core
+During this period several contributors strengthened @clim{}’s core
 infrastructure. Andy Hefner (2003-2010) worked on the presentation
 system, formatting, gadgets, and backends, and implemented a native
 Lisp TrueType renderer and the @t{clim-listener}. Gilbert Baumann
@@ -268,27 +268,27 @@ System-wide infrastructure also advanced through improved Unicode and
 buld system support (Andreas Fuchs, 2005-2008), as well as
 portability, core protocol correctness, and documentation improvements
 (Robert Strandh, 2003-2010). Duncan Rose (2004-2006) worked on
-porting @mcclim{} to Cocoa, which yielded enhancements benefiting all
+porting @clim{} to Cocoa, which yielded enhancements benefiting all
 backends. Dan Barlow (2003-2005) improved SBCL compatibility and
 documentation, while Peter Scott (2005-2008) contributed numerous
 smaller, targeted improvements.
 
-This period also saw @mcclim{} supporting notable applications like
+This period also saw @clim{} supporting notable applications like
 Closure, Gsharp, and Climacs, with contributors often working across
 the system and these projects. Together, these efforts transformed
-@mcclim{} into a functional, extensible graphical toolkit suitable for
+@clim{} into a functional, extensible graphical toolkit suitable for
 real-world applications.
 
 @subsection Hiatus and maintenance (2009-2015)
 
 Starting from 2009 project development went on hiatus with occasional
-commits from Tim Moore and Robert Strandh, who maintained @mcclim{}
+commits from Tim Moore and Robert Strandh, who maintained @clim{}
 until other developers joined in. During that time development moved
 to GitHub repository under Robert Strandh's profile.
 
 @subsection Revival and modernization (2016-present)
 
-From 2016 onward, @mcclim{} entered a period of sustained revival and
+From 2016 onward, @clim{} entered a period of sustained revival and
 modernization. Daniel Kochmański (2016-present) began by improving
 portability, replacing platform-specific multiprocessing code with a
 portable @emph{bordeaux-threads} layer. Later that year, Robert
@@ -297,7 +297,7 @@ they organized a fundraiser with bounties to encourage wider community
 involvement, providing crucial support for ongoing development.
 
 Between 2016 and 2018, the focus was on cleanup and building the
-community. @mcclim{} repository moved to a separate organization
+community. @clim{} repository moved to a separate organization
 (still on GitHub). Alessandro Serra (2016-2017) fixed numerous gadget
 issues and implemented a software renderer based on @t{cl-vectors},
 while Elias Mårtenson (2016-2018) improved the CLX backend and rewrote
@@ -315,7 +315,7 @@ geometry module was overhauled, the CLX backend was rewritten for
 faster rendering, transformations were accelerated, and transparency
 support was added. During this period, Cyrus Harmon (2017-2019)
 contributed fixes to printing and geometry and developed a PDF
-backend, further extending @mcclim{}’s capabilities.
+backend, further extending @clim{}’s capabilities.
 
 From 2022 onward, the focus shifted to new functionality and
 modernization of core subsystems.  from Daniel Kochmański
@@ -327,9 +327,9 @@ thread-safe. Andrea De Michele (2018-present) contributed extensively
 through testing, patches, and new demonstration examples, while
 Charlie McMackin (2024-present) began work on the Wayland backend,
 improving gadgets and implementing missing slider options to better
-align with the specification. In 2023 @mcclim{} repository has been
+align with the specification. In 2023 @clim{} repository has been
 moved from GitHub to Codeberg.
 
 These combined efforts of cleanup, refactoring, and feature development
-transformed @mcclim{} into a robust, maintainable, and extensible
+transformed @clim{} into a robust, maintainable, and extensible
 graphical toolkit ready for contemporary applications.

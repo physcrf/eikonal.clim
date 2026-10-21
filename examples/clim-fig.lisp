@@ -15,7 +15,7 @@
 (defpackage #:eikonal.clim.demo.clim.fig 
   (:use #:eikonal.clim.lisp #:eikonal.clim)
   (:import-from #:alexandria #:when-let #:curry)
-  (:export #:clim-fig)) ; Function and application frame class
+  (:export #:clim.fig)) ; Function and application frame class
 (in-package #:eikonal.clim.demo.clim.fig)
 
 (defclass canvas-pane (application-pane)
@@ -188,8 +188,8 @@
               (window-refresh pane)
               (return-from handle-move-object))))))))
 
-(defun clim-fig ()
-  (run-frame-top-level (make-application-frame 'clim-fig)))
+(defun clim.fig ()
+  (run-frame-top-level (make-application-frame 'clim.fig)))
 
 (defun make-colored-button (color &key width height)
   (make-pane 'push-button
@@ -236,7 +236,7 @@
                                       (line-style-cap-shape line-style))
                        :dashes (scale-dashes dashes thickness)))))
 
-(define-application-frame clim-fig ()
+(define-application-frame clim.fig ()
   ((drawing-mode :initform :line :accessor drawing-mode)
    (output-record :accessor root-output-record)
    (undo-list :initform nil :accessor undo-list)
@@ -370,11 +370,11 @@
        status)))
   (:top-level (default-frame-top-level :prompt 'prompt)))
 
-(defmethod frame-standard-output ((frame clim-fig))
+(defmethod frame-standard-output ((frame clim.fig))
   (find-pane-named frame 'canvas))
 
 (define-presentation-to-command-translator add-figure
-    (blank-area com-add-figure clim-fig
+    (blank-area com-add-figure clim.fig
                 :gesture :select ; XXX
                 :echo nil
                 :tester ((object window)
@@ -384,7 +384,7 @@
   (list x y))
 
 (define-presentation-to-command-translator move-figure
-    (figure com-move-figure clim-fig
+    (figure com-move-figure clim.fig
             :gesture :menu ; XXX
             :echo nil)
     (object presentation x y)
@@ -392,7 +392,7 @@
   ;; (declare (ignore object))
   (list presentation x y))
 
-(defmethod generate-panes :after (frame-manager (frame clim-fig))
+(defmethod generate-panes :after (frame-manager (frame clim.fig))
   (declare (ignore frame-manager))
   (setf (root-output-record frame)
         ;; *standard-output* not bound to the canvas pane yet.
@@ -402,13 +402,13 @@
 (defun prompt (stream frame)
   (declare (ignore stream frame)))
 
-(defmethod note-command-enabled :after (frame-manager (frame clim-fig) command-name)
+(defmethod note-command-enabled :after (frame-manager (frame clim.fig) command-name)
   (case command-name
     (com-undo (activate-gadget (find-pane-named frame 'undo)))
     (com-redo (activate-gadget (find-pane-named frame 'redo)))
     (com-clear (activate-gadget (find-pane-named frame 'clear)))))
 
-(defmethod note-command-disabled :after (frame-manager (frame clim-fig) command-name)
+(defmethod note-command-disabled :after (frame-manager (frame clim.fig) command-name)
   (case command-name
     (com-undo (deactivate-gadget (find-pane-named frame 'undo)))
     (com-redo (deactivate-gadget (find-pane-named frame 'redo)))

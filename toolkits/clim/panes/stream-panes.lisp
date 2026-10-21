@@ -19,7 +19,7 @@
 
 (in-package #:eikonal.clim.internals)
 
-(defclass clim-stream-pane (text-selection-mixin
+(defclass clim.stream-pane (text-selection-mixin
                             standard-extended-input-stream
                             standard-extended-output-stream
                             ;; Needed for GADGET-OUTPUT-RECORD.
@@ -36,7 +36,7 @@
     extended input and output, and output recording protocols."))
 
 (defmethod redisplay-frame-pane
-    ((frame application-frame) (pane clim-stream-pane) &key force-p)
+    ((frame application-frame) (pane clim.stream-pane) &key force-p)
   ;; The stream cursor should be reset when the pane is cleared (not here).
   (let ((incremental-redisplay (pane-incremental-redisplay pane)))
     (cond ((not incremental-redisplay)
@@ -53,19 +53,19 @@
                    (apply #'redisplay record pane incremental-redisplay)
                    (redisplay record pane))) ))))
 
-(defmethod scroll-quantum ((sheet clim-stream-pane))
+(defmethod scroll-quantum ((sheet clim.stream-pane))
   (stream-line-height sheet))
 
-(defmethod handle-event ((sheet clim-stream-pane)
+(defmethod handle-event ((sheet clim.stream-pane)
                          (event window-manager-focus-event))
   (when-let ((port (port sheet)))
     (setf (port-keyboard-input-focus port) sheet)))
 
 ;;; This method is defined to prevent the sheet scrolling defined for the
 ;;; mouse-wheel-scroll-mixin when the event activates a command. In other
-;;; words, we scroll the clim-stream-pane only when scrolling does not match
+;;; words, we scroll the clim.stream-pane only when scrolling does not match
 ;;; the current input context. -- jd 2020-08-29
-(defmethod handle-event ((sheet clim-stream-pane) (event pointer-scroll-event))
+(defmethod handle-event ((sheet clim.stream-pane) (event pointer-scroll-event))
   (unless (find-innermost-applicable-presentation
            *input-context*
            sheet
@@ -75,7 +75,7 @@
            :event event)
     (call-next-method)))
 
-(defmethod interactive-stream-p ((stream clim-stream-pane))
+(defmethod interactive-stream-p ((stream clim.stream-pane))
   t)
 
 (defun invoke-display-function (frame pane)
@@ -104,7 +104,7 @@
 ;;;
 ;;; With this method, unless the user specified :COMPUTE, output outside of the
 ;;; window will be clipped without updating the scroller pane. -- jd 2025-02-05
-(defmethod compose-space ((pane clim-stream-pane) &key (width 100) (height 100))
+(defmethod compose-space ((pane clim.stream-pane) &key (width 100) (height 100))
   (let ((default-sr (call-next-method))
         (history-sr (with-bounding-rectangle* (min-x min-y max-x max-y)
                         (stream-output-history pane)
@@ -124,7 +124,7 @@
        (if (eq user :compute) data user))
      default-sr history-sr)))
 
-(defmethod compose-space ((pane clim-stream-pane) &key (width 100) (height 100))
+(defmethod compose-space ((pane clim.stream-pane) &key (width 100) (height 100))
   (with-bounding-rectangle* (min-x min-y max-x max-y)
       (stream-output-history pane)
     (let* ((w (max max-x (- max-x min-x)))
@@ -139,7 +139,7 @@
        :height height
        :max-height +fill+))))
 
-(defmethod resize-sheet ((pane clim-stream-pane) width height)
+(defmethod resize-sheet ((pane clim.stream-pane) width height)
   (multiple-value-bind (w h)
       (untransform-distance (sheet-native-transformation pane) width height)
     (with-bounding-rectangle* (min-x min-y) (stream-output-history pane)
@@ -148,14 +148,14 @@
         (setf (sheet-region pane)
               (make-rectangle* x0 y0 (+ x0 w) (+ y0 h)))))))
 
-(defmethod window-clear ((pane clim-stream-pane))
+(defmethod window-clear ((pane clim.stream-pane))
   (stream-clear-output-history pane)
   (window-erase-viewport pane)
   (scroll-extent pane 0 0)
   (change-space-requirements pane)
   (window-refresh pane))
 
-(defmethod window-refresh ((pane clim-stream-pane))
+(defmethod window-refresh ((pane clim.stream-pane))
   (window-erase-viewport pane)
   (dispatch-repaint pane +everywhere+))
 
@@ -164,16 +164,16 @@
     (sheet-region viewport)
     (sheet-region pane)))
 
-(defmethod window-erase-viewport ((pane clim-stream-pane))
+(defmethod window-erase-viewport ((pane clim.stream-pane))
   (with-bounding-rectangle* (x1 y1 x2 y2) (window-viewport pane)
     (medium-clear-area pane x1 y1 x2 y2)))
 
-(defmethod window-viewport-position ((pane clim-stream-pane))
+(defmethod window-viewport-position ((pane clim.stream-pane))
   (if (pane-scroller pane)
       (bounding-rectangle-position (window-viewport pane))
       (values 0 0)))
 
-(defmethod* (setf window-viewport-position) (x y (pane clim-stream-pane))
+(defmethod* (setf window-viewport-position) (x y (pane clim.stream-pane))
   (scroll-extent pane x y)
   (values x y))
 
@@ -185,7 +185,7 @@
 
 ;;; INTERACTOR PANES
 
-(defclass interactor-pane (clim-stream-pane)
+(defclass interactor-pane (clim.stream-pane)
   ((last-prompt :initform nil :accessor interactor-last-prompt-record))
   (:default-initargs :end-of-line-action :wrap
                      :incremental-redisplay t))
@@ -205,13 +205,13 @@
 
 ;;; APPLICATION PANES
 
-(defclass application-pane (clim-stream-pane)
+(defclass application-pane (clim.stream-pane)
   ()
   (:default-initargs :display-time :command-loop))
 
 ;;; COMMAND-MENU PANE
 
-(defclass command-menu-pane (clim-stream-pane)
+(defclass command-menu-pane (clim.stream-pane)
   ()
   (:default-initargs :display-time :command-loop
                      :incremental-redisplay t
@@ -219,7 +219,7 @@
 
 ;;; TITLE PANE
 
-(defclass title-pane (clim-stream-pane)
+(defclass title-pane (clim.stream-pane)
   ((title :initarg :title-string
           :initarg :display-string
           :accessor title-string))
@@ -244,7 +244,7 @@
 (defparameter *default-pointer-documentation-background* +grey10+)
 (defparameter *default-pointer-documentation-foreground* +grey90+)
 
-(defclass pointer-documentation-pane (clim-stream-pane)
+(defclass pointer-documentation-pane (clim.stream-pane)
   ((documentation-state :accessor pointer-documentation-state :initform nil)
    (cached-blank-area :accessor %pointer-documentation-blank-area :initform nil))
   (:default-initargs
@@ -290,7 +290,7 @@
                   :label label :label-alignment label-alignment
                   :scroll-bars scroll-bars :borders borders))
 
-(defun make-clim-stream-pane (&rest options &key (type 'clim-stream-pane)
+(defun make-clim-stream-pane (&rest options &key (type 'clim.stream-pane)
                                                  (label nil)
                                                  (label-alignment :top)
                                                  (scroll-bar :vertical)

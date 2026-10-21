@@ -8,8 +8,8 @@
 
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.recording
-  :in :mcclim)
+(def-suite* :eikonal.clim.recording
+  :in :eikonal.clim)
 
 (test recording.parent-triggers-add-output-record
   "Tests whether specifying `:parent' adds the child to the record."

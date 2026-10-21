@@ -23,7 +23,7 @@
 ;;; A representation of the ellipse with its conjugate diameters is advertised
 ;;; as a good thing in CLIM spec but in practice it is troublesome because most
 ;;; algorithms in the literature are specified to work on ellipses with
-;;; axes. Internally McCLIM represents an ellipse as its center, axes, rotation
+;;; axes. Internally CLIM represents an ellipse as its center, axes, rotation
 ;;; and angles.
 
 (in-package #:eikonal.clim.internals)

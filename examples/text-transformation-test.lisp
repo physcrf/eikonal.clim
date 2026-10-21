@@ -12,11 +12,11 @@
 ;;; FIXME (WITH-OUTPUT-AS-GADGET TEXT-FIELD) is acting w/o incremental-redisplay.
 ;;; FIXME (WITH-OUTPUT-AS-GADGET TEXT-FIELD) cursor is reset on redisplay.
 
-(defpackage "EIKONAL.CLIM.DEMO.DRAW.TEXT.TEST" (:nicknames "CLIM-DEMO.DRAW-TEXT-TEST")
+(defpackage "EIKONAL.CLIM.DEMO.DRAW-TEXT-TEST" (:nicknames "CLIM-DEMO.DRAW-TEXT-TEST")
   (:use "EIKONAL.CLIM.LISP" "EIKONAL.CLIM" "EIKONAL.CLIM.EXTENSIONS")
   (:export "DRAW-TEXT-TEST"))
 
-(in-package "EIKONAL.CLIM.DEMO.DRAW.TEXT.TEST")
+(in-package "EIKONAL.CLIM.DEMO.DRAW-TEXT-TEST")
 
 (defparameter *canvas* (make-rectangle* 50 300 1230 700))
 

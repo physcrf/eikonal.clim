@@ -9,7 +9,7 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;; Utilities used through the McCLIM codebase.
+;;; Utilities used through the CLIM codebase.
 
 (in-package #:climi)
 

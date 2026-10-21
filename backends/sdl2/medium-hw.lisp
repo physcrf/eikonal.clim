@@ -9,7 +9,7 @@
 ;;; SDL2 accelerated renderer.
 ;;;
 ;;; This backend uses the SDL2 2D rendering API (SDL_Renderer) to present the
-;;; image maintained by McCLIM-RENDER. The image is uploaded to a streaming
+;;; image maintained by CLIM-RENDER. The image is uploaded to a streaming
 ;;; texture as a dirty region and then copied (and possibly scaled) to the
 ;;; window. Unlike the software renderer we do not touch the window surface,
 ;;; because the 2D rendering API and the window surface are mutually exclusive
@@ -23,9 +23,9 @@
 ;;;
 ;;;    (setf eikonal.clim:*default-server-path* '(:sdl2-hw :renderer "software"))
 
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
-(defclass sdl2-hw-port (sdl2-port eikonal.mcclim.render:render-port-mixin)
+(defclass sdl2.hw.port (sdl2.port eikonal.clim.render:render-port-mixin)
   ((render-driver :initform nil :accessor hw-port-render-driver))
   ;; The renderer presents the frame scaled to the drawable (see
   ;; PRESENT-MIRROR-FRAME), so the layout must use the logical DPI instead of
@@ -34,17 +34,17 @@
   ;; the font scaling) and to the presented frame. See *METRICS-DPI*.
   (:default-initargs :dpi *metrics-dpi*))
 
-(defclass sdl2-hw-mirror (sdl2-mirror eikonal.mcclim.render:image-mirror-mixin
+(defclass sdl2.hw.mirror (sdl2.mirror eikonal.clim.render:image-mirror-mixin
                            staging-mirror-mixin)
   ((renderer :initform nil :accessor mirror-renderer)
    (texture :initform nil :accessor mirror-texture)
    (texture-width :initform 0 :accessor mirror-texture-width)
    (texture-height :initform 0 :accessor mirror-texture-height)))
 
-(defclass sdl2-hw-medium (eikonal.mcclim.render:render-medium-mixin basic-medium) ())
+(defclass sdl2.hw.medium (eikonal.clim.render:render-medium-mixin basic-medium) ())
 
 (defmethod find-port-type ((port (eql :sdl2-hw)))
-  (values 'sdl2-hw-port 'parse-hw-server-path))
+  (values 'sdl2.hw.port 'parse-hw-server-path))
 
 ;;; The server path may specify an explicit renderer driver - this is useful
 ;;; when the default choice is not satisfactory (i.e for debugging).
@@ -52,7 +52,7 @@
   (destructuring-bind (type &key (version :alpha) (renderer nil)) server-path
     `(,type :version ,version :renderer ,renderer)))
 
-(defmethod initialize-instance :after ((port sdl2-hw-port) &key)
+(defmethod initialize-instance :after ((port sdl2.hw.port) &key)
   (let ((path (port-server-path port)))
     (when (consp path)
       (setf (hw-port-render-driver port) (getf (rest path) :renderer)))))
@@ -120,7 +120,7 @@
         (cffi:foreign-free buffer))))
   nil)
 
-(defmethod free-sdl2-resource :before ((object sdl2-hw-mirror))
+(defmethod free-sdl2-resource :before ((object sdl2.hw.mirror))
   (%destroy-mirror-renderer object))
 
 ;;; Texture management.
@@ -153,7 +153,7 @@ texture is created (or recreated after a resize) when necessary."
       (/= width (mirror-texture-width mirror))
       (/= height (mirror-texture-height mirror))))
 
-(defmethod mirror-frame-valid-p ((mirror sdl2-hw-mirror) image)
+(defmethod mirror-frame-valid-p ((mirror sdl2.hw.mirror) image)
   (not (texture-size-invalid-p mirror (pattern-width image)
                                (pattern-height image))))
 
@@ -254,8 +254,8 @@ uploaded by the caller (outside of the staging lock)."
                 (upload-staged-frame-to-texture mirror)))
       ;; The texture has been recreated after the frame was captured, so the
       ;; staged buffer may hold only a part of the frame - upload the image.
-      (eikonal.mcclim.render:with-image-locked (mirror)
-        (alx:when-let ((image (eikonal.mcclim.render:image-mirror-image mirror)))
+      (eikonal.clim.render:with-image-locked (mirror)
+        (alx:when-let ((image (eikonal.clim.render:image-mirror-image mirror)))
           (upload-image-region mirror image +everywhere+))))
     ;; The window is shown (and may be repainted by the window manager) before
     ;; the sheet geometry is allocated, so there may be no frame at all. In
@@ -263,16 +263,16 @@ uploaded by the caller (outside of the staging lock)."
     ;; (see PRESENT-MIRROR-FRAME).
     (present-mirror-frame mirror)))
 
-(defmethod port-force-output ((port sdl2-hw-port))
+(defmethod port-force-output ((port sdl2.hw.port))
   (flet ((sync (id resource)
            (declare (ignore id))
-           (when (typep resource 'sdl2-hw-mirror)
+           (when (typep resource 'sdl2.hw.mirror)
              (when (capture-mirror-frame resource)
                (%hw-mirror-force-output resource)))))
     (map-sdl2-resources #'sync port)))
 
-(defmethod make-medium ((port sdl2-hw-port) sheet)
-  (make-instance 'sdl2-hw-medium :port port :sheet sheet))
+(defmethod make-medium ((port sdl2.hw.port) sheet)
+  (make-instance 'sdl2.hw.medium :port port :sheet sheet))
 
 ;;; The frame is uploaded and presented by the SDL2 loop, i.e by another
 ;;; thread, so the request is enqueued instead of waiting for the result.
@@ -287,24 +287,24 @@ uploaded by the caller (outside of the staging lock)."
 ;;; CAPTURE-MIRROR-FRAME. The loop would otherwise upload the image at an
 ;;; arbitrary moment, i.e when a sheet has been cleared but not redrawn yet,
 ;;; and the window would flicker.
-(defmethod medium-finish-output :before ((medium sdl2-hw-medium))
+(defmethod medium-finish-output :before ((medium sdl2.hw.medium))
   (alx:when-let ((mirror (medium-drawable medium)))
     (when (capture-mirror-frame mirror)
       (%hw-mirror-force-output mirror :synchronize nil))))
 
-(defmethod medium-force-output :before ((medium sdl2-hw-medium))
+(defmethod medium-force-output :before ((medium sdl2.hw.medium))
   (alx:when-let ((mirror (medium-drawable medium)))
     (when (capture-mirror-frame mirror)
       (%hw-mirror-force-output mirror :synchronize nil))))
 
 ;;; Mirrors.
 
-(defmethod realize-mirror ((port sdl2-hw-port) (sheet unmanaged-sheet-mixin))
+(defmethod realize-mirror ((port sdl2.hw.port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
-    (let* ((title "(McCLIM)")
+    (let* ((title "(CLIM)")
            (flags '(:borderless))
            (mirror (sdl2-create-mirror
-                    'sdl2-hw-mirror sheet title x y w h flags :synchronize t)))
+                    'sdl2.hw.mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       (%create-mirror-renderer mirror (hw-port-render-driver port) :synchronize t)
       ;; The frame image is allocated as a part of the geometry update, so it
@@ -314,12 +314,12 @@ uploaded by the caller (outside of the staging lock)."
       (climi::update-mirror-geometry sheet)
       mirror)))
 
-(defmethod realize-mirror ((port sdl2-hw-port) (sheet top-level-sheet-mixin))
+(defmethod realize-mirror ((port sdl2.hw.port) (sheet top-level-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title (sheet-pretty-name sheet))
            (flags '(:hidden :resizable))
            (mirror (sdl2-create-mirror
-                    'sdl2-hw-mirror sheet title x y w h flags :synchronize t)))
+                    'sdl2.hw.mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       (%create-mirror-renderer mirror (hw-port-render-driver port) :synchronize t)
       (setf (sheet-direct-mirror sheet) mirror)
@@ -333,6 +333,6 @@ uploaded by the caller (outside of the staging lock)."
 
 ;;; The window surface and the renderer are mutually exclusive, so we don't
 ;;; call PREPARE-SURFACE here (unlike the base implementation).
-(defmethod enable-mirror ((port sdl2-hw-port) (sheet mirrored-sheet-mixin))
+(defmethod enable-mirror ((port sdl2.hw.port) (sheet mirrored-sheet-mixin))
   (alx:when-let ((mirror (sheet-direct-mirror sheet)))
     (show-window mirror)))

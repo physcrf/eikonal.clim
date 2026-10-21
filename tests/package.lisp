@@ -16,7 +16,7 @@
 
 (cl:in-package "EIKONAL.CLIM.TESTS")
 
-(def-suite :mcclim)
+(def-suite :eikonal.clim)
 
 (defun run-tests ()
-  (run! :mcclim))
+  (run! :eikonal.clim))

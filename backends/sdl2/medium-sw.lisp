@@ -1,17 +1,17 @@
-(in-package #:eikonal.mcclim.sdl2)
+(in-package #:eikonal.clim.sdl2)
 
-(defclass sdl2-sw-port (sdl2-port eikonal.mcclim.render:render-port-mixin) ()
+(defclass sdl2.sw.port (sdl2.port eikonal.clim.render:render-port-mixin) ()
   ;; The metrics are computed for the logical DPI - see *METRICS-DPI*.
   (:default-initargs :dpi *metrics-dpi*))
 
-(defclass sdl2-sw-mirror (sdl2-mirror eikonal.mcclim.render:image-mirror-mixin
+(defclass sdl2.sw.mirror (sdl2.mirror eikonal.clim.render:image-mirror-mixin
                            staging-mirror-mixin)
   ;; The dimensions of the last presented frame. When they change (the window
   ;; has been resized) then the whole surface must be refreshed, because SDL2
   ;; re-allocates the window surface on resize.
   ((uploaded-size :initform nil :accessor mirror-uploaded-size)))
 
-(defmethod mirror-frame-valid-p ((mirror sdl2-sw-mirror) image)
+(defmethod mirror-frame-valid-p ((mirror sdl2.sw.mirror) image)
   ;; The window surface is allocated in device pixels while the frame is in
   ;; window coordinates, so on a display with a scaling factor their sizes
   ;; differ and the whole frame must be scaled when it is uploaded. The window
@@ -22,21 +22,21 @@
          (= (car size) (pattern-width image))
          (= (cdr size) (pattern-height image)))))
 
-(defclass sdl2-sw-medium (eikonal.mcclim.render:render-medium-mixin basic-medium)
+(defclass sdl2.sw.medium (eikonal.clim.render:render-medium-mixin basic-medium)
   ())
 
 (defmethod find-port-type ((port (eql :sdl2-soft)))
-  (values 'sdl2-sw-port 'parse-server-path))
+  (values 'sdl2.sw.port 'parse-server-path))
 
 (defmethod find-port-type ((port (eql :sdl2)))
-  (values 'sdl2-sw-port 'parse-server-path))
+  (values 'sdl2.sw.port 'parse-server-path))
 
-(defmethod realize-mirror ((port sdl2-sw-port) (sheet unmanaged-sheet-mixin))
+(defmethod realize-mirror ((port sdl2.sw.port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
-    (let* ((title "(McCLIM)")
+    (let* ((title "(CLIM)")
            (flags '(:borderless))
            (mirror (sdl2-create-mirror
-                    'sdl2-sw-mirror sheet title x y w h flags :synchronize t)))
+                    'sdl2.sw.mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       ;; The frame image is allocated as a part of the geometry update, so it
       ;; must be established before the first redisplay - otherwise the output
@@ -45,12 +45,12 @@
       (climi::update-mirror-geometry sheet)
       mirror)))
 
-(defmethod realize-mirror ((port sdl2-sw-port) (sheet top-level-sheet-mixin))
+(defmethod realize-mirror ((port sdl2.sw.port) (sheet top-level-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title (sheet-pretty-name sheet))
            (flags '(:hidden :resizable))
            (mirror (sdl2-create-mirror
-                    'sdl2-sw-mirror sheet title x y w h flags :synchronize t)))
+                    'sdl2.sw.mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       (setf (sheet-direct-mirror sheet) mirror)
       (climi::update-mirror-geometry sheet)
@@ -236,8 +236,8 @@ of that."
   "Upload the whole image of MIRROR to SURFACE. The image is read in the SDL2
 thread, so this is used only when the staged frame can't be used (i.e when the
 window surface has been reallocated after the frame was captured)."
-  (eikonal.mcclim.render:with-image-locked (mirror)
-    (alx:when-let ((image (eikonal.mcclim.render:image-mirror-image mirror)))
+  (eikonal.clim.render:with-image-locked (mirror)
+    (alx:when-let ((image (eikonal.clim.render:image-mirror-image mirror)))
       (if (and (= (eikonal.sdl2:surface-width surface) (pattern-width image))
                (= (eikonal.sdl2:surface-height surface) (pattern-height image)))
           (update-surface-from-pattern surface image
@@ -316,16 +316,16 @@ whole image must be uploaded by the caller (outside of the staging lock)."
       (upload-surface-from-image mirror surface)
       (eikonal.sdl2.ffi.functions:sdl-update-window-surface window))))
 
-(defmethod port-force-output ((port sdl2-sw-port))
+(defmethod port-force-output ((port sdl2.sw.port))
   (flet ((sync (id resource)
            (declare (ignore id))
-           (when (typep resource 'sdl2-sw-mirror)
+           (when (typep resource 'sdl2.sw.mirror)
              (when (capture-mirror-frame resource)
                (%mirror-force-output resource)))))
     (map-sdl2-resources #'sync port)))
 
-(defmethod make-medium ((port sdl2-sw-port) sheet)
-  (make-instance 'sdl2-sw-medium :port port :sheet sheet))
+(defmethod make-medium ((port sdl2.sw.port) sheet)
+  (make-instance 'sdl2.sw.medium :port port :sheet sheet))
 
 ;;; The frame is uploaded and presented by the SDL2 loop, i.e by another
 ;;; thread, so the request is enqueued instead of waiting for the result.
@@ -340,17 +340,17 @@ whole image must be uploaded by the caller (outside of the staging lock)."
 ;;; CAPTURE-MIRROR-FRAME. The loop would otherwise read the image at an
 ;;; arbitrary moment, i.e when a sheet has been cleared but not redrawn yet,
 ;;; and the window would flicker.
-(defmethod medium-finish-output :before ((medium sdl2-sw-medium))
+(defmethod medium-finish-output :before ((medium sdl2.sw.medium))
   (alx:when-let ((mirror (medium-drawable medium)))
     (when (capture-mirror-frame mirror)
       (%mirror-force-output mirror :synchronize nil))))
 
-(defmethod medium-force-output :before ((medium sdl2-sw-medium))
+(defmethod medium-force-output :before ((medium sdl2.sw.medium))
   (alx:when-let ((mirror (medium-drawable medium)))
     (when (capture-mirror-frame mirror)
       (%mirror-force-output mirror :synchronize nil))))
 
-(defmethod free-sdl2-resource :before ((object sdl2-sw-mirror))
+(defmethod free-sdl2-resource :before ((object sdl2.sw.mirror))
   (eikonal.clim.sys:with-lock-held ((mirror-staging-lock object))
     (alx:when-let ((buffer (mirror-staging-buffer object)))
       (cffi:foreign-free buffer))

@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.setf-star
-  :in :mcclim)
+(def-suite* :eikonal.clim.setf-star
+  :in :eikonal.clim)
 
 (defclass my-point ()
   ((x :accessor my-point-x :initarg :x)

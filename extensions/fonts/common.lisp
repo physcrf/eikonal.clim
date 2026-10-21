@@ -1,4 +1,4 @@
-(defpackage #:eikonal.mcclim.font 
+(defpackage #:eikonal.clim.font 
   (:use :cl)
   (:export #:draw-glyphs))
-(in-package #:eikonal.mcclim.font)
+(in-package #:eikonal.clim.font)

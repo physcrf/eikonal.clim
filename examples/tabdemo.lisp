@@ -1,5 +1,5 @@
 (defpackage #:eikonal.clim.demo.tabdemo 
-  (:use #:eikonal.clim #:eikonal.clim.lisp #:eikonal.clim.tab.layout)
+  (:use #:eikonal.clim #:eikonal.clim.lisp #:eikonal.clim.tab-layout)
   (:export #:tabdemo))
 
 (in-package #:eikonal.clim.demo.tabdemo)

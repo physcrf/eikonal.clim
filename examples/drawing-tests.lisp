@@ -13,7 +13,7 @@
 ;;; A collection of tests for various drawing functions with timing and across
 ;;; multiple backends.
 
-(defpackage "EIKONAL.CLIM.DEMO.DRAWING.TESTS" (:nicknames "CLIM-DEMO.DRAWING-TESTS")
+(defpackage "EIKONAL.CLIM.DEMO.DRAWING-TESTS" (:nicknames "CLIM-DEMO.DRAWING-TESTS")
   (:use "EIKONAL.CLIM.LISP" "EIKONAL.CLIM" "EIKONAL.CLIM.EXTENSIONS")
   (:import-from #:alexandria
                 #:symbolicate
@@ -23,7 +23,7 @@
   (:export
    #:drawing-tests))
 
-(in-package #:eikonal.clim.demo.drawing.tests)
+(in-package #:eikonal.clim.demo.drawing-tests)
 
 
 ;;; Test database
@@ -64,7 +64,7 @@
 
 ;;; Display
 
-(defclass drawing-app-pane (clim-stream-pane)
+(defclass drawing-app-pane (clim.stream-pane)
   ((draw-function :initarg :draw-function :reader draw-function))
   (:default-initargs :min-width *width* :width *width* :max-width *width*
                      :min-height *height* :height *height* :max-height *height*

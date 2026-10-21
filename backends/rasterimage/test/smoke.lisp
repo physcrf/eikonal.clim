@@ -7,9 +7,9 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(in-package #:eikonal.mcclim.raster.image.test)
+(in-package #:eikonal.clim.raster-image.test)
 
-(in-suite :mcclim-raster-image)
+(in-suite :eikonal.clim-raster-image)
 
 (test smoke
   "Smoke test for the raster image backend."

@@ -1,8 +1,8 @@
 
-(defpackage "EIKONAL.CLIM.DEMO.BORDERS.AND.OUTLINES" (:nicknames "CLIM-DEMO.BORDERS-AND-OUTLINES")
+(defpackage "EIKONAL.CLIM.DEMO.BORDERS-AND-OUTLINES" (:nicknames "CLIM-DEMO.BORDERS-AND-OUTLINES")
   (:use "EIKONAL.CLIM" "EIKONAL.CLIM.LISP")
   (:export "FRAME"))
-(in-package "EIKONAL.CLIM.DEMO.BORDERS.AND.OUTLINES")
+(in-package "EIKONAL.CLIM.DEMO.BORDERS-AND-OUTLINES")
 
 (defun display (frame stream)
   (with-output-as-gadget (stream)

@@ -7,7 +7,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(defpackage #:eikonal.clim.demo.file.manager 
+(defpackage #:eikonal.clim.demo.file-manager 
   (:use
    #:eikonal.clim.lisp
    #:eikonal.clim)
@@ -22,7 +22,7 @@
   (:export
    #:file-manager))
 
-(in-package #:eikonal.clim.demo.file.manager)
+(in-package #:eikonal.clim.demo.file-manager)
 
 ;;; Model
 ;;;

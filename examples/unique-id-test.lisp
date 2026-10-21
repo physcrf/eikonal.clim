@@ -26,10 +26,10 @@
 ;;; Moreover there are two commands Redisplay and Shuffle available in the menu
 ;;; that trigger redisplay without interacting with a piece.
 
-(defpackage "EIKONAL.CLIM.DEMO.UNIQUE.ID.TEST" (:nicknames "CLIM-DEMO.UNIQUE-ID-TEST")
+(defpackage "EIKONAL.CLIM.DEMO.UNIQUE-ID-TEST" (:nicknames "CLIM-DEMO.UNIQUE-ID-TEST")
   (:use "EIKONAL.CLIM.LISP" "EIKONAL.CLIM")
   (:export "UNIQUE-ID-TEST"))
-(in-package "EIKONAL.CLIM.DEMO.UNIQUE.ID.TEST")
+(in-package "EIKONAL.CLIM.DEMO.UNIQUE-ID-TEST")
 
 ;;; UNIQUE-ID of output records is specified by PIECE-ID. When it is NIL, then
 ;;; the record is anonymous and it will be always recreated when we redisplay

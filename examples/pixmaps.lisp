@@ -31,7 +31,7 @@
 ;;; MEDIUM-COPY-AREA.
 ;;;
 ;;; As a bonus, this demo illustrates how to use blank-area for drag-and-drop
-;;; transformations with a McCLIM-specific extension allowing to specify the
+;;; transformations with a CLIM-specific extension allowing to specify the
 ;;; sheet and to obtain both sheet and coordinates of the blank-area object.
 
 (defun draw-grid (frame medium)
@@ -43,7 +43,7 @@
     (draw-rectangle* medium 30 30 70 70 :ink (elt inks 2))
     (draw-rectangle* medium 40 40 60 60 :ink (elt inks 3))))
 
-(defclass pixmap-sheet (clim-stream-pane)
+(defclass pixmap-sheet (clim.stream-pane)
   ((pixmap :accessor sheet-pixmap :initform nil)))
 
 (defun reset-pixmap (sheet)
@@ -89,21 +89,21 @@
                              :scroll-bars nil :borders nil
                              :min-width 100 :max-width 100
                              :min-height 100 :max-height 100)
-          (app2 :clim-stream-pane
+          (app2 :clim.stream-pane
                 :min-width 100 :max-width 100
                 :min-height 100 :max-height 100)
           (pix1 pixmap-sheet :min-width 100 :max-width 100
                              :min-height 100 :max-height 100)
           (pix2 pixmap-sheet :min-width 100 :max-width 100
                              :min-height 100 :max-height 100)
-          (half-dead :clim-stream-pane
+          (half-dead :clim.stream-pane
                      :display-function
                      (lambda (frame pane)
                        (declare (ignore frame))
                        (draw-rectangle* pane 0 0 100 50 :ink +gray30+))
                      :min-width 100 :max-width 100
                      :min-height 100 :max-height 100)
-          (dead :clim-stream-pane
+          (dead :clim.stream-pane
                 :background +gray32+
                 :min-width 100 :max-width 100
                 :min-height 100 :max-height 100)

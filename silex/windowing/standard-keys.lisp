@@ -32,7 +32,7 @@
 ;;; Backend may optionally provide the initialization argument KEY-CHARACTER
 ;;; to provide an argument KEY-CHARACTER being a result of combining KEY-NAME
 ;;; with the MODIFIER-STATE under the current layout. If KEY-CHARACTER is
-;;; _not_ supplied then McCLIM will try to perform a minimal translation:
+;;; _not_ supplied then CLIM will try to perform a minimal translation:
 ;;;
 ;;; - [ none] letter, digit or misc - the corresponding character
 ;;; - [ none] :return #\Newline
@@ -50,7 +50,7 @@
 ;;;           :|9| #\(    :|`| #\~
 ;;;
 ;;; Other combinations won't be translated to any character. If the backend
-;;; decides to provide its own character value then McCLIM won't override it,
+;;; decides to provide its own character value then CLIM won't override it,
 ;;; so the programmer should not rely on this translation. If the backend
 ;;; supports alternative keyboard layouts, then for example :y may yield #\z.
 ;;;

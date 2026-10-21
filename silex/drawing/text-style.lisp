@@ -127,7 +127,7 @@
 
   (defun make-text-style (family face size)
     (if-let ((key (text-style-key family face size)))
-      ;; Portable text styles have always been cached in McCLIM like
+      ;; Portable text styles have always been cached in CLIM like
       ;; this: (as permitted by the CLIM spec for immutable objects,
       ;; section 2.4)
       ;; A 32-bit key has 24-bit for the output of `size-key'. That's

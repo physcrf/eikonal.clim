@@ -19,11 +19,11 @@
 ;;; Free Software Foundation, Inc., 59 Temple Place - Suite 330,
 ;;; Boston, MA  02111-1307  USA.
 
-;;; The actual McCLIM system that people should to use in their ASDF
+;;; The actual CLIM system that people should to use in their ASDF
 ;;; package dependency lists.
 (in-package #:asdf-user)
 
-(defsystem "eikonal.mcclim"
+(defsystem "eikonal.clim"
   :author ("Alessandro Serra"
            "Alexey Dejneka"
            "Andrea Demichele"
@@ -57,28 +57,28 @@
            "Timothy Moore")
   :license "LGPL-2.1+"
   :version "1.0.0"
-  :description "McCLIM is an implementation of the CLIM 2.0 specification."
-  :long-description "McCLIM is an implementation of the CLIM 2.0 specification.
+  :description "CLIM is an implementation of the CLIM 2.0 specification."
+  :long-description "CLIM is an implementation of the CLIM 2.0 specification.
 
 CLIM (Common Lisp Interface Manager) is an advanced graphical user
 interface management system."
   :depends-on ("eikonal.clim.core"
-               "eikonal.mcclim.sdl2")
-  :in-order-to ((test-op (test-op "eikonal.mcclim/test"))))
+               "eikonal.clim.sdl2")
+  :in-order-to ((test-op (test-op "eikonal.clim/test"))))
 
-(defsystem "eikonal.mcclim/extensions"
-  :depends-on ("eikonal.mcclim.render"
-               "eikonal.mcclim.fonts/truetype"
-               "eikonal.mcclim.bitmaps"
-               "eikonal.mcclim.layouts/tab"))
+(defsystem "eikonal.clim/extensions"
+  :depends-on ("eikonal.clim.render"
+               "eikonal.clim.fonts/truetype"
+               "eikonal.clim.bitmaps"
+               "eikonal.clim.layouts/tab"))
 
-(defmethod perform :after ((op load-op) (c (eql (find-system :eikonal.mcclim))))
+(defmethod perform :after ((op load-op) (c (eql (find-system :eikonal.clim))))
   (pushnew :eikonal.clim *features*)) ; The fact that CLIM itself is available is true when all is loaded.
 
-(defsystem "eikonal.mcclim/test"
-  :depends-on ("eikonal.mcclim"
+(defsystem "eikonal.clim/test"
+  :depends-on ("eikonal.clim"
                "fiveam"
-               "eikonal.mcclim/test.util")
+               "eikonal.clim/test.util")
   :components ((:module "tests"
                 :serial t
                 :components ((:file "package")
@@ -119,15 +119,15 @@ interface management system."
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 
-(defsystem "eikonal.mcclim/test.util"
-  :depends-on ("eikonal.mcclim"
+(defsystem "eikonal.clim/test.util"
+  :depends-on ("eikonal.clim"
                "fiveam")
   :components ((:module "tests/util"
                 :serial t
                 :components ((:file "package")
                              (:file "test-page")))))
 
-;;; The fact that our CLIM implementation is McCLIM is already true now.
+;;; The fact that our CLIM implementation is CLIM is already true now.
 ;;; This feature is notably used by ESA and DREI, in cases where they need to
-;;; know whether they are compiled with McCLIM or another CLIM implementation.
-(pushnew :eikonal.mcclim *features*)
+;;; know whether they are compiled with CLIM or another CLIM implementation.
+(pushnew :eikonal.clim *features*)

@@ -91,7 +91,7 @@ encapsulated by the input editing stream `stream'."))
 (define-accessor stream-insertion-pointer (value stream))
 (define-accessor stream-scan-pointer (value stream))
 
-;; McCLIM extensions
+;; CLIM extensions
 (define-accessor stream-zero-pointer (value stream)
   (:documentation "Marks the beginning of the edited text chunk."))
 (define-accessor stream-fill-pointer (value stream)
@@ -314,15 +314,15 @@ and `cell-align-y' are as for `formatting-item-list'."))
 (defgeneric note-command-disabled (frame-manager frame command-name))
 
 (defgeneric note-frame-pretty-name-changed (frame-manager frame new-name)
-  (:documentation "McCLIM extension: Notify client that the pretty
+  (:documentation "CLIM extension: Notify client that the pretty
 name of FRAME, managed by FRAME-MANAGER, changed to NEW-NAME."))
 
 (defgeneric note-frame-icon-changed (frame-manager frame new-icon)
-  (:documentation "McCLIM extension: Notify client that the icon of
+  (:documentation "CLIM extension: Notify client that the icon of
 FRAME, managed by FRAME-MANAGER, changed to NEW-ICON."))
 
 (defgeneric note-frame-command-table-changed (frame-manager frame new-command-table)
-  (:documentation "McCLIM extension: Notify client that the command-table of
+  (:documentation "CLIM extension: Notify client that the command-table of
 FRAME, managed by FRAME-MANAGER, changed to NEW-COMMAND-TABLE."))
 
 (defgeneric frame-manager-notify-user
@@ -399,7 +399,7 @@ caller ensures that each node has sufficient size to accomodate dimensions."))
 (defgeneric window-refresh (window))
 (defgeneric window-viewport (window))
 (defgeneric window-erase-viewport (window))
-;;; The setter is McCLIM extension.
+;;; The setter is CLIM extension.
 (define-accessor window-viewport-position (x y window))
 
 ;;; 29.4.5 Creating a Standalone CLIM Window
@@ -507,7 +507,7 @@ caller ensures that each node has sufficient size to accomodate dimensions."))
 (defgeneric output-record-basline (record)
   (:documentation
    "Returns two values: the baseline of an output record and a boolean
-indicating if this baseline is definitive. McCLIM addition."))
+indicating if this baseline is definitive. CLIM addition."))
 
 
 

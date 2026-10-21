@@ -5,9 +5,6 @@
 @macro clim{}
 CLIM
 @end macro
-@macro mcclim{}
-McCLIM
-@end macro
 
 @c ===================================================================
 @c Semantic markup and references

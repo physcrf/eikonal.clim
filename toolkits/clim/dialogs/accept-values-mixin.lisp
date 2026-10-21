@@ -506,7 +506,7 @@
      (let ((*av-query-event* event))
        ,@body)))
 
-;;; Keyboard actions rely on McCLIM extension :ACTION. --jd 2026-01-05
+;;; Keyboard actions rely on CLIM extension :ACTION. --jd 2026-01-05
 (defmacro define-av-accelerator ((name &key keystroke) (av) &body body)
   (declare (ignore name))
   (let ((args (gensym)))

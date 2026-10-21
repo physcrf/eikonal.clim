@@ -1,7 +1,7 @@
 (cl:in-package #:eikonal.clim.tests)
 
-(def-suite* :mcclim.regions
-  :in :mcclim)
+(def-suite* :eikonal.clim.regions
+  :in :eikonal.clim)
 
 (test regions.bounding-rectangles
   (is-false (subtypep 'bounding-rectangle 'region))

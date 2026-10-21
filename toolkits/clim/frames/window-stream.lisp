@@ -13,7 +13,7 @@
 
 (in-package #:eikonal.clim.internals)
 
-(defclass window-stream (clim-stream-pane)
+(defclass window-stream (clim.stream-pane)
   ())
 
 (define-application-frame a-window-stream (standard-application-frame
@@ -61,7 +61,7 @@
     (let* ((fm (find-frame-manager :port port))
            (frame (apply #'make-application-frame 'a-window-stream
                          :frame-manager fm
-                         :pretty-name (or label "McCLIM Window")
+                         :pretty-name (or label "CLIM Window")
                          :left left
                          :top top
                          :right right

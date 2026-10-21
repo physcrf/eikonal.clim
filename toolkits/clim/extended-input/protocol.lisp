@@ -36,7 +36,7 @@
 (defgeneric accelerator-gesture-event (condition))
 (defgeneric accelerator-gesture-numeric-argument (condition))
 
-;;; McCLIM relies on a text editor class (by default DREI-INPUT-EDITING-MIXIN)
+;;; CLIM relies on a text editor class (by default DREI-INPUT-EDITING-MIXIN)
 ;;; to perform the user interaction and display for input editing. Also, that
 ;;; class must update the stream buffer and the insertion pointer, cause
 ;;; rescans to happen, and handle activation gestures.
@@ -70,7 +70,7 @@ returns the two values `gesture' and `type'."))
 (defgeneric invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class))
 
-;;; McCLIM internal function: remove the next item from an input editing stream.
+;;; CLIM internal function: remove the next item from an input editing stream.
 ;;; For ordinary input streams it is equivalent to STREAM-READ-GESTURE.
 (defgeneric stream-discard-gesture (stream gesture)
   (:method ((stream input-stream) gesture)

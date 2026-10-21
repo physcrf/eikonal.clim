@@ -1,7 +1,7 @@
-(defpackage "EIKONAL.CLIM.DEMO.ACCEPTING.VALUES" (:nicknames "CLIM-DEMO.ACCEPTING-VALUES")
+(defpackage "EIKONAL.CLIM.DEMO.ACCEPTING-VALUES" (:nicknames "CLIM-DEMO.ACCEPTING-VALUES")
   (:use "EIKONAL.CLIM.LISP" "EIKONAL.CLIM")
   (:export "AV-TEST"))
-(in-package "EIKONAL.CLIM.DEMO.ACCEPTING.VALUES")
+(in-package "EIKONAL.CLIM.DEMO.ACCEPTING-VALUES")
 
 (defun make-av-toggle (slot-name default)
   (with-application-frame (frame)
@@ -271,7 +271,7 @@
               ("..." :value nil)))
      ("..." :value nil))))
 
-;;; Test of McCLIM extension
+;;; Test of CLIM extension
 
 (defun accept-popup ()
   (let ((view (make-instance 'climi::pop-up-menu-view))
