@@ -3,13 +3,16 @@
 `eikonal.clim` is a trimmed, single-backend fork of
 [McCLIM](https://common-lisp.net/project/mcclim/), the free implementation of
 the CLIM II specification. The tree has been renamed and reshaped: every system
-and package carries the `eikonal.clim` prefix, and only the CLIM core, Silex and
-the SDL2 backend are kept. It is not meant to be merged back upstream, so the
-backends, applications and libraries which are not used by eikonal have been
-dropped to keep the tree small and the dependency set short.
+and package carries the `eikonal.clim` prefix, and only the CLIM core, Silex,
+the SDL2 backend and its FFI bindings are kept. It is not meant to be merged
+back upstream, so the backends, applications and libraries which are not used
+by eikonal have been dropped to keep the tree small and the dependency set
+short.
 
 The editor built on this toolkit lives in the sibling checkout
-[`../eikonal`](../eikonal) (system `eikonal.editor`).
+[`../eikonal`](../eikonal) (system `eikonal.editor`). The SDL2 bindings are no
+longer a separate checkout: they are vendored in [`sdl2/`](sdl2) as the
+`eikonal.sdl2` system, so `eikonal.clim.sdl2` finds them in this tree.
 
 ## Systems
 
@@ -19,6 +22,7 @@ The editor built on this toolkit lives in the sibling checkout
 | `eikonal.clim/extensions` | Alias of the extensions which are still present |
 | `eikonal.clim.core` | The CLIM toolkit core (also `/frames` and `/streams`) |
 | `eikonal.clim.sdl2` | Base port and the software (`:sdl2-soft`) and renderer (`:sdl2-hw`) media (also `/full`, `/fast`, `/slow`, `/staging`, `/base`) |
+| `eikonal.sdl2` | Vendored cl-sdl2 fork: the SDL2 FFI bindings used by the backend (also `/test`, `/examples`) |
 | `eikonal.clim.render`, `eikonal.clim.fonts/truetype` | Raster and font support used by the backends |
 | `eikonal.clim.raster-image` | Output-to-image backend, used by some examples |
 | `eikonal.clim.bitmaps` | PNG/JPEG/XPM image loading, used by some examples |
