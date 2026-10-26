@@ -161,6 +161,18 @@ is enough - and a pane full of text is not redrawn on every composed character."
     (:tab       . #\tab)
     (:delete    . #\delete)))
 
+(defun keyboard-event-character-from-key (key-code key-name mod-state)
+  "The character a key event should carry, or NIL when SDL2 will report it
+through :TEXTINPUT instead.
+
+A printable key with a command modifier produces no :TEXTINPUT event, so its
+key event is the only one the application sees; it must carry the logical
+character (with shift applied, i.e #\> for Shift+Period) or a gesture on
+(#\> :meta) cannot match and M+Shift+. looks like M-."
+  (or (cdr (assoc key-name *key-name->character*))
+      (and (not (key-produces-text-p key-code mod-state))
+           (eikonal.clim.internals::find-keysym-character key-name mod-state))))
+
 (defun process-keyboard-event (window-id keysym class)
   (with-sdl2-window (mirror port) window-id
     (let ((sheet (sdl2-resource-clim-object mirror))
@@ -184,8 +196,16 @@ is enough - and a pane full of text is not redrawn on every composed character."
                          ;; the others inhibits the fallback translation in the
                          ;; class KEYBOARD-EVENT, so that the text is not
                          ;; inserted twice.
-                         :key-character (cdr (assoc key-name
-                                                    *key-name->character*))))))))
+                         ;; For printable keys with a command modifier no
+                         ;; :TEXTINPUT event is produced, so the key event is
+                         ;; the only one the application sees.  Supply the
+                         ;; character the key would produce (including the
+                         ;; shifts: #\> for M-S-Dot), otherwise a gesture on
+                         ;; (#\> :meta) can never match and M+Shift+. looks
+                         ;; like M-. (user 2026-10-26).
+                         :key-character
+                         (keyboard-event-character-from-key
+                          key-code key-name mod-state)))))))
 
 (define-sdl2-handler (ev :keydown) (window-id keysym repeat)
   (let ((key-code (plus-c:c-ref keysym eikonal.sdl2.ffi:sdl-keysym :sym))
