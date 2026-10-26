@@ -121,9 +121,9 @@
          for dval = (if vals (pop vals) '+fake-unbound+)
          collect `(,dsym ,dvar)
            into vsyms
-         collect `(push ,dval (dynamic-variable-bindings ,dsym))
+         collect `(push ,dval (car (%ensure-binding-cell ,dsym)))
            into binds
-         collect `(pop (dynamic-variable-bindings ,dsym))
+         collect `(pop (car (%ensure-binding-cell ,dsym)))
            into frees
          finally
             (return (values vsyms binds frees)))
@@ -158,23 +158,94 @@
     :reader dynamic-variable-tls-table)
    (top-value
     :initform +fake-unbound+
-    :accessor dynamic-variable-top-value)))
+    :accessor dynamic-variable-top-value)
+   ;; Cache of (THREAD . BINDINGS-CELL) for the thread that accessed this
+   ;; variable last. Reading the thread-local bindings through the weak hash
+   ;; table takes a lock and a hash lookup; a stream reads its dynamic slots
+   ;; (cursor, recording-p, the current output record, ...) dozens of times per
+   ;; written line, so the fast path below matters a lot.
+   (cached-binding
+    :initform nil
+    :accessor %dynamic-variable-cached-binding)))
+
+;;; The thread-local bindings of a dynamic variable live in a weak hash table
+;;; keyed by the thread, guarded by a lock. A stream reads its dynamic slots
+;;; (cursor, recording-p, the current output record, ...) dozens of times per
+;;; written line, and in a single-threaded program the accessing thread never
+;;; changes, so caching the (THREAD . CELL) pair on the variable turns the
+;;; lookup into two slot reads.
+;;;
+;;; The table stays authoritative: whenever a cell is created or replaced, the
+;;; table and the cache are both updated. Binding does not replace the cell
+;;; (see MAKE-BINDING-CELL), so the table is written once per thread instead of
+;;; once per binding, and reads take the fast path above.
+
+(declaim (inline %thread-binding))
+(defun %thread-binding (dvar process)
+  "The cached bindings cell of PROCESS, or NIL when there is no valid cache."
+  (let ((cached (%dynamic-variable-cached-binding dvar)))
+    ;; The cons is immutable once published, so a concurrent update can only
+    ;; make this test fail; it can not expose a half-written pair.
+    (when (and (consp cached) (eq (car cached) process))
+      (cdr cached))))
+
+(defun %ensure-binding-cache (dvar process)
+  "Return the cell of PROCESS, looking it up in the table when not cached."
+  (or (%thread-binding dvar process)
+      (let ((cell (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
+                    (gethash process tls-table +cell-unbound+))))
+        (setf (%dynamic-variable-cached-binding dvar) (cons process cell))
+        cell)))
+
+(defgeneric %slow-dynamic-variable-bindings (dvar process)
+  (:documentation "Look the binding cell of PROCESS up in the TLS table."))
+
+(defmethod %slow-dynamic-variable-bindings ((dvar dynamic-variable) process)
+  (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
+    (let ((cell (gethash process tls-table +cell-unbound+)))
+      (setf (%dynamic-variable-cached-binding dvar) (cons process cell))
+      cell)))
+
+(declaim (inline %bindings-cell))
+(defun %bindings-cell (dvar)
+  "The binding cell of the current thread. The common case is answered by the
+cache of DVAR, so the generic function is only called on a cache miss."
+  (let ((process (eikonal.clim.sys:current-process)))
+    (or (%thread-binding dvar process)
+        (%slow-dynamic-variable-bindings dvar process))))
 
 (defmethod dynamic-variable-bindings ((dvar dynamic-variable))
-  (let ((process (eikonal.clim.sys:current-process)))
-    (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
-      (gethash process tls-table +cell-unbound+))))
+  (%bindings-cell dvar))
 
 (defmethod (setf dynamic-variable-bindings) (value (dvar dynamic-variable))
   (let ((process (eikonal.clim.sys:current-process)))
     (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
-      (setf (gethash process tls-table) value))))
+      (setf (gethash process tls-table) value)
+      (setf (%dynamic-variable-cached-binding dvar) (cons process value)))
+    value))
+
+;;; A binding cell is a box: a cons whose car is the stack of bound values, so
+;;; the current value is (CAR (CAR CELL)). The box itself never changes, which
+;;; means that DYNAMIC-VARIABLE-PROGV can push and pop without publishing a new
+;;; cell: the TLS table and the cache are written once per thread, when the box
+;;; is created, instead of on every binding.
+(defun make-binding-cell (value)
+  (list (list value)))
+
+(defun %ensure-binding-cell (dvar)
+  "The binding box of the current thread, created when DVAR has none yet."
+  (let ((cell (dynamic-variable-bindings dvar)))
+    (if (eq cell +cell-unbound+)
+        (let ((new (make-binding-cell (dynamic-variable-top-value dvar))))
+          (setf (dynamic-variable-bindings dvar) new)
+          new)
+        cell)))
 
 (defun %dynamic-variable-value (dvar)
-  (let ((tls-binds (dynamic-variable-bindings dvar)))
-    (if (eq tls-binds +cell-unbound+)
+  (let ((cell (%bindings-cell dvar)))
+    (if (eq cell +cell-unbound+)
         (dynamic-variable-top-value dvar)
-        (car tls-binds))))
+        (car (car cell)))))
 
 (defmethod dynamic-variable-value ((dvar dynamic-variable))
   (let ((tls-value (%dynamic-variable-value dvar)))
@@ -182,11 +253,14 @@
       (error 'unbound-variable :name "(unnamed)"))
     tls-value))
 
-(defmethod (setf dynamic-variable-value) (value (dvar dynamic-variable))
-  (let ((tls-binds (dynamic-variable-bindings dvar)))
-    (if (eq tls-binds +cell-unbound+)
+(defun %set-dynamic-variable-value (value dvar)
+  (let ((cell (%bindings-cell dvar)))
+    (if (eq cell +cell-unbound+)
         (setf (dynamic-variable-top-value dvar) value)
-        (setf (car tls-binds) value))))
+        (setf (car (car cell)) value))))
+
+(defmethod (setf dynamic-variable-value) (value (dvar dynamic-variable))
+  (%set-dynamic-variable-value value dvar))
 
 (defmethod dynamic-variable-bound-p ((dvar dynamic-variable))
   (not (eq +fake-unbound+ (%dynamic-variable-value dvar))))
@@ -205,22 +279,26 @@
     :initform +fake-unbound+
     :accessor thread-local-variable-initval)))
 
-(defmethod dynamic-variable-bindings ((tvar thread-local-variable))
+(defmethod %slow-dynamic-variable-bindings ((tvar thread-local-variable) key)
   (flet ((make-new-tls-bindings ()
            (let ((initval (thread-local-variable-initval tvar))
                  (initfun (thread-local-variable-initfun tvar)))
              (cond
                ((not (eq +fake-unbound+ initval))
-                (list initval))
+                (make-binding-cell initval))
                ((not (null initfun))
-                (list (funcall initfun)))
+                (make-binding-cell (funcall initfun)))
                (t
-                (list +fake-unbound+))))))
-    (let ((key (eikonal.clim.sys:current-process)))
-      (with-tls-table (tls-table (dynamic-variable-tls-table tvar))
-        (or (gethash key tls-table)
-            (setf (gethash key tls-table)
-                  (make-new-tls-bindings)))))))
+                (make-binding-cell +fake-unbound+))))))
+    (let ((cell (with-tls-table (tls-table (dynamic-variable-tls-table tvar))
+                  (or (gethash key tls-table)
+                      (setf (gethash key tls-table)
+                            (make-new-tls-bindings))))))
+      (setf (%dynamic-variable-cached-binding tvar) (cons key cell))
+      cell)))
+
+(defmethod dynamic-variable-bindings ((tvar thread-local-variable))
+  (%bindings-cell tvar))
 
 
 ;;; Slot definitions
@@ -262,21 +340,25 @@
             (mop:slot-definition-initfunction key)))
     dvar))
 
+;;; A dynamic slot is read by a very hot path (a stream reads a dozen of them
+;;; per written line), so the value is fetched with one lookup instead of
+;;; DYNAMIC-VARIABLE-BOUND-P followed by DREF.
 (defmethod mop:slot-value-using-class
     ((class standard-class)
      object
      (slotd dynamic-effective-slot))
-  (let ((dvar (slot-dvar object slotd)))
-    (if (dynamic-variable-bound-p dvar)
-        (dref dvar)
-        (slot-unbound class object (mop:slot-definition-name slotd)))))
+  (let* ((dvar (slot-dvar object slotd))
+         (value (%dynamic-variable-value dvar)))
+    (if (eq value +fake-unbound+)
+        (slot-unbound class object (mop:slot-definition-name slotd))
+        value)))
 
 (defmethod (setf mop:slot-value-using-class)
     (new-value
      (class standard-class)
      object
      (slotd dynamic-effective-slot))
-  (dset (slot-dvar object slotd) new-value))
+  (%set-dynamic-variable-value new-value (slot-dvar object slotd)))
 
 (defmethod mop:slot-boundp-using-class
   ((class standard-class)
@@ -406,11 +488,28 @@
   (instance-access
    object (mop:slot-definition-location slotd)))
 
+;;; SLOT-DLET resolves the dynamic variable of a slot by its name at run time,
+;;; which means a linear search through the class slots (and a MOP call) for
+;;; every binding. Streams bind their dynamic slots dozens of times per written
+;;; line, so the resolution is memoized per class. The cache is dropped when a
+;;; class is redefined (see REINITIALIZE-INSTANCE below).
+(defvar *slot-dvar-cache* (make-hash-table :test #'eq))
+
 (defun slot-dvar* (object slot-name)
   (let* ((class (class-of object))
-         (slotd (find slot-name (mop:class-slots class)
-                      :key #'mop:slot-definition-name)))
+         (cache (or (gethash class *slot-dvar-cache*)
+                    (setf (gethash class *slot-dvar-cache*)
+                          (make-hash-table :test #'eq))))
+         (slotd (or (gethash slot-name cache)
+                    (setf (gethash slot-name cache)
+                          (find slot-name (mop:class-slots class)
+                                :key #'mop:slot-definition-name)))))
     (slot-dvar object slotd)))
+
+(defmethod reinitialize-instance :after
+    ((class class-with-dynamic-slots) &rest initargs)
+  (declare (ignore initargs))
+  (remhash class *slot-dvar-cache*))
 
 (defmacro slot-dlet (bindings &body body)
   `(dlet ,(loop for ((object slot-name) val) in bindings

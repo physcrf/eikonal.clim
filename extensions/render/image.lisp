@@ -115,19 +115,79 @@
     (declare (type argb-pixel-array src-array))
     (make-instance 'climi::%rgba-pattern :array (alexandria:copy-array src-array))))
 
+(defun %constant-image-value (design &key opaque)
+  "The ARGB value DESIGN paints on every pixel, or NIL when the design is not a
+constant ink (its value depends on the pixel) or, when OPAQUE is true, when the
+value would have to be blended with the destination."
+  (loop while (indirect-ink-p design)
+        do (setf design (indirect-ink-ink design)))
+  (typecase design
+    ((or color opacity climi::uniform-compositum)
+     (let ((rgba (climi::%rgba-value design)))
+       (when (or (not opaque) (= #xff (ldb (byte 8 24) rgba)))
+         rgba)))
+    (t nil)))
+
+(defun %fill-image-constant (image-array value clipping-region x1 y1 x2 y2)
+  "Fill the rectangle with the constant VALUE. Returns the painted region, or
+NIL when the rectangle is not covered by CLIPPING-REGION and the caller has to
+fall back to the per pixel loop."
+  (let ((max-x (array-dimension image-array 1))
+        (max-y (array-dimension image-array 0)))
+    (clampf x1 0 max-x)
+    (clampf y1 0 max-y)
+    (clampf x2 0 max-x)
+    (clampf y2 0 max-y)
+    (setf x1 (floor x1) y1 (floor y1) x2 (ceiling x2) y2 (ceiling y2))
+    (when (and clipping-region
+               (not (eq clipping-region +everywhere+))
+               (not (region-contains-region-p
+                     clipping-region (make-rectangle* x1 y1 x2 y2))))
+      (return-from %fill-image-constant nil))
+    ;; A multidimensional array is not a SEQUENCE, so the rows are filled
+    ;; through the underlying storage vector (a simple vector of the same
+    ;; element type, indexed in row-major order).
+    #+sbcl
+    (let ((storage (sb-ext:array-storage-vector image-array)))
+      (loop for y of-type image-index from y1 below y2
+            for row of-type fixnum = (* y max-x)
+            do (fill storage value :start (+ row x1) :end (+ row x2))))
+    #-sbcl
+    (loop for y of-type image-index from y1 below y2
+          do (loop for x of-type image-index from x1 below x2
+                   do (setf (aref image-array y x) value)))
+    (make-rectangle* x1 y1 x2 y2)))
+
 (defun fill-image (image-array design x1 y1 x2 y2 clipping-region)
   (declare #-ccl (type argb-pixel-array image-array)
            (type design design))
-  (with-brushes (nil)
-    (do-regions* ((dst-j dst-i x1 y1 x2 y2))
-      (set-value dst-i dst-j))))
+  ;; An opaque constant ink paints the same value on every pixel, so the
+  ;; rectangle can be filled row by row instead of per pixel. The background of
+  ;; a pane is painted like this on every repaint.
+  (let ((value (%constant-image-value design :opaque t))
+        (region nil))
+    (if (and value
+             (setf region (%fill-image-constant image-array value
+                                                clipping-region x1 y1 x2 y2)))
+        region
+        (with-brushes (nil)
+          (do-regions* ((dst-j dst-i x1 y1 x2 y2))
+            (set-value dst-i dst-j))))))
 
 (defun clear-image (image-array design x1 y1 x2 y2 clipping-region)
   (declare #-ccl (type argb-pixel-array image-array)
            (type design design))
-  (with-brushes (nil)
-    (do-regions* ((dst-j dst-i x1 y1 x2 y2))
-      (src-value dst-i dst-j))))
+  ;; CLEAR-IMAGE stores the value of the design verbatim, so any constant ink
+  ;; (including a transparent one) can be written row by row.
+  (let ((value (%constant-image-value design))
+        (region nil))
+    (if (and value
+             (setf region (%fill-image-constant image-array value
+                                                clipping-region x1 y1 x2 y2)))
+        region
+        (with-brushes (nil)
+          (do-regions* ((dst-j dst-i x1 y1 x2 y2))
+            (src-value dst-i dst-j))))))
 
 (defun fill-image-mask (image-array design x1 y1 x2 y2 clipping-region
                         stencil-array stencil-dx stencil-dy)

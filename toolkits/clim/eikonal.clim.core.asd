@@ -6,7 +6,7 @@
                "eikonal.clim.core/frames"))
 
 (defsystem "eikonal.clim.core/streams"
-  :depends-on ("eikonal.silex" "spatial-trees" "trivial-garbage" "eikonal.cluffer")
+  :depends-on ("eikonal.silex" "trivial-garbage" "eikonal.cluffer")
   :components
   ((:module "system"
     :components ((:file "protocol")

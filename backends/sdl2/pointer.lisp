@@ -1,6 +1,10 @@
 (in-package #:eikonal.clim.sdl2)
 
-(defclass sdl2.pointer (standard-pointer) ())
+(defclass sdl2.pointer (standard-pointer)
+  ((applied-cursor
+    :initform nil
+    :accessor pointer-applied-cursor
+    :documentation "The cursor design last passed to the window system.")))
 
 (defmethod port-pointer ((port sdl2.port))
   (or (call-next-method)
@@ -123,11 +127,21 @@
        (symbol (sdl2-create-system-cursor design :synchronize t))
        (design (sdl2-create-color-cursor design :synchronize t))))))
 
+;;; SDL_SetCursor is a synchronizing request: the cursor is created and set on
+;;; the event loop thread, so every call costs a thread round-trip. The portable
+;;; cursor machinery sets the cursor of the sheet under the pointer, so an
+;;; application which tracks the hovered sheet would pay that on every pointer
+;;; motion. An unchanged cursor needs no request.
+(defun %apply-pointer-cursor (design pointer)
+  (unless (eq design (pointer-applied-cursor pointer))
+    (sdl2-set-pointer-cursor design :synchronize t)
+    (setf (pointer-applied-cursor pointer) design)))
+
 (defmethod (setf pointer-cursor) ((design image-pattern) (pointer sdl2.pointer))
-  (sdl2-set-pointer-cursor design :synchronize t))
+  (%apply-pointer-cursor design pointer))
 
 (defmethod (setf pointer-cursor) ((object symbol) (pointer sdl2.pointer))
-  (sdl2-set-pointer-cursor object :synchronize t))
+  (%apply-pointer-cursor object pointer))
 
 
 ;;; Sheet pointer cursor:

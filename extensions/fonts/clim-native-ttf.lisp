@@ -456,6 +456,9 @@ of resulting sequence are equal."
   (ymin 0 :type fixnum)
   (xmax 0 :type fixnum)
   (ymax 0 :type fixnum)
+  ;; Cached stencil object for the software renderer, see
+  ;; SOFT-RENDER-COMPOSITE-GLYPHS.
+  (stencil nil)
   ;; Minimal bounding rectangle of the glyph (for stencil ops).
   (x1 0 :type fixnum)
   (y1 0 :type fixnum)
@@ -493,12 +496,40 @@ of resulting sequence are equal."
 
 (deftype index () `(integer 0 #.array-dimension-limit))
 
+;; A line of text is measured several times while it is recorded: for the
+;; width of the string being written, for the cursor motion that decides where
+;; the line has to be broken, and once per chunk when the text is displayed.
+;; The measurement walks every glyph of the line, so the result is memoized on
+;; the medium; one entry is enough because the measurements of a line are
+;; consecutive.
+(defparameter *line-metrics-cache-size* 64
+  "How many measurements the per-medium memo of LINE-METRICS holds.")
+
 (defun line-metrics (medium font string start end)
+  (let* ((direction (medium-line-direction medium))
+         (key (list string start end font direction))
+         (cache (%line-metrics-cache medium))
+         (cached (gethash key cache)))
+    (if cached
+        (values (svref cached 0) (svref cached 1) (svref cached 2)
+                (svref cached 3) (svref cached 4) (svref cached 5)
+                (svref cached 6) (svref cached 7) (svref cached 8)
+                (svref cached 9))
+        (multiple-value-bind (c-dx c-dy xmin ymin xmax ymax x1 y1 x2 y2)
+            (%compute-line-metrics medium font string start end direction)
+          (when (> (hash-table-count cache) *line-metrics-cache-size*)
+            (clrhash cache))
+          (setf (gethash key cache)
+                (vector c-dx c-dy xmin ymin xmax ymax x1 y1 x2 y2))
+          (values c-dx c-dy xmin ymin xmax ymax x1 y1 x2 y2)))))
+
+(defun %compute-line-metrics (medium font string start end direction)
+  (declare (ignore medium))
   (let ((cursor-dx 0)
         (cursor-dy 0)
         (x1 0) (y1 0) (x2 0) (y2 0)
         (xmin 0) (ymin 0) (xmax 0) (ymax 0))
-    (ecase (medium-line-direction medium)
+    (ecase direction
       ((:left-to-right :right-to-left)
        (setf ymin (- (font-ascent font)))
        (setf ymax (+ (font-descent font))))
@@ -506,7 +537,7 @@ of resulting sequence are equal."
        (setf xmin (- (font-vdescent font)))
        (setf xmax (+ (font-vascent font)))))
     (labels ((process-code (code)
-               (let ((glyph (font-glyph-info font code (medium-line-direction medium))))
+               (let ((glyph (font-glyph-info font code direction)))
                  ;; Minimal bounding box (stencil ops)
                  (minf x1 (+ cursor-dx (glyph-info-x1 glyph)))
                  (minf y1 (+ cursor-dy (glyph-info-y1 glyph)))
@@ -521,7 +552,7 @@ of resulting sequence are equal."
                  (incf cursor-dx (glyph-info-advance-dx glyph))
                  (incf cursor-dy (glyph-info-advance-dy glyph)))))
       (map-over-string-glyph-codes #'process-code string start end)
-      (ecase (medium-line-direction medium)
+      (ecase direction
         ((:left-to-right :right-to-left))
         ((:top-to-bottom :bottom-to-top)
          (rotatef xmin ymin)
@@ -757,7 +788,14 @@ of resulting sequence are equal."
 ;;; ttf-medium-mixin
 
 (defclass ttf-medium-mixin ()
-  ((naive-atlas :accessor naive-atlas :initform (make-hash-table :test #'equal)))
+  ((naive-atlas :accessor naive-atlas :initform (make-hash-table :test #'equal))
+   ;; Memo of the LINE-METRICS results, see the function of that name. Several
+   ;; strings of the same line are measured in turn (the whole line, the space
+   ;; that opens the text record, an empty slice), so a single entry would keep
+   ;; evicting the others.
+   (%line-metrics-cache
+    :initform (make-hash-table :test #'equal :size 16)
+    :reader %line-metrics-cache))
   (:documentation "Mixed in when the medium text-style-mapping returns
 a font implementing the protocol defined below."))
 

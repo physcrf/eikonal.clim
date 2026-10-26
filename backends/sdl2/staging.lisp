@@ -83,6 +83,39 @@ IMAGE, or NIL when the clipped region is empty."
       (when (and (plusp (- x2 x1)) (plusp (- y2 y1)))
         (values x1 y1 x2 y2)))))
 
+(cffi:defcfun ("memcpy" %memcpy) :pointer
+  (destination :pointer) (source :pointer) (size :size))
+
+(defun copy-pattern-rows (array x1 y1 x2 y2 destination pitch)
+  "Copy the rows [Y1, Y2) of the columns [X1, X2) of ARRAY (a 2D ARGB array)
+to the foreign memory at DESTINATION, whose consecutive rows are PITCH bytes
+apart. DESTINATION points at the first destination pixel (the one that
+corresponds to X1 Y1)."
+  (declare (type (simple-array (unsigned-byte 32) (* *)) array)
+           (type fixnum x1 y1 x2 y2 pitch))
+  (when (or (<= x2 x1) (<= y2 y1))
+    (return-from copy-pattern-rows (values)))
+  #+sbcl
+  ;; A row is a contiguous range of the storage of the array, so it can be
+  ;; copied with one memcpy instead of a MEM-REF per pixel.
+  (let* ((storage (sb-ext:array-storage-vector array))
+         (sap (sb-sys:vector-sap storage))
+         (width (array-dimension array 1))
+         (row-bytes (* 4 (- x2 x1))))
+    (declare (type fixnum width row-bytes))
+    (loop for y of-type fixnum from y1 below y2
+          for dest = destination then (cffi:inc-pointer dest pitch)
+          do (%memcpy dest (sb-sys:sap+ sap (* 4 (+ (* y width) x1)))
+                      row-bytes)))
+  #-sbcl
+  (loop for y of-type fixnum from y1 below y2
+        do (loop for x of-type fixnum from x1 below x2
+                 for offset of-type fixnum from 0 by 4
+                 do (setf (cffi:mem-ref destination :uint32
+                                        (+ (* (- y y1) pitch) offset))
+                          (aref array y x))))
+  (values))
+
 (defun copy-image-region-to-buffer (image buffer x1 y1 x2 y2)
   ;; The image is an instance of the type ARGB-PIXEL-ARRAY (a simple-array of
   ;; (unsigned-byte 32)). The type is not exported from EIKONAL.CLIM.RENDER.
@@ -90,13 +123,7 @@ IMAGE, or NIL when the clipped region is empty."
            (type cffi:foreign-pointer buffer)
            (type fixnum x1 y1 x2 y2)
            (optimize (speed 3) (safety 1)))
-  (loop with pitch = (* 4 (- x2 x1))
-        for y of-type fixnum from y1 below y2
-        for row of-type fixnum = (* pitch (- y y1))
-        do (loop for x of-type fixnum from x1 below x2
-                 for offset of-type fixnum = row then (+ offset 4)
-                 do (setf (cffi:mem-ref buffer :uint32 offset)
-                          (aref image y x)))))
+  (copy-pattern-rows image x1 y1 x2 y2 buffer (* 4 (- x2 x1))))
 
 (defun capture-image-region (mirror image x1 y1 x2 y2)
   "Copy the pixels of the rectangle X1 Y1 X2 Y2 of IMAGE to the staging buffer

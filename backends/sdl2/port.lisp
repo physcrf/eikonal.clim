@@ -140,6 +140,13 @@ is unwinding (a port being destroyed is waited for with that lock held)."
         (bt:join-thread main)))
     (setf (main-thread port) nil)))
 
+(defparameter *loop-poll-timeout* 100
+  "How long the event loop waits for an event before it checks whether the port
+is being destroyed, in milliseconds (the unit of SDL_WaitEventTimeout). The
+loop cannot rely on the exit request waking a blocking wait: some video
+drivers (the offscreen one among them) don't, and then DESTROY-PORT would wait
+for the loop forever.")
+
 (defvar *ignore-loop-errors* t
   "When true then an error signaled while an event is processed is reported
 and the loop continues. The loop is shared by all SDL2 ports, so a single
@@ -168,7 +175,7 @@ to NIL when debugging the event loop.")
                (when exit-port
                  (return-from %loop-port))
                (with-simple-restart (ignore "Ignore error and continue.")
-                 (process-next-event port)))))
+                 (process-next-event port :timeout *loop-poll-timeout*)))))
       (setf (main-thread port) nil)
       (log:info "SDL2 loop stopped.")
       (%quit-sdl2))))

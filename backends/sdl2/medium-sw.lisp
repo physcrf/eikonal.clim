@@ -95,12 +95,13 @@
     (declare (type fixnum pitch x1 y1 x2 y2))
     (eikonal.sdl2.ffi.functions:sdl-lock-surface surface)
     (unwind-protect
-         (loop for y of-type fixnum from y1 below y2
-               do (loop with row of-type fixnum = (+ (* y pitch) (* 4 x1))
-                        for x of-type fixnum from x1 below x2
-                        for offset of-type fixnum = row then (+ offset 4)
-                        do (setf (cffi:mem-ref pointer :uint32 offset)
-                                 (aref array y x))))
+         (progn
+           (copy-pattern-rows array x1 y1 x2 y2
+                              (cffi:inc-pointer pointer (+ (* y1 pitch) (* 4 x1)))
+                              pitch)
+           ;; FIXME the rows below Y2 and to the right of X2 are not touched,
+           ;; which is fine for a partial update.
+           nil)
       (eikonal.sdl2.ffi.functions:sdl-unlock-surface surface))))
 
 ;;; The window surface is allocated in device pixels while the pattern holds a
@@ -113,13 +114,7 @@
            (type cffi:foreign-pointer buffer)
            (type fixnum width height)
            (optimize (speed 3) (safety 1)))
-  (loop with pitch = (* 4 width)
-        for y of-type fixnum from 0 below height
-        for row of-type fixnum = (* pitch y)
-        do (loop for x of-type fixnum from 0 below width
-                 for offset of-type fixnum = row then (+ offset 4)
-                 do (setf (cffi:mem-ref buffer :uint32 offset)
-                          (aref array y x))))
+  (copy-pattern-rows array 0 0 width height buffer (* 4 width))
   buffer)
 
 (defun scale-pattern-to-surface (surface pattern)

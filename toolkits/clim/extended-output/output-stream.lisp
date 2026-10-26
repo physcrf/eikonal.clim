@@ -151,8 +151,10 @@
   (:method :around ((stream immediate-repainting-mixin))
     (eikonal.clim.sys:with-lock-held ((immediate-repainiting-mixin-lock stream) :finish)
       (call-next-method)))
+  ;; Returns true when the recorded output invalidated a region and a repaint of
+  ;; it was dispatched.
   (:method ((stream standard-extended-output-stream))
-    (let (layout-p scroll-p region)
+    (let (layout-p scroll-p (region +nowhere+))
       (with-stream-history-locked (stream :read)
         (setf layout-p (needs-layout-p stream)
               scroll-p (needs-scroll-p stream)
@@ -163,9 +165,11 @@
         (seos-update-layout stream))
       (when scroll-p
         (seos-update-scroll stream))
-      (unless (region-equal region +nowhere+)
-        (dispatch-repaint stream region)))
-    (values)))
+      (if (region-equal region +nowhere+)
+          nil
+          (progn
+            (dispatch-repaint stream region)
+            t)))))
 
 (defmethod stream-force-output :after ((stream standard-extended-output-stream))
   (stream-close-text-output-record stream)

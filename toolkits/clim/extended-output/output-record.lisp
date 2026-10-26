@@ -541,10 +541,22 @@ the associated sheet can be determined."
       ;; child has shrunk, and we need to fully recompute.
       (multiple-value-bind (nx1 ny1 nx2 ny2)
           (cond
-            ;; The child has been deleted; who knows what the new bounding box
-            ;; might be. This case shouldn't be really necessary.
+            ;; The child has been removed from RECORD (or moved to another
+            ;; parent). The caller passes the old bounding rectangle of the
+            ;; child, so the extent can only shrink when that rectangle
+            ;; touched one of the edges of RECORD; otherwise only its interior
+            ;; was occupied and we leave the extent as it is. This used to
+            ;; recompute the extent unconditionally, which made erasing or
+            ;; moving a single record of a large output history O(n log n).
             ((not (output-record-parent changed-child))
-             (%tree-recompute-extent* record))
+             (cond ((zerop (output-record-count record))
+                    (with-slots (x y) record
+                      (values x y x y)))
+                   ((and (> old-min-x ox1) (> old-min-y oy1)
+                         (< old-max-x ox2) (< old-max-y oy2))
+                    (values ox1 oy1 ox2 oy2))
+                   (t
+                    (%tree-recompute-extent* record))))
             ;; 1) Only one child of record, and we already have the bounds.
             ;; 2) Our record occupied no space so the new child is the rectangle.
             ((or (eql (output-record-count record) 1)
@@ -696,42 +708,93 @@ the associated sheet can be determined."
 
 
 ;;; 16.3.1. Standard output record classes: tree output recording
+;;;
+;;; The children of a tree output record are kept in a vector in insertion
+;;; order (the source of truth: O(1) to append to, O(1) to walk) and indexed by
+;;; their vertical extent: a record whose bounding rectangle overlaps the band
+;;; [N*H, (N+1)*H) is stored in the list of the band N. Output is laid out
+;;; mostly top to bottom, so a query for the visible region of a pane visits a
+;;; handful of bands instead of walking the whole history.
+;;;
+;;; The index is deliberately cheaper than a general purpose spatial index: an
+;;; insertion is one push per band the record spans (usually one), while an
+;;; R-tree insertion costs ~15us and conses ~8KB. Queries that cover the whole
+;;; record take the linear path instead (see %PREFER-LINEAR-SCAN-P).
+(defconstant +output-record-band-height+ 64
+  "Height of a band of the vertical index of a tree output record.")
+
+(defconstant +output-record-band-span-limit+ 16
+  "Records spanning more bands than this are indexed in a separate list.")
+
 (defclass tree-output-record-entry ()
-     ((record :initarg :record :reader tree-output-record-entry-record)
-      (cached-rectangle :initform nil
-                        :accessor tree-output-record-entry-cached-rectangle)
-      (inserted-nr :initarg :inserted-nr
-                   :accessor tree-output-record-entry-inserted-nr)))
+  ((record :initarg :record :reader tree-output-record-entry-record)
+   (inserted-nr :initarg :inserted-nr
+                :reader tree-output-record-entry-inserted-nr)
+   (band-min :initarg :band-min
+             :accessor tree-output-record-entry-band-min)
+   (band-max :initarg :band-max
+             :accessor tree-output-record-entry-band-max)))
 
-(defvar %infinite-rectangle%
-  (rectangles:make-rectangle)
-  "This constant should be used to map over all tree output records.")
-
-(defun make-tree-output-record-entry (record inserted-nr)
+(defun make-tree-output-record-entry (record inserted-nr band-min band-max)
   (make-instance 'tree-output-record-entry
                  :record record
-                 :inserted-nr inserted-nr))
+                 :inserted-nr inserted-nr
+                 :band-min band-min
+                 :band-max band-max))
 
-(defun %record-to-spatial-tree-rectangle (record)
-  (with-bounding-rectangle* (x1 y1 x2 y2) record
-    (rectangles:make-rectangle :lows `(,x1 ,y1) :highs `(,x2 ,y2))))
+(declaim (inline %record-band-range))
+(defun %record-band-range (record)
+  "The range of bands [MIN MAX] covered by the bounding rectangle of RECORD."
+  (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
+    (declare (ignore x1 x2))
+    (let ((height +output-record-band-height+))
+      (if (<= y1 y2)
+          (values (floor y1 height) (floor y2 height))
+          (values (floor y2 height) (floor y1 height))))))
 
-(defun %output-record-entry-to-spatial-tree-rectangle (r)
-  (when (null (tree-output-record-entry-cached-rectangle r))
-    (let* ((record (tree-output-record-entry-record r)))
-      (setf (tree-output-record-entry-cached-rectangle r)
-            (%record-to-spatial-tree-rectangle record))))
-  (tree-output-record-entry-cached-rectangle r))
+(defun %band-entries (record band)
+  (gethash band (%tree-record-bands record)))
 
-(defun %make-tree-output-record-tree ()
-  (spatial-trees:make-spatial-tree :r
-                        :rectfun #'%output-record-entry-to-spatial-tree-rectangle))
+(defun %band-add (record entry)
+  (let ((min (tree-output-record-entry-band-min entry))
+        (max (tree-output-record-entry-band-max entry)))
+    (if (> (- max min) +output-record-band-span-limit+)
+        (push entry (%tree-record-spanning-entries record))
+        (loop for band from min to max
+              do (push entry (gethash band (%tree-record-bands record)))))))
+
+(defun %band-remove (record entry)
+  (let ((min (tree-output-record-entry-band-min entry))
+        (max (tree-output-record-entry-band-max entry)))
+    (if (> (- max min) +output-record-band-span-limit+)
+        (setf (%tree-record-spanning-entries record)
+              (delete entry (%tree-record-spanning-entries record) :test #'eq))
+        (loop for band from min to max
+              do (setf (gethash band (%tree-record-bands record))
+                       (delete entry (%band-entries record band) :test #'eq))))))
+
+(defun %tree-record-reindex (record)
+  "Reindex the children of RECORD, i.e. after all of them moved."
+  (clrhash (%tree-record-bands record))
+  (setf (%tree-record-spanning-entries record) '())
+  (loop for child across (%tree-record-children-vector record)
+        for entry = (%entry-in-children-cache record child)
+        do (multiple-value-bind (band-min band-max) (%record-band-range child)
+             (setf (tree-output-record-entry-band-min entry) band-min
+                   (tree-output-record-entry-band-max entry) band-max)
+             (%band-add record entry))))
 
 (defclass standard-tree-output-record (compound-output-record)
-  ((children-tree :initform (%make-tree-output-record-tree)
-                  :accessor %tree-record-children)
+  ;; The vertical index: band -> list of entries (unordered).
+  ((bands :initform (make-hash-table :test #'eql)
+          :reader %tree-record-bands)
+   (spanning-entries :initform '()
+                     :accessor %tree-record-spanning-entries)
    (children-hash :initform (make-hash-table :test #'eql)
                   :reader %tree-record-children-cache)
+   ;; The children in insertion order, see the comment above.
+   (children-vector :initform (make-array 16 :adjustable t :fill-pointer 0)
+                    :reader %tree-record-children-vector)
    (child-count :initform 0)
    (last-insertion-nr :initform 0 :accessor last-insertion-nr)))
 
@@ -745,36 +808,49 @@ the associated sheet can be determined."
   (remhash child (%tree-record-children-cache record)))
 
 (defun %refresh-entry-in-children-cache (record child)
-  (let ((rtree (%tree-record-children record))
-        (entry (%entry-in-children-cache record child)))
-    (spatial-trees:delete entry rtree)
-    (setf (tree-output-record-entry-cached-rectangle entry) nil)
-    (spatial-trees:insert entry rtree)))
+  "Reindex CHILD in RECORD after its position or extent changed."
+  (let ((entry (%entry-in-children-cache record child)))
+    (when entry
+      (multiple-value-bind (band-min band-max) (%record-band-range child)
+        (unless (and (eql band-min (tree-output-record-entry-band-min entry))
+                     (eql band-max (tree-output-record-entry-band-max entry)))
+          (%band-remove record entry)
+          (setf (tree-output-record-entry-band-min entry) band-min
+                (tree-output-record-entry-band-max entry) band-max)
+          (%band-add record entry))))))
+
+(defun %tree-record-remove-child (record child)
+  "Remove CHILD from the insertion-ordered vector of RECORD."
+  (let* ((vector (%tree-record-children-vector record))
+         (position (position child vector :test #'eq)))
+    (when position
+      (replace vector vector :start1 position :start2 (1+ position))
+      (decf (fill-pointer vector))
+      (setf (aref vector (fill-pointer vector)) nil))
+    position))
 
 (defmethod output-record-children ((record standard-tree-output-record))
-  (map 'list #'tree-output-record-entry-record
-       (spatial-trees:search %infinite-rectangle%
-                             (%tree-record-children record))))
+  (coerce (%tree-record-children-vector record) 'list))
 
 (defmethod add-output-record (child (record standard-tree-output-record))
-  (let ((entry (make-tree-output-record-entry
-                child (incf (last-insertion-nr record)))))
-    (spatial-trees:insert entry (%tree-record-children record))
-    (setf (output-record-parent child) record)
-    (setf (%entry-in-children-cache record child) entry))
+  (multiple-value-bind (band-min band-max) (%record-band-range child)
+    (let ((entry (make-tree-output-record-entry
+                  child (incf (last-insertion-nr record)) band-min band-max)))
+      (%band-add record entry)
+      (vector-push-extend child (%tree-record-children-vector record))
+      (setf (output-record-parent child) record)
+      (setf (%entry-in-children-cache record child) entry)))
   (incf (slot-value record 'child-count))
   (values))
 
 (defmethod delete-output-record
     (child (record standard-tree-output-record) &optional (errorp t))
-  (if-let ((entry (find child (spatial-trees:search
-                               (%entry-in-children-cache record child)
-                               (%tree-record-children record))
-                        :key #'tree-output-record-entry-record)))
+  (if-let ((entry (%entry-in-children-cache record child)))
     (progn
       (decf (slot-value record 'child-count))
-      (spatial-trees:delete entry (%tree-record-children record))
+      (%band-remove record entry)
       (%remove-entry-from-children-cache record child)
+      (%tree-record-remove-child record child)
       (setf (output-record-parent child) nil))
     (when errorp
       (error "~S is not a child of ~S" child record))))
@@ -782,69 +858,149 @@ the associated sheet can be determined."
 (defmethod* (setf output-record-position) :after
   (nx ny (record standard-tree-output-record))
   (declare (ignore nx ny))
-  (dolist (child (output-record-children record))
-    (%refresh-entry-in-children-cache record child)))
+  (%tree-record-reindex record))
 
 (defmethod clear-output-record ((record standard-tree-output-record))
-  (map nil (lambda (child)
-             (setf (output-record-parent child) nil)
-             (%remove-entry-from-children-cache record child))
-       (output-record-children record))
+  (let ((vector (%tree-record-children-vector record)))
+    (map nil (lambda (child)
+               (setf (output-record-parent child) nil)
+               (%remove-entry-from-children-cache record child))
+         vector)
+    (when (plusp (fill-pointer vector))
+      (fill vector nil)
+      (setf (fill-pointer vector) 0)))
   (setf (slot-value record 'child-count) 0)
   (setf (last-insertion-nr record) 0)
-  (setf (%tree-record-children record) (%make-tree-output-record-tree)))
+  (clrhash (%tree-record-bands record))
+  (setf (%tree-record-spanning-entries record) '()))
 
 (defmethod output-record-count ((record standard-tree-output-record))
   (slot-value record 'child-count))
 
-(defun map-over-tree-output-records
-    (function record rectangle sort-order function-args)
-  (dolist (child (sort (spatial-trees:search rectangle
-                                             (%tree-record-children record))
-                       (ecase sort-order
-                         (:most-recent-first #'>)
-                         (:most-recent-last #'<))
-                       :key #'tree-output-record-entry-inserted-nr))
-    (apply function (tree-output-record-entry-record child) function-args)))
+(defun %collect-band-candidates (record band-min band-max)
+  "Entries of the bands BAND-MIN..BAND-MAX plus the spanning entries."
+  (let ((entries '()))
+    (loop for band from band-min to band-max
+          do (dolist (entry (%band-entries record band))
+               (push entry entries)))
+    (dolist (entry (%tree-record-spanning-entries record))
+      (push entry entries))
+    entries))
+
+(defun %sort-and-dedupe-entries (entries)
+  "Sort ENTRIES by the insertion order, dropping the duplicates.
+An entry is stored in every band it spans, so a query over several bands may
+collect the same entry more than once."
+  (let ((sorted (sort entries #'< :key #'tree-output-record-entry-inserted-nr))
+        (result '())
+        (last -1))
+    (dolist (entry sorted)
+      (let ((nr (tree-output-record-entry-inserted-nr entry)))
+        (unless (eql nr last)
+          (push entry result)
+          (setf last nr))))
+    (nreverse result)))
 
 (defmethod map-over-output-records-1
     (function (record standard-tree-output-record) args)
-  (map-over-tree-output-records
-   function record %infinite-rectangle% :most-recent-last args))
+  (let ((function (alexandria:ensure-function function))
+        (vector (%tree-record-children-vector record)))
+    (if args
+        (loop for child across vector
+              do (apply function child args))
+        (loop for child across vector
+              do (funcall function child)))))
 
 (defmethod map-over-output-records-containing-position
     (function (record standard-tree-output-record) x y
      &optional (x-offset 0) (y-offset 0) &rest function-args)
   (decf x x-offset)
   (decf y y-offset)
-  (flet ((refined-test-function (record)
-           (when (output-record-refined-position-test record x y)
-             (apply function record function-args))))
-    (declare (dynamic-extent #'refined-test-function))
-    (let ((rectangle (rectangles:make-rectangle :lows `(,x ,y) :highs `(,x ,y))))
-      (map-over-tree-output-records
-       #'refined-test-function record rectangle :most-recent-first nil))))
+  (let ((function (alexandria:ensure-function function))
+        (band (floor y +output-record-band-height+)))
+    ;; Highest insertion number first.
+    (dolist (entry (nreverse
+                    (%sort-and-dedupe-entries
+                     (nconc (%collect-band-candidates record band band) '()))))
+      (let ((child (tree-output-record-entry-record entry)))
+        (when (and (multiple-value-bind (min-x min-y max-x max-y)
+                       (output-record-hit-detection-rectangle* child)
+                     (and (<= min-x x max-x) (<= min-y y max-y)))
+                   (output-record-refined-position-test child x y))
+          (apply function child function-args))))))
 
+(defun %prefer-linear-scan-p (region record)
+  "Is a linear scan over the children expected to beat the band index?
+
+Both paths return the same records in the same order, so this is a pure
+performance decision. The index pays a band scan and a sort over the result,
+which only pays off when the query selects a small part of the record; when the
+query is as large as the record itself (a repaint of a pane whose content fits
+its viewport), walking the children is cheaper."
+  (with-bounding-rectangle* (ux1 uy1 ux2 uy2) region
+    (with-bounding-rectangle* (x1 y1 x2 y2) record
+      (let ((region-area (* (- ux2 ux1) (- uy2 uy1)))
+            (record-area (* (- x2 x1) (- y2 y1))))
+        (and (plusp record-area)
+             (>= region-area record-area))))))
+
+(declaim (inline %record-intersects-region-p))
+(defun %record-intersects-region-p (record region)
+  "Does RECORD overlap REGION?
+
+Equivalent to REGION-INTERSECTS-REGION-P, but the common case is decided by
+comparing the coordinates of the two bounding rectangles: an output record is a
+STANDARD-BOUNDING-RECTANGLE, so REGION-INTERSECTS-REGION-P for a record and a
+rectangle falls through to the generic method, which builds a region
+intersection (two allocations) just to compare it with +NOWHERE+. See
+REGION-PREDICATES.LISP."
+  (with-bounding-rectangle* (x1 y1 x2 y2) record
+    (with-bounding-rectangle* (u1 v1 u2 v2) region
+      (and (<= u1 x2) (<= x1 u2) (<= v1 y2) (<= y1 v2)
+           (or (typep region 'bounding-rectangle)
+               (region-intersects-region-p record region))))))
+
+;;; Both paths below are semantically identical: they apply the same predicate
+;;; to the same set of children and visit them in insertion order. They differ
+;;; only in how the candidates are found.
 (defmethod map-over-output-records-overlapping-region
     (function (record standard-tree-output-record) region
      &optional (x-offset 0) (y-offset 0) &rest function-args)
   (typecase region
     (everywhere-region (map-over-output-records-1 function record function-args))
     (nowhere-region nil)
-    (otherwise (map-over-tree-output-records
-                (lambda (child)
-                  (when (region-intersects-region-p
-                         (with-bounding-rectangle* (x1 y1 x2 y2) child
-                           (make-rectangle* (+ x1 x-offset)
-                                            (+ y1 y-offset)
-                                            (+ x2 x-offset)
-                                            (+ y2 y-offset)))
-                         region)
-                    (apply function child function-args)))
-                record
-                (%record-to-spatial-tree-rectangle (bounding-rectangle region))
-                :most-recent-last
-                '()))))
+    (otherwise
+     (let ((function (alexandria:ensure-function function)))
+       (flet ((do-child (child)
+                (if (and (zerop x-offset) (zerop y-offset))
+                    (when (%record-intersects-region-p child region)
+                      (apply function child function-args))
+                    (when (%record-intersects-region-p
+                           (with-bounding-rectangle* (x1 y1 x2 y2) child
+                             (make-rectangle* (+ x1 x-offset) (+ y1 y-offset)
+                                              (+ x2 x-offset) (+ y2 y-offset)))
+                           region)
+                      (apply function child function-args)))))
+         (declare (dynamic-extent #'do-child))
+         (if (and (zerop x-offset) (zerop y-offset)
+                  (%prefer-linear-scan-p region record))
+             ;; The query covers the whole record (i.e. a repaint of a pane
+             ;; whose content fits its viewport): walking the children is
+             ;; cheaper than scanning bands and sorting the result.
+             (loop for child across (%tree-record-children-vector record)
+                   do (do-child child))
+             (multiple-value-bind (qx1 qy1 qx2 qy2) (bounding-rectangle* region)
+               (declare (ignore qx1 qx2))
+               (let ((band-min (floor qy1 +output-record-band-height+))
+                     (band-max (floor qy2 +output-record-band-height+)))
+                 (if (> (- band-max band-min) 64)
+                     ;; A query spanning that many bands selects most of the
+                     ;; history anyway.
+                     (loop for child across (%tree-record-children-vector record)
+                           do (do-child child))
+                     (dolist (entry (%sort-and-dedupe-entries
+                                     (%collect-band-candidates record band-min band-max)))
+                       (do-child (tree-output-record-entry-record entry))))))))))))
 
 (defmethod recompute-extent-for-changed-child :before
     ((record standard-tree-output-record) child

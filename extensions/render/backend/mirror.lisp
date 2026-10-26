@@ -8,6 +8,11 @@
     :type region
     :initform +nowhere+
     :accessor image-dirty-region)
+   ;; Number of disjoint pieces collected in DIRTY-REGION since the region was
+   ;; reset, see %NOTIFY-IMAGE-UPDATED.
+   (dirty-pieces
+    :initform 0
+    :accessor image-dirty-pieces)
    (state
     :initform (aa:make-state)
     :reader image-mirror-state)
@@ -47,9 +52,30 @@
           (image-dirty-region mirror) +nowhere+)
     new-image))
 
+(defparameter *dirty-region-piece-limit* 32
+  "How many disjoint rectangles the dirty region of a mirror collects before it
+is reduced to its bounding rectangle.
+
+A region that collects many disjoint pieces is a STANDARD-RECTANGLE-SET, and
+every further REGION-UNION copies the whole structure: drawing N sparse figures
+allocates O(N^2). Reducing the region to its bounding rectangle keeps the
+further unions small; uploading a larger area than needed is always safe.")
+
 (defun %notify-image-updated (mirror region)
-  (setf (image-dirty-region mirror)
-        (region-union (image-dirty-region mirror) region)))
+  (let ((dirty (image-dirty-region mirror)))
+    (setf (image-dirty-region mirror)
+          (if (eq dirty +nowhere+)
+              (progn (setf (image-dirty-pieces mirror) 0)
+                     region)
+              (let ((union (region-union dirty region)))
+                ;; Note that a rectangle set is a BOUNDING-RECTANGLE as well,
+                ;; so the check is for a composite REGION-SET.
+                (if (and (typep union 'region-set)
+                         (> (incf (image-dirty-pieces mirror))
+                            *dirty-region-piece-limit*))
+                    (progn (setf (image-dirty-pieces mirror) 0)
+                           (bounding-rectangle union))
+                    union))))))
 
 ;;; XXX: this is used for scroll
 (defun %draw-image (target source x y width height to-x to-y)

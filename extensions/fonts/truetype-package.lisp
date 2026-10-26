@@ -61,7 +61,9 @@
            #:glyph-info-origin-x
            #:glyph-info-origin-y
            #:glyph-info-advance-dx
-           #:glyph-info-advance-dy)
+           #:glyph-info-advance-dy
+           ;; cached stencil object (software renderer)
+           #:glyph-info-stencil)
   ;; Helpers
   (:export #:fill-glyph-indexes
            #:font-prepare-glyphs

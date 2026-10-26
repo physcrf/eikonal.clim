@@ -394,10 +394,16 @@
             (stream-clear-output-history pane)
             (reset-stream-cursor pane (stream-text-cursor pane)))
           (funcall cont)))
-      (seos-finish-output pane)
-      (if-let ((scroller (pane-scroller pane)))
-        (dispatch-repaint scroller +everywhere+)
-        (dispatch-repaint pane +everywhere+)))))
+      ;; SEOS-FINISH-OUTPUT repaints the region that the recorded output
+      ;; invalidated: a text record notes its damage when it is added to the
+      ;; history and the layout and scroll machinery dispatch repaints of the
+      ;; regions that moved. Repainting the whole pane afterwards only repeats
+      ;; that work, so it is reserved for the case when nothing was invalidated
+      ;; (then there is no damage to rely on).
+      (unless (seos-finish-output pane)
+        (if-let ((scroller (pane-scroller pane)))
+          (dispatch-repaint scroller +everywhere+)
+          (dispatch-repaint pane +everywhere+))))))
 
 (defmethod redisplay-frame-pane :around
     ((frame application-frame) pane &key force-p)

@@ -46,21 +46,30 @@
          (compute-line ()
            (when (or line-style line-unit line-thickness dashes-p
                      line-joint-shape line-cap-shape)
-             (let* ((old-line-style (medium-line-style medium))
-                    (line-style (or line-style old-line-style))
-                    (line-unit (or line-unit (line-style-unit line-style)))
-                    (line-thickness (or line-thickness (line-style-thickness line-style)))
-                    (line-dashes (if dashes-p line-dashes (line-style-dashes line-style)))
-                    (line-joint-shape (or line-joint-shape
-                                          (line-style-joint-shape line-style)))
-                    (line-cap-shape (or line-cap-shape (line-style-cap-shape line-style)))
-                    (new-line-style (make-line-style :unit line-unit
-                                                     :thickness line-thickness
-                                                     :joint-shape line-joint-shape
-                                                     :cap-shape line-cap-shape
-                                                     :dashes line-dashes)))
-               (unless (line-style-equalp old-line-style new-line-style)
-                 new-line-style))))
+             (let ((old-line-style (medium-line-style medium)))
+               ;; Fast path: a complete line style is supplied and no component
+               ;; overrides it. This is what REPLAY-OUTPUT-RECORD does for
+               ;; every record that carries a line style, so avoid consing a
+               ;; new one only to find it equal to the one we already have.
+               (if (and line-style
+                        (null line-unit) (null line-thickness) (not dashes-p)
+                        (null line-joint-shape) (null line-cap-shape))
+                   (unless (line-style-equalp line-style old-line-style)
+                     line-style)
+                   (let* ((line-style (or line-style old-line-style))
+                          (line-unit (or line-unit (line-style-unit line-style)))
+                          (line-thickness (or line-thickness (line-style-thickness line-style)))
+                          (line-dashes (if dashes-p line-dashes (line-style-dashes line-style)))
+                          (line-joint-shape (or line-joint-shape
+                                                (line-style-joint-shape line-style)))
+                          (line-cap-shape (or line-cap-shape (line-style-cap-shape line-style)))
+                          (new-line-style (make-line-style :unit line-unit
+                                                           :thickness line-thickness
+                                                           :joint-shape line-joint-shape
+                                                           :cap-shape line-cap-shape
+                                                           :dashes line-dashes)))
+                     (unless (line-style-equalp old-line-style new-line-style)
+                       new-line-style))))))
          (compute-text ()
            (when (or text-style text-family-p text-face-p text-size-p)
              (let* ((merged-text-style (medium-merged-text-style medium))

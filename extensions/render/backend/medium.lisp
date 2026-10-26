@@ -156,22 +156,42 @@
 (define-modify-macro roundf () climi::round-coordinate)
 
 (defun soft-render-composite-glyphs
-    (target x y ink clip direction font glyph-codes length)
-  (loop
-    for id fixnum from 0 below length
-    for code = (aref glyph-codes id)
-    ;; compute coordinates
-    for x0 fixnum = x then (+ x0 (glyph-info-advance-dx info))
-    for y0 fixnum = y then (+ y0 (glyph-info-advance-dy info))
-    for info = (font-glyph-info font code direction)
-    for glyf = (glyph-info-pixarray info)
-    do (let* ((stencil (make-instance 'climi::%ub8-stencil :array glyf))
-              (x1 (- x0 (glyph-info-origin-x info)))
-              (y1 (- y0 (glyph-info-origin-y info)))
-              (x2 (+ x1 (pattern-width stencil)))
-              (y2 (+ y1 (pattern-height stencil))))
-         (%fill-image-mask target x1 y1 x2 y2 ink clip
-                           stencil (- 0 x1) (- 0 y1)))))
+    (target x y ink clip direction font glyph-codes length region)
+  ;; The image lock and the dirty region update happen once per string instead
+  ;; of once per glyph; REGION is the bounding rectangle of the whole string.
+  (with-image-locked (target)
+    (let ((image (image-mirror-image target)))
+      (when image
+        (let ((array (pattern-array image))
+              ;; The ink and the clip don't change between the glyphs of a
+              ;; string. Resolving the indirect ink here saves a call per glyph
+              ;; in the prologue of WITH-BRUSHES.
+              (ink (loop for i = ink then (indirect-ink-ink i)
+                         while (indirect-ink-p i)
+                         finally (return i))))
+          (loop
+            for id fixnum from 0 below length
+            for code = (aref glyph-codes id)
+            ;; compute coordinates
+            for x0 fixnum = x then (+ x0 (glyph-info-advance-dx info))
+            for y0 fixnum = y then (+ y0 (glyph-info-advance-dy info))
+            for info = (font-glyph-info font code direction)
+            for glyf = (glyph-info-pixarray info)
+            do (let* ((stencil (or (glyph-info-stencil info)
+                                   (setf (glyph-info-stencil info)
+                                         (make-instance 'climi::%ub8-stencil
+                                                        :array glyf))))
+                      (x1 (- x0 (glyph-info-origin-x info)))
+                      (y1 (- y0 (glyph-info-origin-y info)))
+                      (x2 (+ x1 (pattern-width stencil)))
+                      (y2 (+ y1 (pattern-height stencil))))
+                 ;; A glyph without ink (a space, a control character) has an
+                 ;; empty stencil; FILL-IMAGE-MASK would only clamp and
+                 ;; dispatch the design for nothing.
+                 (when (and (plusp (- x2 x1)) (plusp (- y2 y1)))
+                   (fill-image-mask array ink x1 y1 x2 y2 clip
+                                    glyf (- 0 x1) (- 0 y1)))))))
+        (%notify-image-updated target region))))
 
 (defun draw-glyphs/fast (font glyph-codes length
                          medium x y transformation direction
@@ -185,8 +205,8 @@
         (roundf x)
         (roundf y)
         (soft-render-composite-glyphs
-         mirror x y ink clip direction font glyph-codes length)))
-    (%notify-image-updated mirror (make-rectangle* xmin ymin xmax ymax))))
+         mirror x y ink clip direction font glyph-codes length
+         (make-rectangle* xmin ymin xmax ymax))))))
 
 ;;; This is conceptually ~similar to what medium-xrender does.
 (defun draw-glyphs/ugly (font glyph-codes length
