@@ -368,10 +368,22 @@
                                     (when ,present
                                       (return ,value))
                                     (unless *initialized-p*
-                                      (error "The SDL2 event loop is not ~
-                                              running, so the request ~s can't ~
-                                              be processed."
-                                             ',name))))))
+                                      ,(if teardown-p
+                                           `(progn
+                                              ;; The port is already down; there
+                                              ;; is nothing left to destroy.  The
+                                              ;; teardown request must not signal
+                                              ;; from a thread whose unwinding we
+                                              ;; do not control.
+                                              (log:debug "Ignoring the teardown ~
+                                                          request ~s: SDL2 is no ~
+                                                          longer initialized."
+                                                         ',name)
+                                              (return nil))
+                                           `(error "The SDL2 event loop is not ~
+                                                    running, so the request ~s ~
+                                                    can't be processed."
+                                                   ',name)))))))
                   (values-list ,values)))))
            (define-sdl2-handler (^event ,event-type) ,args
              (assert-sdl2-thread)
