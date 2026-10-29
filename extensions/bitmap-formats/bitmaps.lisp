@@ -71,8 +71,19 @@
                             (aref dest y x 3) (ldb (byte 8 24) pixel))))
     dest))
 
+(defun %channel-8 (value)
+  "把 8/16 位或 0.0–1.0 浮点的通道值归一化到 0–255。"
+  (cond ((typep value 'float)
+         (max 0 (min 255 (round (* 255.0 value)))))
+        ((> value 255)
+         (max 0 (min 255 (round (/ value 257)))))
+        (t value)))
+
 (defun convert-opticl-img (img)
-  "Converts opticl image format to RGBA array."
+  "Converts opticl image format to RGBA array.
+
+通道值统一归一化到 8 位：16 位图除 257，浮点 0.0–1.0 乘 255，
+8 位原样。灰度/调色板/alpha 都在这里折成 RGBA。"
   (let* ((height (array-dimension img 0))
          (width (array-dimension img 1))
          (array (make-array (list height width)
@@ -80,7 +91,7 @@
     (etypecase img
       (opticl:gray-image
        (opticl:do-pixels (y x) img
-         (let ((v (aref img y x)))
+         (let ((v (%channel-8 (aref img y x))))
            (setf (aref array y x) (logior (ash v     0)
                                           (ash v     8)
                                           (ash v    16)
@@ -88,8 +99,8 @@
 
       (opticl:gray-alpha-image
        (opticl:do-pixels (y x) img
-         (let ((v (aref img y x 0))
-               (a (aref img y x 1)))
+         (let ((v (%channel-8 (aref img y x 0)))
+               (a (%channel-8 (aref img y x 1))))
            (setf (aref array y x) (logior (ash v  0)
                                           (ash v  8)
                                           (ash v 16)
@@ -97,17 +108,17 @@
 
       (opticl:rgb-image
        (opticl:do-pixels (y x) img
-         (setf (aref array y x) (logior (ash (aref img y x 2)  0)
-                                        (ash (aref img y x 1)  8)
-                                        (ash (aref img y x 0) 16)
-                                        (ash #xff             24)))))
+         (setf (aref array y x) (logior (ash (%channel-8 (aref img y x 2)) 0)
+                                        (ash (%channel-8 (aref img y x 1)) 8)
+                                        (ash (%channel-8 (aref img y x 0)) 16)
+                                        (ash #xff 24)))))
 
       (opticl:rgba-image
        (opticl:do-pixels (y x) img
-         (setf (aref array y x) (logior (ash (aref img y x 2)  0)
-                                        (ash (aref img y x 1)  8)
-                                        (ash (aref img y x 0) 16)
-                                        (ash (aref img y x 3) 24))))))
+         (setf (aref array y x) (logior (ash (%channel-8 (aref img y x 2)) 0)
+                                        (ash (%channel-8 (aref img y x 1)) 8)
+                                        (ash (%channel-8 (aref img y x 0)) 16)
+                                        (ash (%channel-8 (aref img y x 3)) 24))))))
     array))
 
 
