@@ -34,8 +34,11 @@
 
 (defmethod repaint-sheet :around ((sheet basic-sheet) region)
   (declare (ignore region))
+  ;; 关窗时 sheet 可能已经 ungraft（PORT 变成 NIL）；这时 WITH-OUTPUT-BUFFERED
+  ;; 会报 "Sheet ... is not grafted."。没有 port 就没有 medium，直接跳过。
   (when (and (sheet-mirror sheet)
-             (sheet-viewable-p sheet))
+             (sheet-viewable-p sheet)
+             (ignore-errors (port sheet)))
     (call-next-method)))
 
 (defmethod handle-repaint :around ((sheet sheet-with-medium-mixin) region)
