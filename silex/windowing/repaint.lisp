@@ -32,6 +32,10 @@
   (declare (ignore region))
   nil)
 
+(defun %ungrafted-repaint-error-p (condition)
+  (and (typep condition 'simple-error)
+       (search "is not grafted" (princ-to-string condition))))
+
 (defmethod repaint-sheet :around ((sheet basic-sheet) region)
   (declare (ignore region))
   ;; 关窗时 sheet 可能已经 ungraft（PORT 变成 NIL）；这时 WITH-OUTPUT-BUFFERED
@@ -39,7 +43,12 @@
   (when (and (sheet-mirror sheet)
              (sheet-viewable-p sheet)
              (ignore-errors (port sheet)))
-    (call-next-method)))
+    ;; 检查与绘制之间仍可能被另一条线程 ungraft；repaint 是尽力而为，目标没了就放弃，
+    ;; 不要把整个 frame 线程带崩。
+    (handler-case (call-next-method)
+      (simple-error (condition)
+        (unless (%ungrafted-repaint-error-p condition)
+          (error condition))))))
 
 (defmethod handle-repaint :around ((sheet sheet-with-medium-mixin) region)
   (typecase region

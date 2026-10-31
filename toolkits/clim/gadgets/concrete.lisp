@@ -189,7 +189,8 @@
   (declare (ignore region))
   ;; 关窗竞态：进入方法后 sheet 可能已经被 ungraft（子菜单方法先检查过一次也不够，
   ;; 它 CALL-NEXT-METHOD 到这里时 medium 已经没了）。没有 medium 就没什么可画。
-  (unless (sheet-grafted-p pane)
+  (unless (and (sheet-grafted-p pane)
+               (ignore-errors (port pane)))
     (return-from handle-repaint nil))
   (with-slots (x-spacing y-spacing) pane
     (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)

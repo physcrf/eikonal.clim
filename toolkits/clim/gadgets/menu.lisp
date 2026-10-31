@@ -241,7 +241,8 @@
     (declare (ignore region))
     ;; 关窗时事件队列里可能还排着 WINDOW-CONFIGURATION-EVENT；sheet 已经 ungraft，
     ;; 再画会报 "Sheet ... is not grafted."（审计里偶发）。没有 medium 就没什么可画。
-    (unless (sheet-grafted-p gadget)
+    (unless (and (sheet-grafted-p gadget)
+               (ignore-errors (port gadget)))
       (return-from handle-repaint nil))
     (call-next-method)
     (when (typep (sheet-parent gadget) 'hmenu-pane)
