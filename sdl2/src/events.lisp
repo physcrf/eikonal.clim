@@ -5,6 +5,10 @@
 (defvar *user-event-types* (make-hash-table))
 (defvar *user-event-codes* (make-hash-table))
 (defvar *user-events* (make-hash-table))
+;; ADD-USER-DATA 从任意推事件的线程跑，事件循环的 GET/FREE 在另一条线程；
+;; SBCL 的 hash table 并发写会报 "Unsafe concurrent operations on ... detected"。
+(defvar *user-events-lock*
+  (bordeaux-threads:make-lock "eikonal.sdl2 user events"))
 (defvar *user-event-id*
   (c-let ((new-atomic eikonal.sdl2.ffi:sdl-atomic-t))
     (setf (new-atomic :value) 0)
@@ -43,19 +47,22 @@
        (free-event ,event))))
 
 (defun add-user-data (user-data)
-  (let* ((event-id (sdl-atomic-add *user-event-id* 1))
-         (id-in-use (nth-value 1 (gethash event-id *user-events*))))
-    (when id-in-use
-      (error "Event ID already in use"))
-    (setf (gethash event-id *user-events*) user-data)
-    event-id))
+  (bordeaux-threads:with-lock-held (*user-events-lock*)
+    (let* ((event-id (sdl-atomic-add *user-event-id* 1))
+           (id-in-use (nth-value 1 (gethash event-id *user-events*))))
+      (when id-in-use
+        (error "Event ID already in use"))
+      (setf (gethash event-id *user-events*) user-data)
+      event-id)))
 
 (defun free-user-data (event-id)
-  (remhash event-id *user-events*))
+  (bordeaux-threads:with-lock-held (*user-events-lock*)
+    (remhash event-id *user-events*)))
 
 (defun get-user-data (event-id)
   "Returns the user-data attached to an event-id and if the event-id was found"
-  (gethash event-id *user-events*))
+  (bordeaux-threads:with-lock-held (*user-events-lock*)
+    (gethash event-id *user-events*)))
 
 (defun %build-event-type-tables ()
   "Walk the foreign SDL_EventType enum once and return two hash tables: one
