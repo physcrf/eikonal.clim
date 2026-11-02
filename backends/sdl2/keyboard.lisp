@@ -94,7 +94,14 @@ is enough - and a pane full of text is not redrawn on every composed character."
         (slot-value port 'text-editing-text) text
         (slot-value port 'text-editing-caret) caret)
   (when (and (sheetp sheet) (eikonal.clim:sheet-viewable-p sheet))
-    (eikonal.clim:dispatch-repaint sheet (text-editing-region port sheet))))
+    ;; DISPATCH-REPAINT 只对**镜像** sheet 有效：这棵树上普通 pane 的显示函数一次都不会
+    ;; 被调用（实测组合串从 "n" 更新到 "nih"，输入框重画 0 次，拼音因此根本不显示）。
+    ;; REDISPLAY-FRAME-PANE 会直接跑窗格的 display function —— 那里才画 preedit。
+    (let ((frame (ignore-errors (eikonal.clim:pane-frame sheet))))
+      (if (and frame (ignore-errors (eikonal.clim:frame-panes frame)))
+          (ignore-errors
+           (eikonal.clim:redisplay-frame-pane frame sheet :force-p t))
+          (eikonal.clim:dispatch-repaint sheet (text-editing-region port sheet))))))
 
 (defmethod note-text-editing ((port sdl2.port) sheet text caret)
   (let* ((sheet (or sheet (slot-value port 'text-input-sheet)))
