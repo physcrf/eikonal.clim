@@ -1295,6 +1295,7 @@
    #:sheet-native-region                ;generic function
    #:sheet-native-transformation        ;generic function
    #:sheet-occluding-sheets             ;generic function
+   #:sheet-overlay-mixin                ;class
    #:sheet-parent                       ;generic function
    #:sheet-parent-mixin                 ;class
    #:sheet-region                       ;generic function

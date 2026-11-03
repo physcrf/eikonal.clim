@@ -180,6 +180,15 @@
    (reading-command-p
     :initform nil
     :accessor frame-reading-command-p)
+   ;; 正在执行的命令层数。跨线程排来的 EXECUTE-COMMAND-EVENT 如果正好在命令执行
+   ;; 中途被处理，事件里的 THROW-OBJECT-PTYPE 会抛进当时正在读手势的输入上下文，
+   ;; 把那条命令（M-x 就是）整个打断，提示却留在屏幕上。Eikonal 的回合线程在模型
+   ;; 思考时不断排 COM-CHAT-REFRESH，正是从这条路把 M-x 打断的。
+   ;; 层数 > 0 时把命令攒进 FRAME-COMMAND-QUEUE，等这一轮命令跑完再执行。
+   (command-depth
+    :initform 0
+    :accessor frame-command-depth
+    :documentation "还在执行的命令层数；>0 时跨线程命令改排到 command-queue。")
    (command-queue
     :initform (make-instance 'concurrent-queue :port nil)
     :reader frame-command-queue)
@@ -616,7 +625,13 @@
          (table (frame-command-table frame))
          (ptype `(command :command-table ,table)))
     (when (eq frame *application-frame*)
-      (throw-object-ptype command ptype :sheet sheet))
+      ;; 命令执行中途（例如 M-x 还在 READ-GESTURE 里读命令名）不能 THROW：那会
+      ;; 抛进读取器的输入上下文，把 M-x 整个打断（见 COMMAND-DEPTH 的注释）。
+      ;; 攒到命令队列，等这一轮命令结束、命令循环下一圈再执行。
+      (if (plusp (frame-command-depth frame))
+          (return-from handle-event
+            (queue-append (frame-command-queue frame) command))
+          (throw-object-ptype command ptype :sheet sheet)))
     ;; We could have gotten here because:
     ;;
     ;; 1) a frame is not the *application-frame*, or
@@ -635,11 +650,14 @@
       (let ((*application-frame* frame)
             (name (command-name command))
             (args (command-arguments command)))
-        (restart-case (apply name args)
-          (try-again ()
-            :report (lambda (stream)
-                      (format stream "Try executing the command ~S again." name))
-            (execute-frame-command frame command))))
+        (incf (frame-command-depth frame))
+        (unwind-protect
+             (restart-case (apply name args)
+               (try-again ()
+                 :report (lambda (stream)
+                           (format stream "Try executing the command ~S again." name))
+                 (execute-frame-command frame command)))
+          (decf (frame-command-depth frame))))
       (let* ((sheet (frame-top-level-sheet frame))
              (queue (sheet-event-queue sheet)))
         (queue-append queue (make-instance 'execute-command-event

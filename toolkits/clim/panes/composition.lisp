@@ -330,6 +330,16 @@
     :reader        box-client-pane
     :documentation "Either the child pane or NIL.")))
 
+(defclass sheet-overlay-mixin ()
+  ()
+  (:documentation "Marker class for a child that floats above a layout pane.
+
+Such a child is still a sheet child (it is grafted, raised and clipped with its
+parent), but it is **not** a layout client: the box/rack layout neither composes
+space from it nor allocates space to it.  The owner is responsible for sizing and
+positioning it.  Without this, a tall overlay added to an already full VRACK gets
+shrunk towards its min-height (often 1px) and the rack grows past the window."))
+
 (defclass box-layout-mixin ()
   ((box-layout-orientation
     :initarg :box-layout-orientation
@@ -346,16 +356,18 @@
 ;;; of children agree with each other.
 
 (defmethod sheet-adopt-child :after ((sheet box-layout-mixin) child)
-  ;; When the child is already known in the client list we add no new
-  ;; client object.
-  (unless (find child (box-layout-mixin-clients sheet) :key #'box-client-pane)
-    (setf (box-layout-mixin-clients sheet)
-          (append (box-layout-mixin-clients sheet)
-                  (list (make-instance 'box-client
-                                       :pane child))))
-    (when (and (sheet-enabled-p sheet)
-               (sheet-parent sheet))
-      (change-space-requirements sheet))))
+  ;; 浮层不是排版客户：它自己负责大小与位置（见 SHEET-OVERLAY-MIXIN）。
+  (unless (typep child 'sheet-overlay-mixin)
+    ;; When the child is already known in the client list we add no new
+    ;; client object.
+    (unless (find child (box-layout-mixin-clients sheet) :key #'box-client-pane)
+      (setf (box-layout-mixin-clients sheet)
+            (append (box-layout-mixin-clients sheet)
+                    (list (make-instance 'box-client
+                                         :pane child))))
+      (when (and (sheet-enabled-p sheet)
+                 (sheet-parent sheet))
+        (change-space-requirements sheet)))))
 
 (defmethod sheet-disown-child :after ((sheet box-layout-mixin) (child sheet) &key errorp)
   (declare (ignore errorp))
@@ -462,7 +474,9 @@
   (defgeneric box-layout-mixin/xically-compose-space (pane))
 
   (defmethod box-layout-mixin/xically-compose-space ((pane box-layout-mixin))
-    (let ((n (length (sheet-enabled-children pane))))
+    (let ((n (length (remove-if (lambda (child)
+                                  (typep child 'sheet-overlay-mixin))
+                                (sheet-enabled-children pane)))))
       (with-slots (major-spacing) pane
         (loop for client in (box-layout-mixin-clients pane)
               for sr = (xically-content-sr** pane client)
@@ -492,7 +506,9 @@
   (defmethod box-layout-mixin/xically-allocate-space-aux* ((box box-layout-mixin) width height)
     (declare (ignorable width height))
     (let* ((clients (box-layout-mixin-clients box))
-           (children (reverse (sheet-enabled-children box)))
+           (children (remove-if (lambda (child)
+                                  (typep child 'sheet-overlay-mixin))
+                                (reverse (sheet-enabled-children box))))
            (spacing (* (1- (length children)) (slot-value box 'major-spacing)))
            (content-srs (mapcar (lambda (c) (xically-content-sr*** box c major))
                                 clients))
@@ -599,8 +615,11 @@
 
 (defmethod reorder-sheets :after ((pane box-layout-mixin) new-order)
   ;; Bring the order of the clients in sync with the new order of the
-  ;; children.
-  (setf new-order (reverse new-order))
+  ;; children.  Overlay children are in SHEET-CHILDREN but not in the client
+  ;; list, so they must not take part in this matching.
+  (setf new-order
+        (remove-if (lambda (sheet) (typep sheet 'sheet-overlay-mixin))
+                   (reverse new-order)))
   (let ((new-bcs
           (loop for bc in (box-layout-mixin-clients pane)
                 collect
