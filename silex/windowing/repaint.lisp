@@ -156,6 +156,15 @@
 
 (defclass sheet-mute-repainting-mixin () ())
 
+(defmethod dispatch-repaint ((sheet basic-sheet) region)
+  "默认什么都不做：只有实现了重绘协议的 sheet 才有「重画」这回事。
+
+离屏的 raster 后端（RASTER-IMAGE-GRAFT）就是这种：它没有屏幕、也没有重绘协议，
+DISPATCH-REPAINT 落到这里就够了 —— 以前没有这个方法，摘一个孩子就会
+NO-APPLICABLE-METHOD 把审计整个打断。"
+  (declare (ignore sheet region))
+  nil)
+
 (defmethod dispatch-repaint ((sheet sheet-mute-repainting-mixin) region)
   (declare (ignore sheet region))
   (values))
