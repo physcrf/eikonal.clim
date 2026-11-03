@@ -603,6 +603,23 @@
   (declare (ignore errorp))
   (setf (sheet-children sheet) (delete child (sheet-children sheet))))
 
+(defmethod sheet-disown-child :after ((sheet sheet-multiple-child-mixin)
+                                      (child sheet-parent-mixin)
+                                      &key errorp)
+  "摘掉孩子之后把**它占过的那块**重画掉。
+
+以前只从 SHEET-CHILDREN 里删掉就完事：浮层/临时面板一摘，屏幕上那片像素还留着，
+要等别人恰好重画到那块才消失 —— 用户看到的就是「关掉了还在」。这里按孩子自己的
+变换把脚印换算到父 sheet 坐标，再 DISPATCH-REPAINT 一次；没 graft 或有自己 mirror
+的孩子不做（mirror 由后端自己清）。"
+  (declare (ignore errorp))
+  (when (and (sheet-viewable-p sheet)
+             (not (sheet-direct-mirror child))
+             (not (typep sheet 'sheet-mute-repainting-mixin)))
+    (dispatch-repaint sheet
+                      (transform-region (sheet-transformation child)
+                                        (sheet-region child)))))
+
 (defmethod raise-sheet-internal (sheet (parent sheet-multiple-child-mixin))
   (setf (sheet-children parent)
         (cons sheet (delete sheet (sheet-children parent)))))
