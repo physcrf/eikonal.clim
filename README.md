@@ -14,6 +14,10 @@ The editor built on this toolkit lives in the sibling checkout
 longer a separate checkout: they are vendored in [`sdl2/`](sdl2) as the
 `eikonal.sdl2` system, so `eikonal.clim.sdl2` finds them in this tree.
 
+The input editor (Edward, system `eikonal.clim.core/streams`) is built on
+Cluffer, system `eikonal.cluffer`. That library lives in the sibling checkout
+[`../cluffer`](../cluffer); eikonal no longer bundles it.
+
 ## Systems
 
 | System | Contents |
