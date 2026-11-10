@@ -6,7 +6,7 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;; Edward - the input editor (based on Cluffer).
+;;; Edward - the input editor (based on the in-tree line buffer).
 ;;;
 
 (in-package #:climi)
@@ -39,7 +39,7 @@
 
 (defmethod initialize-instance :after ((editor edward-mixin) &key)
   (let* ((buffer (input-editor-buffer editor))
-         (line-0 (eikonal.cluffer:find-line buffer 0))
+         (line-0 (eikonal.clim.line-buffer:find-line buffer 0))
          (cursor (make-buffer-cursor :rsticky)))
     (attach-mark cursor line-0)
     (setf (gethash :edit  (cursors editor)) cursor
@@ -162,11 +162,11 @@
   (let* ((buffer (input-editor-buffer editor))
          (lin-h (text-style-height (medium-text-style editor) editor))
          (linum (truncate rel-y lin-h))
-         (licnt (eikonal.cluffer:line-count buffer))
-         (line (eikonal.cluffer:find-line buffer (clamp linum 0 (1- licnt)))))
+         (licnt (eikonal.clim.line-buffer:line-count buffer))
+         (line (eikonal.clim.line-buffer:find-line buffer (clamp linum 0 (1- licnt)))))
     (when (>= linum licnt)
       (return-from edward-cursor-position-from-coordinates
-        (values line (eikonal.cluffer:item-count line))))
+        (values line (eikonal.clim.line-buffer:item-count line))))
     (let* ((string (line-string line))
            (breaks (line-breaks string (lambda (string start end)
                                          (text-size editor string :start start :end end))
@@ -209,83 +209,83 @@
 ;; ;;; (edward-insert cursor cursor #\newline <text> -1)
 
 (defmethod ie-forward-object
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (smooth-forward-item cursor)))
 
 (defmethod ie-forward-word
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (loop do (smooth-forward-item cursor)
-                 until (or (eikonal.cluffer:end-of-line-p cursor)
-                           (eikonal.cluffer:end-of-buffer-p cursor)
-                           (not (characterp (eikonal.cluffer:item-after-cursor cursor)))
-                           (eql (eikonal.cluffer:item-after-cursor cursor) #\space)))))
+                 until (or (eikonal.clim.line-buffer:end-of-line-p cursor)
+                           (eikonal.clim.line-buffer:end-of-buffer-p cursor)
+                           (not (characterp (eikonal.clim.line-buffer:item-after-cursor cursor)))
+                           (eql (eikonal.clim.line-buffer:item-after-cursor cursor) #\space)))))
 
 (defmethod ie-backward-object
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (smooth-backward-item cursor)))
 
 (defmethod ie-backward-word
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (loop do (smooth-backward-item cursor)
-                 until (or (eikonal.cluffer:beginning-of-line-p cursor)
-                           (eikonal.cluffer:beginning-of-buffer-p cursor)
-                           (not (characterp (eikonal.cluffer:item-before-cursor cursor)))
-                           (eql (eikonal.cluffer:item-before-cursor cursor) #\space)))))
+                 until (or (eikonal.clim.line-buffer:beginning-of-line-p cursor)
+                           (eikonal.clim.line-buffer:beginning-of-buffer-p cursor)
+                           (not (characterp (eikonal.clim.line-buffer:item-before-cursor cursor)))
+                           (eql (eikonal.clim.line-buffer:item-before-cursor cursor) #\space)))))
 
 (defmethod ie-beginning-of-line
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
-  (eikonal.cluffer:beginning-of-line (edit-cursor sheet)))
+  (eikonal.clim.line-buffer:beginning-of-line (edit-cursor sheet)))
 
 (defmethod ie-end-of-line
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
-  (eikonal.cluffer:end-of-line (edit-cursor sheet)))
+  (eikonal.clim.line-buffer:end-of-line (edit-cursor sheet)))
 
 (defmethod ie-next-line
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (smooth-move-line buffer (edit-cursor sheet) numeric-argument))
 
 (defmethod ie-previous-line
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (smooth-move-line buffer (edit-cursor sheet) (- numeric-argument)))
 
 (defmethod ie-beginning-of-buffer
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (smooth-beg-of-buffer buffer (edit-cursor sheet)))
 
 (defmethod ie-end-of-buffer
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (smooth-end-of-buffer buffer (edit-cursor sheet)))
 
 (defmethod ie-scroll-forward
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-arg)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-arg)
   (declare (ignore event))
   (smooth-move-line buffer (edit-cursor sheet) (* 4 numeric-arg)))
 
 (defmethod ie-scroll-backward
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-arg)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-arg)
   (declare (ignore event))
   (smooth-move-line buffer (edit-cursor sheet) (- (* 4 numeric-arg))))
 
 (defmethod ie-erase-object
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (let ((cursor (edit-cursor sheet))
         (item nil))
@@ -293,7 +293,7 @@
     item))
 
 (defmethod ie-delete-object
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (let ((cursor (edit-cursor sheet))
         (item nil))
@@ -308,41 +308,41 @@
                       :initial-contents intitial-contents)))
 
 (defmethod ie-erase-word
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (loop for item = (smooth-erase-item cursor)
                  when item
                    collect item into result
-                 until (or (eikonal.cluffer:beginning-of-line-p cursor)
-                           (eikonal.cluffer:beginning-of-buffer-p cursor)
-                           (not (characterp (eikonal.cluffer:item-before-cursor cursor)))
-                           (eql (eikonal.cluffer:item-before-cursor cursor) #\space))
+                 until (or (eikonal.clim.line-buffer:beginning-of-line-p cursor)
+                           (eikonal.clim.line-buffer:beginning-of-buffer-p cursor)
+                           (not (characterp (eikonal.clim.line-buffer:item-before-cursor cursor)))
+                           (eql (eikonal.clim.line-buffer:item-before-cursor cursor) #\space))
                  finally (edward-kill-object sheet
                                              (make-vector (nreverse result))
                                              :front))))
 
 (defmethod ie-delete-word
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
         repeat numeric-argument
         do (loop for item = (smooth-delete-item cursor)
                  when item
                    collect item into result
-                 until (or (eikonal.cluffer:end-of-line-p cursor)
-                           (eikonal.cluffer:end-of-buffer-p cursor)
-                           (not (characterp (eikonal.cluffer:item-after-cursor cursor)))
-                           (eql (eikonal.cluffer:item-after-cursor cursor) #\space))
+                 until (or (eikonal.clim.line-buffer:end-of-line-p cursor)
+                           (eikonal.clim.line-buffer:end-of-buffer-p cursor)
+                           (not (characterp (eikonal.clim.line-buffer:item-after-cursor cursor)))
+                           (eql (eikonal.clim.line-buffer:item-after-cursor cursor) #\space))
                  finally (edward-kill-object sheet
                                              (make-vector result)
                                              :back))))
 
 (defmethod ie-kill-line
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event))
-  (handler-bind ((eikonal.cluffer:end-of-buffer
+  (handler-bind ((eikonal.clim.line-buffer:end-of-buffer
                    (lambda (condition)
                      (declare (ignore condition))
                      (return-from ie-kill-line))))
@@ -352,7 +352,7 @@
           (edward-kill-object sheet line :back))))))
 
 (defmethod ie-kill-slide
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (let ((select (find-slide sheet :select)))
     (unless (mark-attached-p select)
@@ -365,21 +365,21 @@
 ;;; Yank
 
 (defmethod ie-yank-kill-ring
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numarg)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore event numarg))
   (let ((cursor (edit-cursor sheet)))
     (find-slide sheet :yank cursor)
     (smooth-insert-input cursor (edward-yank-kill sheet))))
 
 (defmethod ie-yank-next-item
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numarg)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore event numarg))
   (when-let ((items (edward-yank-next sheet)))
     (smooth-replace-input (find-slide sheet :yank) items)))
 
 ;;; Primary/Cut/Copy/Paste
 (defmethod ie-request-primary
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore numeric-argument))
   (when (typep event 'pointer-event)
     (multiple-value-bind (line position)
@@ -391,7 +391,7 @@
     (smooth-insert-input (edit-cursor sheet) string)
     (beep sheet)))
 
-(defmethod ie-cut ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numarg)
+(defmethod ie-cut ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore event numarg))
   (let* ((slide (find-slide sheet :select))
          (string (slide-string slide)))
@@ -399,14 +399,14 @@
       (clime:publish-selection sheet :clipboard string 'string)
       (smooth-delete-input slide))))
 
-(defmethod ie-copy ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numarg)
+(defmethod ie-copy ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore event numarg))
   (let* ((slide (find-slide sheet :select))
          (string (slide-string slide)))
     (unless (emptyp string)
       (clime:publish-selection sheet :clipboard string 'string))))
 
-(defmethod ie-paste ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numarg)
+(defmethod ie-paste ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore event numarg))
   (let ((slide (find-slide sheet :select))
         (string (clime:request-selection sheet :clipboard 'string)))
@@ -416,64 +416,64 @@
           (smooth-insert-input (edit-cursor sheet) string)))))
 
 ;;; By virtue of being a command it aborts the current selection.
-(defmethod ie-abort ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numarg)
+(defmethod ie-abort ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore sheet buffer event numarg)))
 
 ;;; Editing
 
 (defmethod ie-clear-input-buffer
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (smooth-clean-buffer buffer (edit-cursor sheet)))
 
 (defmethod ie-insert-newline
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (smooth-insert-item (edit-cursor sheet) #\newline))
 
 (defmethod ie-insert-newline-after-cursor
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (let* ((cursor (edit-cursor sheet))
-         (initial-line (eikonal.cluffer:line cursor))
-         (initial-position (eikonal.cluffer:cursor-position cursor)))
+         (initial-line (eikonal.clim.line-buffer:line cursor))
+         (initial-position (eikonal.clim.line-buffer:cursor-position cursor)))
     (smooth-insert-item cursor #\newline)
     (smooth-set-position cursor initial-line initial-position)))
 
 (defmethod ie-transpose-objects
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (let ((cursor (edit-cursor sheet)))
-    (when (eikonal.cluffer:beginning-of-buffer-p cursor)
+    (when (eikonal.clim.line-buffer:beginning-of-buffer-p cursor)
       (return-from ie-transpose-objects))
-    (when (eikonal.cluffer:end-of-line-p cursor)
+    (when (eikonal.clim.line-buffer:end-of-line-p cursor)
       (smooth-backward-item cursor))
-    (let ((elt (if (eikonal.cluffer:beginning-of-line-p cursor)
+    (let ((elt (if (eikonal.clim.line-buffer:beginning-of-line-p cursor)
                    #\newline
-                   (eikonal.cluffer:item-before-cursor cursor))))
+                   (eikonal.clim.line-buffer:item-before-cursor cursor))))
       (smooth-erase-item cursor)
       (smooth-forward-item cursor)
       (smooth-insert-item cursor elt))))
 
 #+ (or)                                 ; requires more work
 (defmethod ie-transpose-words
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (let ((cursor (edit-cursor sheet))
         word-start
         word-end
         word-items)
     (ie-backward-word sheet buffer event 2)
     (ie-forward-word sheet buffer event)
-    (setf word-start (eikonal.cluffer:cursor-position cursor))
+    (setf word-start (eikonal.clim.line-buffer:cursor-position cursor))
     (ie-forward-word sheet buffer event)
-    (setf word-end (eikonal.cluffer:cursor-position cursor))
-    (setf word-items (eikonal.cluffer:items cursor :start word-start :end word-end))
+    (setf word-end (eikonal.clim.line-buffer:cursor-position cursor))
+    (setf word-items (eikonal.clim.line-buffer:items cursor :start word-start :end word-end))
     (ie-backward-word sheet buffer event 2)
     (ie-forward-word sheet buffer event)
     (ie-delete-word sheet buffer event)
     (ie-forward-word sheet buffer event numeric-argument)
     (loop for item across word-items
-          do (eikonal.cluffer:insert-item cursor item))))
+          do (eikonal.clim.line-buffer:insert-item cursor item))))
 
 (defmethod ie-numeric-argument
     ((sheet edward-mixin) buffer event numeric-argument)
@@ -481,11 +481,11 @@
   (setf (numeric-argument sheet) 4))
 
 (defmethod ie-complete-object
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore sheet buffer event numeric-argument)))
 
 (defmethod ie-insert-object
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (when-let ((ch (typecase event
                    (keyboard-event (event-char event))
                    (character event))))
@@ -494,7 +494,7 @@
             do (smooth-insert-item cursor ch)))))
 
 (defmethod ie-select-object
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) (event pointer-event) numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) (event pointer-event) numeric-argument)
   (declare (ignore numeric-argument))
   (multiple-value-bind (line position)
       (edward-cursor-position-from-coordinates sheet
@@ -506,7 +506,7 @@
     (detach-mark slide)))
 
 (defmethod ie-select-object
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) (event keyboard-event) numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) (event keyboard-event) numeric-argument)
   (declare (ignore numeric-argument))
   (smooth-set-position (edit-cursor sheet) (edit-cursor sheet))
   (let ((slide (find-slide sheet :select (edit-cursor sheet))))
@@ -516,13 +516,13 @@
       (setf (getf (mark-properties slide) :active) t))))
 
 (defmethod ie-release-object
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (let ((slide (find-slide sheet :select)))
     (remf (mark-properties slide) :active)))
 
 (defmethod ie-select-region
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-arg)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-arg)
   (declare (ignore numeric-arg))
   (multiple-value-bind (line position)
       (edward-cursor-position-from-coordinates sheet
@@ -537,7 +537,7 @@
 
 (defvar *ie-context-menu-p* nil)
 (defmethod ie-context-menu
-    ((sheet edward-mixin) (buffer eikonal.cluffer:buffer) event numeric-arg)
+    ((sheet edward-mixin) (buffer eikonal.clim.line-buffer:buffer) event numeric-arg)
   (unless *ie-context-menu-p*
     (let ((*ie-context-menu-p* t))
       (case (menu-choose '(:cut :copy :paste)

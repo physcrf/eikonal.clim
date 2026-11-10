@@ -15,9 +15,9 @@ about how it should behave.
 
 * Internal buffer
 
-The internal buffer is a line buffer based on cluffer. The bufer maintains
-lines and each line is (conceptually) a vector of items - not necessarily
-chracters.
+The internal buffer is a line buffer based on the in-tree
+`eikonal.clim.line-buffer`. The buffer maintains lines and each line is
+(conceptually) a vector of items - not necessarily characters.
 
 Moreover the buffer may have attached objects that are not "stored" in it.
 These objects are called "marks" - there are two types of marks:
@@ -36,9 +36,10 @@ and right sticky for each edge accordingly). Also the slide has a slot that
 references the "anchor" cursor to ensure that the initial position is always
 inside the slide (i.e when the text selection is changed with a pointer drag).
 
-Cluffer operates on lines while CLIM operates on a linear buffer. To reconcile
-these two models we have "smooth" operations that glide over lines as if the
-buffer were linear. These operations constitue the sub-editor command set.
+The line buffer operates on lines while CLIM operates on a linear buffer. To
+reconcile these two models we have "smooth" operations that glide over lines as
+if the buffer were linear. These operations constitute the sub-editor command
+set.
 
 * McCLIM integration
 
@@ -69,14 +70,13 @@ The reason for that is to not require command tables in Silex.
 
 Standard extended output stream has the associated cursor that may be moved by
 the programmer to arbitrary coordinates. We could either create a new buffer for
-each such movement, or we may provide our own class for the line. Cluffer uses
-~change-class~ to open and close the line, so we can't directly subclass it. We
-use a stealth mixin instead.
+each such movement, or we may provide our own class for the line. The line implementation in this tree keeps its gap buffer in ordinary slots and
+does not use ~change-class~, so the input editor subclasses it directly.
 
 * Extending the input editor
 
 Commands in the default implementation are specialized to ~edward-mixin~ and
-~cluffer:buffer~. There is also no concept of the buffer mode. It is possible
+~line-buffer:buffer~. There is also no concept of the buffer mode. It is possible
 to build something more aware about the file semantics by subclassing a buffer
 class and specializing on it additionally to the ~edward-mixin~ (or some other
 class that has a precedence over ~edward-mixin~). For example:

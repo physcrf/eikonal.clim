@@ -39,7 +39,7 @@
       (beep sheet)))
 
 (defmethod ie-yank-kill-ring
-    ((sheet text-editing-gadget) (buffer eikonal.cluffer:buffer) event numarg)
+    ((sheet text-editing-gadget) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore event numarg))
   (when (editable-p sheet)
     (let ((cursor (edit-cursor sheet)))
@@ -49,7 +49,7 @@
           (smooth-insert-line  cursor (edward-yank-kill sheet))))))
 
 (defmethod ie-yank-next-item
-    ((sheet text-editing-gadget) (buffer eikonal.cluffer:buffer) event numarg)
+    ((sheet text-editing-gadget) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore event numarg))
   (when (editable-p sheet)
     (when-let ((items (edward-yank-next sheet)))
@@ -59,12 +59,12 @@
             (smooth-replace-input slide items)
             (smooth-replace-line  slide items))))))
 
-(defmethod ie-cut ((sheet text-editing-gadget) (buffer eikonal.cluffer:buffer) event numarg)
+(defmethod ie-cut ((sheet text-editing-gadget) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore event numarg))
   (when (editable-p sheet)
     (call-next-method)))
 
-(defmethod ie-paste ((sheet text-editing-gadget) (buffer eikonal.cluffer:buffer) event numarg)
+(defmethod ie-paste ((sheet text-editing-gadget) (buffer eikonal.clim.line-buffer:buffer) event numarg)
   (declare (ignore event numarg))
   (cond ((not (editable-p sheet))
          (beep sheet))
@@ -78,7 +78,7 @@
                  (smooth-insert-line (edit-cursor sheet) string)))))))
 
 (defmethod ie-request-primary
-    ((sheet text-editing-gadget) (buffer eikonal.cluffer:buffer) event numeric-argument)
+    ((sheet text-editing-gadget) (buffer eikonal.clim.line-buffer:buffer) event numeric-argument)
   (declare (ignore numeric-argument))
   (cond ((not (editable-p sheet))
          (beep sheet))
@@ -179,14 +179,14 @@
          (select-slide (find-slide sheet :select))
          select-i0 select-i1)
     (if (mark-attached-p select-slide)
-        (setf select-i0 (eikonal.cluffer:cursor-position (lcursor select-slide))
-              select-i1 (eikonal.cluffer:cursor-position (rcursor select-slide)))
+        (setf select-i0 (eikonal.clim.line-buffer:cursor-position (lcursor select-slide))
+              select-i1 (eikonal.clim.line-buffer:cursor-position (rcursor select-slide)))
         (setf select-slide nil))
     (labels ((fix-cursor (line text)
                ;; Update the cursor.
                (when (and (cursor-active edit-cursor)
-                          (eq line (eikonal.cluffer:line edit-cursor)))
-                 (let ((pos (eikonal.cluffer:cursor-position edit-cursor)))
+                          (eq line (eikonal.clim.line-buffer:line edit-cursor)))
+                 (let ((pos (eikonal.clim.line-buffer:cursor-position edit-cursor)))
                    (setf (cursor-position edit-cursor)
                          (values (nth-value 2 (text-size sheet text :end pos))
                                  current-y))
@@ -199,13 +199,13 @@
                  (-2 #| [ L ] L |#
                   (draw-rect text 0 select-i1))
                  (-1 #| [ L ] |#
-                  (draw-rect text 0 (eikonal.cluffer:item-count line)))
+                  (draw-rect text 0 (eikonal.clim.line-buffer:item-count line)))
                  (0  #| [L] |#
-                  (draw-rect text 0 (eikonal.cluffer:item-count line)))
+                  (draw-rect text 0 (eikonal.clim.line-buffer:item-count line)))
                  (+1 #| L [ ] L |#
                   (draw-rect text select-i0 select-i1))
                  (+2 #| L [ L ] |#
-                  (draw-rect text select-i0 (eikonal.cluffer:item-count line)))
+                  (draw-rect text select-i0 (eikonal.clim.line-buffer:item-count line)))
                  (+3 #| L [ ] |#)))
              (draw-rect (string i0 i1)
                (let ((x1 (text-size sheet string :start 0 :end i0))

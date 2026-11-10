@@ -7,7 +7,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 ;;; The base for input editing. This file does not implement stream interfaces.
-;;; A concrete implementation is Edward (based on Cluffer), on top of which both
+;;; A concrete implementation is Edward (based on the line buffer), on top of which both
 ;;; gadgets and input editing streams are defined. A common abstraction allows
 ;;; redefining gesture-sets for both streams and gadgets.
 ;;;

@@ -43,7 +43,7 @@
                        :sheet (encapsulating-stream-stream stream)
                        :visibility (if open-p :off nil)))
   (let* ((buffer (input-editor-buffer stream))
-         (line-0 (eikonal.cluffer:find-line buffer 0))
+         (line-0 (eikonal.clim.line-buffer:find-line buffer 0))
          (scan-cursor (make-buffer-cursor :lsticky))
          (edit-cursor (make-buffer-cursor :rsticky))
          (fill-cursor (make-buffer-cursor :rsticky))
@@ -120,7 +120,7 @@
   (setf (%stream-prompt-record self)
         (updating-output (stream :unique-id :editor
                                  :cache-test #'eql
-                                 :cache-value (eikonal.cluffer.standard-buffer::current-time
+                                 :cache-value (eikonal.clim.line-buffer:current-time
                                                (input-editor-buffer self)))
           (replay-input-buffer self 0)))
   (replay-typeout self)
@@ -192,10 +192,10 @@
 (defmethod reset-scan-pointer
     ((stream standard-input-editing-stream) &optional (scan-pointer 0))
   (let ((scan (find-cursor stream :scan scan-pointer)))
-    (loop until (eikonal.cluffer:end-of-buffer-p scan) do
+    (loop until (eikonal.clim.line-buffer:end-of-buffer-p scan) do
       (let ((item (smooth-forward-item scan)))
         (when (noise-record-p item)
-          (eikonal.cluffer:erase-item scan)))))
+          (eikonal.clim.line-buffer:erase-item scan)))))
   (setf (stream-scan-pointer stream) scan-pointer)
   (setf (%stream-rescanning-p stream) t))
 
@@ -263,13 +263,13 @@
            (modify (line) (vector-push-extend line plan))
            (create (line) (declare (ignore line))))
       (setf (input-editor-display-timestamp stream)
-            (eikonal.cluffer:update ibuf time #'sync #'skip #'modify #'create)))
+            (eikonal.clim.line-buffer:update ibuf time #'sync #'skip #'modify #'create)))
     (map-over-lines (lambda (line)
                       (updating-output (stream :unique-id line
                                                :cache-test (constantly t)
                                                :all-new (find line plan))
                         (replay-input-line self line)
-                        (unless (eikonal.cluffer:last-line-p line)
+                        (unless (eikonal.clim.line-buffer:last-line-p line)
                           (terpri self))))
                     ibuf)
     (smooth-set-position scan sp)))
@@ -318,7 +318,7 @@
     (let ((scan (find-cursor stream :scan))
           (inner-stream (encapsulating-stream-stream stream)))
       (smooth-set-position scan line 0)
-      (loop until (eikonal.cluffer:end-of-line-p scan) do
+      (loop until (eikonal.clim.line-buffer:end-of-line-p scan) do
         (let ((item (smooth-forward-item scan)))
           (replay-item item inner-stream))))))
 
@@ -393,7 +393,7 @@
 
 ;;; Specialized methods for the input editor.
 (defmethod ie-context-menu ((self standard-input-editing-stream)
-                            (buffer eikonal.cluffer:buffer)
+                            (buffer eikonal.clim.line-buffer:buffer)
                             event numeric-arg)
   (declare (ignore event numeric-arg))
   nil)
@@ -402,7 +402,7 @@
 ;;; ignored while the latter are unparsed and when we'd move onto them and the
 ;;; command is repeated.
 (defmethod ie-forward-object ((self standard-input-editing-stream)
-                              (buffer eikonal.cluffer:buffer)
+                              (buffer eikonal.clim.line-buffer:buffer)
                               event numeric-argument)
   (let* ((cursor (edit-cursor self))
          (item (smooth-item-after-cursor cursor)))
@@ -412,15 +412,15 @@
        (ie-forward-object self buffer event numeric-argument))
       ((ie-unparse-accept-result-p item)
        (smooth-delete-item cursor)
-       (let ((position (eikonal.cluffer:cursor-position cursor)))
+       (let ((position (eikonal.clim.line-buffer:cursor-position cursor)))
          (smooth-insert-items cursor (accept-result-items item))
-         (setf (eikonal.cluffer:cursor-position cursor) position))
+         (setf (eikonal.clim.line-buffer:cursor-position cursor) position))
        (ie-forward-object self buffer event numeric-argument))
       (t
        (call-next-method)))))
 
 (defmethod ie-forward-word ((self standard-input-editing-stream)
-                            (buffer eikonal.cluffer:buffer)
+                            (buffer eikonal.clim.line-buffer:buffer)
                             event numeric-argument)
   (let* ((cursor (edit-cursor self))
          (item (smooth-item-after-cursor cursor)))
@@ -430,15 +430,15 @@
        (ie-forward-word self buffer event numeric-argument))
       ((ie-unparse-accept-result-p item)
        (smooth-delete-item cursor)
-       (let ((position (eikonal.cluffer:cursor-position cursor)))
+       (let ((position (eikonal.clim.line-buffer:cursor-position cursor)))
          (smooth-insert-items cursor (accept-result-items item))
-         (setf (eikonal.cluffer:cursor-position cursor) position))
+         (setf (eikonal.clim.line-buffer:cursor-position cursor) position))
        (ie-forward-word self buffer event numeric-argument))
       (t
        (call-next-method)))))
 
 (defmethod ie-backward-object ((self standard-input-editing-stream)
-                               (buffer eikonal.cluffer:buffer)
+                               (buffer eikonal.clim.line-buffer:buffer)
                                event numeric-argument)
   (let* ((cursor (edit-cursor self))
          (item (smooth-item-before-cursor cursor)))
@@ -454,7 +454,7 @@
        (call-next-method)))))
 
 (defmethod ie-backward-word ((self standard-input-editing-stream)
-                             (buffer eikonal.cluffer:buffer)
+                             (buffer eikonal.clim.line-buffer:buffer)
                              event numeric-argument)
   (let* ((cursor (edit-cursor self))
          (item (smooth-item-before-cursor cursor)))
@@ -470,7 +470,7 @@
        (call-next-method)))))
 
 (defmethod ie-delete-object ((self standard-input-editing-stream)
-                               (buffer eikonal.cluffer:buffer)
+                               (buffer eikonal.clim.line-buffer:buffer)
                                event numeric-argument)
   (let* ((cursor (edit-cursor self))
          (item (smooth-item-after-cursor cursor)))
@@ -486,7 +486,7 @@
        (call-next-method)))))
 
 (defmethod ie-erase-object ((self standard-input-editing-stream)
-                            (buffer eikonal.cluffer:buffer)
+                            (buffer eikonal.clim.line-buffer:buffer)
                             event numeric-argument)
   (let* ((cursor (edit-cursor self))
          (item (smooth-item-before-cursor cursor)))
@@ -503,7 +503,7 @@
 
 ;;; Handling selection
 (defmethod ie-select-object ((self standard-input-editing-stream)
-                             (buffer eikonal.cluffer:buffer)
+                             (buffer eikonal.clim.line-buffer:buffer)
                              (event pointer-event)
                              numeric-argument)
   (declare (ignore numeric-argument))
@@ -514,7 +514,7 @@
     (detach-mark slide)))
 
 (defmethod ie-release-object ((self standard-input-editing-stream)
-                              (buffer eikonal.cluffer:buffer)
+                              (buffer eikonal.clim.line-buffer:buffer)
                               (event pointer-event)
                               numeric-argument)
   (declare (ignore numeric-argument))
@@ -522,7 +522,7 @@
     (remf (mark-properties slide) :active)))
 
 (defmethod ie-select-region ((self standard-input-editing-stream)
-                             (buffer eikonal.cluffer:buffer)
+                             (buffer eikonal.clim.line-buffer:buffer)
                              (event pointer-event)
                              numeric-argument)
   (declare (ignore numeric-argument))

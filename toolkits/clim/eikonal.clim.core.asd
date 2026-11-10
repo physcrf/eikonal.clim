@@ -6,13 +6,13 @@
                "eikonal.clim.core/frames"))
 
 (defsystem "eikonal.clim.core/streams"
-  :depends-on ("eikonal.silex" "trivial-garbage" "eikonal.cluffer")
+  :depends-on ("eikonal.silex" "trivial-garbage")
   :components
   ((:module "system"
     :components ((:file "protocol")
                  (:file "encapsulating-streams")
-                 (:file "cluffer-clim")
-                 (:file "internal-buffer" :depends-on ("cluffer-clim"))))
+                 (:file "line-buffer")
+                 (:file "internal-buffer" :depends-on ("line-buffer"))))
    (:module "extended-output"
     :components ((:file "protocol")
                  (:file "utilities"        :depends-on ("protocol"))
