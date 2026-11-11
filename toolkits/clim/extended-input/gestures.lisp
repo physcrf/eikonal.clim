@@ -315,7 +315,12 @@
      :keyboard
      (or (keyboard-event-character event)
          (keyboard-event-key-name event))
-     (if (keyboard-event-character event)
+     ;; Backspace does not consume Shift to produce its character:
+     ;; Shift+Backspace is a distinct gesture that applications bind (e.g.
+     ;; kill-whole-line).  Keep the Shift bit for it; printable characters have
+     ;; already folded Shift into the character itself.
+     (if (and (keyboard-event-character event)
+              (not (eql (keyboard-event-character event) #\Backspace)))
          (logandc2 (event-modifier-state event) +shift-key+)
          (event-modifier-state event))
      physical-gestures))
