@@ -9,10 +9,28 @@
 ;; SBCL 的 hash table 并发写会报 "Unsafe concurrent operations on ... detected"。
 (defvar *user-events-lock*
   (bordeaux-threads:make-lock "eikonal.sdl2 user events"))
-(defvar *user-event-id*
+(defun make-user-event-id ()
+  "Foreign SDL_ATOMIC_T used as the user-event id counter."
   (c-let ((new-atomic eikonal.sdl2.ffi:sdl-atomic-t))
     (setf (new-atomic :value) 0)
     new-atomic))
+
+(defvar *user-event-id* (make-user-event-id))
+
+#+sbcl
+(defun reinitialize-user-event-id ()
+  "Reallocate *USER-EVENT-ID* after restoring a dumped core.
+
+SAVE-LISP-AND-DIE does not carry the foreign heap: the SDL_ATOMIC_T the old
+value points at is gone, and the first PUSH-USER-EVENT (SDL_AtomicAdd) writes
+into unmapped memory -- SB-SYS:MEMORY-FAULT-ERROR.  SBCL runs *INIT-HOOKS*
+right after core load, before --eval/--load, which is exactly the window we
+need."
+  (setf *user-event-id* (make-user-event-id)))
+
+#+sbcl
+(pushnew 'reinitialize-user-event-id sb-ext:*init-hooks*)
+
 (defvar *event-loop* nil)
 
 (defun new-event (&optional (event-type :firstevent))
