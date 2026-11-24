@@ -304,26 +304,29 @@
   (:method ((event character) physical-gestures)
     (event-data-matches-gesture-p :keyboard event 0 physical-gestures))
   (:method ((event key-press-event) physical-gestures)
-    ;; When the event carries a character, the shift key has already been
-    ;; consumed by that character (upper case letters, and the symbols that
-    ;; need shift on the layout), so the shift modifier must not take part in
-    ;; the match.  PHYSICAL-GESTURE-MATCHES-P compares the modifier state
-    ;; exactly, and every character gesture is stored with an empty modifier
-    ;; list, so keeping the bit here would make #\A - or #\!, #\(, #\: - match
-    ;; no command at all: typing a shifted character would do nothing.
-    (event-data-matches-gesture-p
-     :keyboard
-     (or (keyboard-event-character event)
-         (keyboard-event-key-name event))
-     ;; Backspace does not consume Shift to produce its character:
-     ;; Shift+Backspace is a distinct gesture that applications bind (e.g.
-     ;; kill-whole-line).  Keep the Shift bit for it; printable characters have
-     ;; already folded Shift into the character itself.
-     (if (and (keyboard-event-character event)
-              (not (eql (keyboard-event-character event) #\Backspace)))
-         (logandc2 (event-modifier-state event) +shift-key+)
-         (event-modifier-state event))
-     physical-gestures))
+    ;; 先按事件**完整**修饰位匹配一次：显式绑定 `(#\m :control :shift)` 的
+    ;; C-S-m 必须真的能匹配到，否则它永远是一个死键。
+    ;;
+    ;; 再退回旧规则：可打印字符已经把 Shift 折进字符本身（#\A、#\!），
+    ;; 所以不带 Shift 的字符手势还要用去掉 Shift 的修饰位再匹配一次，否则
+    ;; 普通大写/符号输入会一个命令都匹配不上。
+    ;;
+    ;; 两条都试会带来重叠：C-S-m 同时匹配 `(#\m :control :shift)` 和
+    ;; `(#\m :control)`。调用方（命令表）按菜单顺序取第一个，所以 eikon 把
+    ;; display 公式的 C-S-m 绑在 inline 的 C-m 前面。
+    (let ((character (keyboard-event-character event))
+          (device-name (or (keyboard-event-character event)
+                           (keyboard-event-key-name event)))
+          (state (event-modifier-state event)))
+      (or (event-data-matches-gesture-p
+           :keyboard device-name state physical-gestures)
+          (and character
+               ;; Backspace 不把 Shift 折进字符：Shift+Backspace 是独立手势。
+               (not (eql character #\Backspace))
+               (event-data-matches-gesture-p
+                :keyboard character
+                (logandc2 state +shift-key+)
+                physical-gestures)))))
   (:method ((event pointer-button-event) physical-gestures)
     (event-data-matches-gesture-p (event-type event)
                                   (pointer-event-button event)
