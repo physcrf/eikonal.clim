@@ -118,6 +118,17 @@
 (defparameter *affine-test-style*
   (eikonal.clim:make-text-style :sans-serif :roman 20))
 
+(test text.medium-string-width-matches-stream
+  "STREAM-STRING-WIDTH on a raster medium is the cursor advance, like on a stream."
+  (with-device (device :width 100 :height 40 :scale 2)
+    (let* ((medium (eikonal.clim:device-medium device))
+           (stream (eikonal.clim:medium-sheet medium))
+           (style (eikonal.clim:make-text-style :sans-serif :roman 20)))
+      (is (= (eikonal.clim:stream-string-width medium "Ag" :text-style style)
+             (eikonal.clim:stream-string-width stream "Ag" :text-style style)))
+      (is (= (eikonal.clim:stream-string-width medium "Ag" :text-style style)
+             (nth-value 2 (eikonal.clim:text-size medium "Ag" :text-style style)))))))
+
 (test text.affine.scale
   "TRANSFORM-GLYPHS scales glyphs by the medium matrix, not just the position."
   (multiple-value-bind (px0 py0 px1 py1 pink)
