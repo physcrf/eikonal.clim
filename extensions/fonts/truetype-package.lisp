@@ -18,7 +18,11 @@
            #:*families/faces*
            #:*freetype-families/faces*
            #:*freetype-fallback-font-source*
+           #:*freetype-fallback-font-sources*
            #:*truetype-fallback-font-pathname*
+           #:*truetype-fallback-font-pathnames*
+           #:*fallback-font-pathname*
+           #:*fallback-font-pathnames*
            #:ensure-freetype-font
            #:freetype-font
            #:freetype-font-close
@@ -67,7 +71,8 @@
   ;; Helpers
   (:export #:fill-glyph-indexes
            #:font-prepare-glyphs
-           #:text-transformation)
+           #:text-transformation
+           #:text-local-transformation)
   ;; Consumer exports
   (:export #:ttf-port-mixin
            #:ttf-medium-mixin))

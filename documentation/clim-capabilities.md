@@ -1,0 +1,113 @@
+# CLIM 设备能力矩阵（CD1）
+
+> 状态：in-progress（2026-11-27 基线）。记录 `eikonal.clim` 当前**已有**的设备能力、
+> 缺口与对应的测试；CD1 的 WP1–WP8 以本表为验收底稿，完成后把状态改成 current。
+> 目标与工作包见 [eikonal tasks/CD1](../../eikonal/documentation/tasks/CD1-clim-device-capabilities.md)。
+> 本表只描述设备，不描述 `.eikon`/SVG/PDF；编码与页面归 `eikonal.export`。
+
+## 0. 怎么复现
+
+离屏设备就是现有的 raster-image 后端，不需要窗口：
+
+```lisp
+(clime:with-output-to-drawing-stream (stream :raster :pattern :width 800 :height 600)
+  (eikonal.clim:draw-line* stream 10 10 200 10
+                           :line-style (eikonal.clim:make-line-style
+                                        :thickness 2 :dashes '(8 8))))
+;; => 返回一个 image pattern；pattern-array 里是 32 位 ARGB
+```
+
+像素读法：`(eikonal.clim.internals::pattern-array image)` → `(aref array y x)`，
+A/R/G/B 依次在高到低 8 位；背景是不透明白。
+
+## 1. 基线（2026-11-27，raster-image 离屏；soft/hw 共用 render medium）
+
+| 原语 | 现状 | 证据 / 缺口 |
+| :--- | :--- | :--- |
+| 实心矩形/多边形填充 | ✅ | `draw-rectangle* :filled t`，2× 缩放后 bbox/面积按 4× 增长 |
+| 描边 + 厚度 | ✅ | `draw-line* :line-style (:thickness 12)`，12px 宽的带 |
+| dash 切分 | ✅（测试 `line.dashes`） | `:dashes '(8 8)` 在 190px 线上得到 12 段（>1，gap 可见）；设备行扫描断言 >3 段且墨量 < 线长 |
+| cap（butt/round/square） | ✅（测试 `line.caps`） | butt bbox 20..59，round/square 14..65；round 与 square 的墨量不同（612 vs 624）；测试断言 round 在两端都超出 butt |
+| join（miter/bevel/round） | ✅（测试 `line.joins`） | 开口折线 12pt：miter 墨量 1150、round 1138；之前测到相同是因为把 `closed`/`filled` 当位置参数传（它们是关键字选项，默认都填 T），实际画成了填充多边形 |
+| 嵌套 sheet 变换缓存 | ✅（测试 `sheet.transformation-cache`） | 移动 middle pane（scale 2 → translate 5,5）后子 stream 的 `sheet-device-transformation` 原点依次是 (20,40)、(15,25) |
+| medium clip 缓存 | ✅（测试 `sheet.medium-clipping-cache`） | 改 `medium-clipping-region` 后 `sheet-device-region` 失效重算：10×10 → 50×50 |
+| 裁剪（嵌套） | ✅（测试 `clip.medium-level`） | 外层 0..100 + 内层 20..60，只有内层有墨；`MEDIUM-DEVICE-REGION` 现在会与 medium 自己的 clipping region 求交（之前直接用 `sheet-device-region`，medium 级 clip 被忽略） |
+| 变换后 region 的绘制 | ✅ | 剪切/旋转的矩形 bbox 与矩阵一致 |
+| 文字：纯平移 | ✅ | `draw-text*` fast path（每个字形 stencil 直接贴） |
+| 文字：旋转（toward 方向） | ✅ | `:toward-x/:toward-y` 旋转，bbox 与旋转一致 |
+| 文字：缩放 | ✅（WP1，`transform-glyphs t`） | 1.5× 下 bbox 宽度 17→26、墨量 122→357 |
+| 文字：剪切（medium matrix） | ✅（WP1） | `:transform-glyphs t` 时把 medium 矩阵合成进字形变换，再按 `(font, code, direction, matrix)` 缓存逐字变换后的 alpha mask；3pt 剪切下墨盒变宽（宽 10→13） |
+| 文字：性能 | ✅（WP1） | 800×600 离屏、300 次 “Ag”：平移 0.67ms/次、旋转 0.08ms/次、1.5× 缩放 0.023ms/次（远低于 ≤1.5× 预算） |
+| 窗口帧与离屏设备一致 | ✅（SDL2 测试 `test-device-comparison`） | 同一场景画在 SDL2 软/硬渲染窗口与 raster 设备上，104 个采样点逐点比较：soft 与 hard 均 mean diff 0.00、104/104 在容差内 |
+| 1×/2× 设备一致性 | ✅（测试 `device.scale-1x-2x`） | 同一场景在 1× 与 2× 设备上渲染后，逐像素（2×2 块平均）平均差 7.04/255、大差异像素 5.05%；文字/虚线 AA 分辨率不同，容差 mean<10、big<8% |
+| 图片 pattern 的旋转/剪切 | ❌ 仍缺 | 20×20 图片 sheared 后 bbox 仍 20×27；文字不再依赖它（WP1 走字形 mask），导出层若要变换任意图片需另补仿射采样 |
+| 离屏尺寸/缩放 | ✅ | 同一矩形 1×/2× 渲染，bbox/墨量按 4× |
+| 背景/alpha | ✅ | `make-raster-device :background`（含 `+transparent-ink+` → alpha 0）；`device-clear :ink` |
+| 字体回退链 | ✅（WP5，测试 `fonts.fallback-chain`） | 三级有序链：zpb 主字体 → `*fallback-font-pathname*`/`*fallback-font-pathnames*`（zpb .ttf）；zpb 主字体 → `*freetype-fallback-font-source*`/`*freetype-fallback-font-sources*`（FreeType 脸）；FreeType 主字体 → `*truetype-fallback-font-pathname*`/`*truetype-fallback-font-pathnames*`。首个有该字形的字体胜出；单变量仍是链首，旧配置不变 |
+| 设备协议 | ✅（WP6） | `silex/drawing/device.lisp`：begin/end、clear、pixel access、scale、image；raster 实现见下。录制入口保留，未实现时显式报 `device-recording-unsupported` |
+
+## 2. 已确认的缺口与计划
+
+### 2.1 文字/图片的仿射变换（WP1）
+
+两条渲染路径：
+
+- **fast**：`draw-glyphs/fast` 直接贴字形 stencil，只支持平移；
+- **ugly**：`draw-glyphs/ugly` 把整串渲染成一张 pixmap，再 `draw-design` 一个
+  transformed pattern。raster 后端的 pattern 填充（`with-brushes` 的
+  `%rgba-pattern` 分支）按目标像素索引 pattern 数组，**只近似平移/缩放**，
+  旋转和剪切丢失。
+
+文字矩阵还缺一步：`medium-draw-text* :around ((medium transform-coordinates-mixin))`
+在把坐标变换到设备空间后把 medium transformation 重置为 identity；
+`text-transformation` 随后用 `medium-device-transformation` 只能看到 identity，
+所以 medium 矩阵（剪切/缩放）从来不是字形变换的一部分。旋转能用只是因为
+`toward` 方向已经变成设备坐标，旋转角是从方向反推的。
+
+**已落地（WP1）**：
+
+1. `TEXT-TRANSFORMATION` 拆出 `TEXT-LOCAL-TRANSFORMATION`（字形局部平移/旋转）；
+   `TRANSFORM-GLYPHS` 为真时，render medium 用
+   `medium-transformation ∘ text-local-transformation`，矩阵不再在
+   `medium-device-transformation` 里丢失。
+2. 非平移文字不再走整串 pixmap。新增 `draw-glyphs/affine`：逐字取 alpha
+   stencil，用 2×2 矩阵的逆映射做双线性采样，得到设备空间的 mask，再按
+   `fill-image-mask` 贴到整数位置。mask 按
+   `(font, code, direction, quantized-matrix)` 缓存（medium 上的弱引用式
+   `%affine-glyph-cache`）。平移仍走原来的 stencil fast path。
+3. 图片 pattern 的仿射采样仍不支持；文字已经绕开它，导出层若要旋转/剪切
+   任意图片需另做（或明确只支持轴对齐）。
+
+### 2.2 离屏设备 API（WP4）
+
+已完成：`make-raster-device :width :height :scale :background` 返回一个持久设备；
+`device-medium` 是长期存在的 engrafted medium，`device-clear`、`device-pixel`
+（物理像素、可 `setf`）、`device-end`（快照 + 拆端口）都可用。透明底用
+`+transparent-ink+`。`with-output-to-drawing-stream` 仍保留为一次性入口。
+
+仍待补：与窗口（sdl2 soft/hw）同一内容的 2× 逐像素对比测试（AA 容差）；
+设备目前不带窗口后端的录制。
+
+### 2.3 设备协议（WP6）
+
+已完成：`silex/drawing/device.lisp` 定义 `device` 类与 begin/end/clear/pixel/
+scale/image 协议；raster-image 的 `raster-device` 是第一个实现。录制入口
+（`device-start/stop-recording`、`device-recording-p`）已保留，未实现时显式
+报 `device-recording-unsupported`（CD1 §9 开放问题 4 仍按「先留协议」处理）。
+
+### 2.4 字体回退（WP5）
+
+**已落地**：三个方向都改成有序列表（保留单变量为链首），`font-generate-glyph`
+与 `glyph-source` 逐项尝试，第一个存在该字形的字体胜出；回退字形按
+`主字体 units/em ÷ 回退字体 units/em` 缩放，基线一致，行高仍取主字体的
+ascent/descent（`text-style-ascent/descent` 不变）。测试 `fonts.fallback-chain`：
+DejaVu 主字体缺「中」，链 `[DejaVu, Noto CJK face 7]` 中第二个字体提供字形，
+且不改变主字体度量；只放 DejaVu 时形状与无回退相同。
+
+## 3. 测试
+
+- 现有：`eikonal.clim/test` 2101 项、`eikonal.clim.raster-image/test` 74 项，
+  两个已知红已在 WP8 修掉（见 HX1 之后的提交）。
+- 待补：`check-clim-capabilities` 风格的原语 golden（dash/cap/join、嵌套裁剪、
+  1×/2× 一致性、旋转/缩放/剪切文字、图片仿射）。
+- 临时探针（不提交）在 `.hx1-logs/cap-probe.lisp`；本表的数字来自它。

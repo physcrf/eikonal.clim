@@ -51,7 +51,9 @@
   :components ((:file "plain-sheet")))  ; testing
 
 (defsystem "eikonal.clim.sdl2/test"
-  :depends-on ("eikonal.clim.sdl2")
+  :depends-on ("eikonal.clim.sdl2"
+               ;; WP4: the window frame is compared against the offscreen device.
+               "eikonal.clim.raster-image")
   :components ((:file "sdl2-backend-tests"))
   :perform (test-op (operation component)
              (let ((failures (uiop:symbol-call '#:eikonal.clim.sdl2

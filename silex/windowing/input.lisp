@@ -40,6 +40,16 @@
   (when (%sheet-event-queue-owner-p sheet)
     (setf (queue-port (sheet-event-queue sheet)) nil)))
 
+(defmethod dispatch-event ((sheet basic-sheet) event)
+  "A sheet without a sheet-input mixin does not consume events.
+
+Terminal selection events (paste/abort/clear) are distributed to the action's
+sheet to report the outcome; when that sheet is a plain BASIC-SHEET there is
+nothing to handle them, and signaling NO-APPLICABLE-METHOD would make the
+selection protocol unusable for store-only sheets.  Ignore them instead."
+  (declare (ignore event))
+  nil)
+
 (defmethod dispatch-event ((sheet standard-sheet-input-mixin) event)
   (queue-event sheet event))
 

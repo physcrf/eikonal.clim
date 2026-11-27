@@ -203,10 +203,16 @@
     (medium-transformation medium)))
 
 (defmethod medium-device-region ((medium medium))
-  (if-let ((sheet (medium-sheet medium)))
-    (sheet-device-region sheet)
-    (transform-region (medium-device-transformation medium)
-                      (medium-clipping-region medium))))
+  (let ((own (transform-region
+              (compose-transformations (medium-device-transformation medium)
+                                       (medium-transformation medium))
+              (medium-clipping-region medium))))
+    (if-let ((sheet (medium-sheet medium)))
+      ;; SHEET-DEVICE-REGION accounts for the sheet's own clipping; the
+      ;; medium may carry a *narrower* clip (WITH-DRAWING-OPTIONS on a medium,
+      ;; e.g. an exporter's device medium), so intersect both.
+      (region-intersection (sheet-device-region sheet) own)
+      own)))
 
 (defmethod medium-native-transformation ((medium medium))
   (if-let ((sheet (medium-sheet medium)))

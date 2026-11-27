@@ -116,3 +116,7 @@
 /Documentation/Manual/mcclim/
 *.lx64fsl
 /Documentation/Manual/mcclim.html
+
+# Raster-image test output (written into the checkout by the upstream tests)
+/raster-image-*.png
+/with-output-to-drawing-stream-raster-*.png

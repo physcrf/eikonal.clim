@@ -16,6 +16,14 @@
                   ;;#:save-image-to-file
                   ;;#:save-image-to-stream
                   )
+    (:export
+     ;; CD1 WP4/WP6: persistent offscreen device.
+     #:make-raster-device
+     #:raster-device
+     #:raster-device-p
+     #:raster-device-port
+     #:raster-device-sheet
+     #:raster-device-finished-p)
     ;; deprecated
     (:export
      #:with-output-to-raster-image-stream
