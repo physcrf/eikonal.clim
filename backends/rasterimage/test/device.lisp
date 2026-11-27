@@ -180,3 +180,51 @@
       ;; A rotated run is taller than a horizontal one.
       (is (> (- ry1 ry0) (- py1 py0))
           (format nil "plain-h=~a rotated-h=~a" (- py1 py0) (- ry1 ry0))))))
+
+;;; ---------------------------------------------------------------------------
+;;; CD1 WP2: line styles (dash / cap / join) on the offscreen device.
+;;; ---------------------------------------------------------------------------
+
+(defun ink-p (device x y)
+  (let ((pixel (eikonal.clim:device-pixel device x y)))
+    (not (eql pixel #xFFFFFFFF))))
+
+(defun row-runs (device row from to)
+  "Number of ink runs on ROW between columns FROM and TO."
+  (let ((runs 0)
+        (inside nil))
+    (loop for x from from below to
+          for on = (ink-p device x row)
+          do (unless (eq on inside)
+               (setf inside on)
+               (when on (incf runs))))
+    runs))
+
+(test line.dashes
+  "DASHES splits a stroke into gaps on the offscreen device."
+  (with-device (device :width 200 :height 20)
+    (eikonal.clim:draw-line* (eikonal.clim:device-medium device)
+                             5 10 195 10
+                             :line-style (eikonal.clim:make-line-style
+                                          :thickness 2 :dashes '(8 8)))
+    (is (> (row-runs device 10 0 200) 3))
+    (let ((ink (loop for x below 200 count (ink-p device x 10))))
+      (is (< ink 190)))))
+
+(test line.caps
+  "ROUND/SQUARE caps extend the stroke past the endpoints; BUTT does not."
+  (flet ((extent (cap)
+           (with-device (device :width 100 :height 40)
+             (eikonal.clim:draw-line* (eikonal.clim:device-medium device)
+                                      30 20 70 20
+                                      :line-style (eikonal.clim:make-line-style
+                                                   :thickness 12 :cap-shape cap))
+             (text-ink-bbox device))))
+    (multiple-value-bind (bx0 by0 bx1 by1 bink) (extent :butt)
+      (declare (ignore by0 by1))
+      (multiple-value-bind (rx0 ry0 rx1 ry1 rink) (extent :round)
+        (declare (ignore ry0 ry1))
+        (is (plusp bink))
+        (is (plusp rink))
+        (is (> bx0 rx0) (format nil "butt=~a round=~a" bx0 rx0))
+        (is (< bx1 rx1) (format nil "butt=~a round=~a" bx1 rx1))))))
