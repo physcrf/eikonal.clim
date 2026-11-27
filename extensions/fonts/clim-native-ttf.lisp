@@ -817,7 +817,11 @@ of resulting sequence are equal."
   (:documentation "Mixed in when the medium text-style-mapping returns
 a font implementing the protocol defined below."))
 
-(defun text-transformation (medium x0 y0 x1 y1 line-direction transform-glyphs)
+(defun text-local-transformation (x0 y0 x1 y1 line-direction)
+  "Glyph-local transformation of a text run: translation plus optional rotation.
+
+Coordinates are user coordinates; the medium matrix is not included.  This is
+what an affine glyph renderer needs to compose with its own matrix."
   (labels ((draw-text-rotation (fx fy tx ty)
              ;; Rounding here is important to ensure a numerical stability of rotation.
              (let* ((dx (- (round-coordinate tx) (round-coordinate fx)))
@@ -834,12 +838,15 @@ a font implementing the protocol defined below."))
                  (compose-transformations
                   (make-translation-transformation fx fy)
                   (draw-text-rotation fx fy tx ty)))))
-    (if transform-glyphs
-        (compose-transformations (medium-device-transformation medium)
-                                 (text-transformation x0 y0 x1 y1))
-        (with-transformed-positions* ((medium-transformation medium) x0 y0 x1 y1)
-          (compose-transformations (medium-native-transformation medium)
-                                   (text-transformation x0 y0 x1 y1))))))
+    (text-transformation x0 y0 x1 y1)))
+
+(defun text-transformation (medium x0 y0 x1 y1 line-direction transform-glyphs)
+  (if transform-glyphs
+      (compose-transformations (medium-device-transformation medium)
+                               (text-local-transformation x0 y0 x1 y1 line-direction))
+      (with-transformed-positions* ((medium-transformation medium) x0 y0 x1 y1)
+        (compose-transformations (medium-native-transformation medium)
+                                 (text-local-transformation x0 y0 x1 y1 line-direction)))))
 
 (defmethod text-style-ascent (text-style (medium ttf-medium-mixin))
   (let ((font (text-style-mapping (port medium) text-style)))

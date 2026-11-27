@@ -32,10 +32,11 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 | 裁剪（嵌套） | ✅ | 外层 0..100 + 内层 20..60，只有内层有墨；外层像素保持背景 |
 | 变换后 region 的绘制 | ✅ | 剪切/旋转的矩形 bbox 与矩阵一致 |
 | 文字：纯平移 | ✅ | `draw-text*` fast path（每个字形 stencil 直接贴） |
-| 文字：旋转（toward 方向） | ✅ | `:toward-x/:toward-y` 旋转 30°，bbox 与旋转一致 |
-| 文字：缩放 | ✅（需 `:transform-glyphs t`） | 1.5× 下 bbox 宽度 17→26、墨量 122→278（≈1.5²） |
-| 文字：剪切（medium matrix） | ❌ **缺口** | `with-drawing-options (:transformation 剪切)` + `:transform-glyphs t` 仍是未剪切字形；`text-transformation` 在 `transform-coordinates-mixin` 的 `:around` 里拿不到原矩阵 |
-| 图片 pattern 的旋转/剪切 | ❌ **缺口** | 20×20 图片 sheared 后 bbox 仍 20×27（未剪切）；rotate 30° 也不完整 |
+| 文字：旋转（toward 方向） | ✅ | `:toward-x/:toward-y` 旋转，bbox 与旋转一致 |
+| 文字：缩放 | ✅（WP1，`transform-glyphs t`） | 1.5× 下 bbox 宽度 17→26、墨量 122→357 |
+| 文字：剪切（medium matrix） | ✅（WP1） | `:transform-glyphs t` 时把 medium 矩阵合成进字形变换，再按 `(font, code, direction, matrix)` 缓存逐字变换后的 alpha mask；3pt 剪切下墨盒变宽（宽 10→13） |
+| 文字：性能 | ✅（WP1） | 800×600 离屏、300 次 “Ag”：平移 0.67ms/次、旋转 0.08ms/次、1.5× 缩放 0.023ms/次（远低于 ≤1.5× 预算） |
+| 图片 pattern 的旋转/剪切 | ❌ 仍缺 | 20×20 图片 sheared 后 bbox 仍 20×27；文字不再依赖它（WP1 走字形 mask），导出层若要变换任意图片需另补仿射采样 |
 | 离屏尺寸/缩放 | ✅ | 同一矩形 1×/2× 渲染，bbox/墨量按 4× |
 | 背景/alpha | ✅ | `make-raster-device :background`（含 `+transparent-ink+` → alpha 0）；`device-clear :ink` |
 | 字体回退链 | ⚠️ 单级 | FreeType 主字体缺字 → `*truetype-fallback-font-pathname*`（zpb-ttf）一级；没有按脚本的多级链 |
@@ -59,14 +60,19 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 所以 medium 矩阵（剪切/缩放）从来不是字形变换的一部分。旋转能用只是因为
 `toward` 方向已经变成设备坐标，旋转角是从方向反推的。
 
-计划（WP1）：
+**已落地（WP1）**：
 
-1. 在 `medium-draw-text* :around` 里把**重置前**的 device transformation 绑进
-   `*medium-draw-text-transformation*`；`text-transformation` 在
-   `transform-glyphs` 为真时用它而不是重置后的 identity。
-2. 非平移变换不再走整串 pixmap；按 `(font, code, size, quantized-matrix)` 缓存
-   变换后的字形 pixmap（或走字形轮廓的 AA 光栅化），逐字贴到设备坐标。
-3. 图片 pattern 的仿射采样同样需要修（或明确只支持轴对齐，导出层绕开）。
+1. `TEXT-TRANSFORMATION` 拆出 `TEXT-LOCAL-TRANSFORMATION`（字形局部平移/旋转）；
+   `TRANSFORM-GLYPHS` 为真时，render medium 用
+   `medium-transformation ∘ text-local-transformation`，矩阵不再在
+   `medium-device-transformation` 里丢失。
+2. 非平移文字不再走整串 pixmap。新增 `draw-glyphs/affine`：逐字取 alpha
+   stencil，用 2×2 矩阵的逆映射做双线性采样，得到设备空间的 mask，再按
+   `fill-image-mask` 贴到整数位置。mask 按
+   `(font, code, direction, quantized-matrix)` 缓存（medium 上的弱引用式
+   `%affine-glyph-cache`）。平移仍走原来的 stencil fast path。
+3. 图片 pattern 的仿射采样仍不支持；文字已经绕开它，导出层若要旋转/剪切
+   任意图片需另做（或明确只支持轴对齐）。
 
 ### 2.2 离屏设备 API（WP4）
 

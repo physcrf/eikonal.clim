@@ -67,7 +67,8 @@
   ;; Helpers
   (:export #:fill-glyph-indexes
            #:font-prepare-glyphs
-           #:text-transformation)
+           #:text-transformation
+           #:text-local-transformation)
   ;; Consumer exports
   (:export #:ttf-port-mixin
            #:ttf-medium-mixin))

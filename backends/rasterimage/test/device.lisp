@@ -89,3 +89,94 @@
     (is (null (eikonal.clim:device-recorded-operations device)))
     (signals eikonal.clim:device-recording-unsupported
       (eikonal.clim:device-start-recording device))))
+
+;;; ---------------------------------------------------------------------------
+;;; CD1 WP1: affine text rendering.
+;;; ---------------------------------------------------------------------------
+
+(defun text-ink-bbox (device)
+  "Bounding box and ink pixel count of a white-background device image."
+  (let* ((array (eikonal.clim.extensions:pattern-array
+                 (eikonal.clim:device-image device)))
+         (height (array-dimension array 0))
+         (width (array-dimension array 1))
+         (xmin width) (ymin height) (xmax -1) (ymax -1)
+         (ink 0))
+    (dotimes (y height)
+      (dotimes (x width)
+        (unless (= (aref array y x) #xFFFFFFFF)
+          (incf ink)
+          (setf xmin (min xmin x) xmax (max xmax x)
+                ymin (min ymin y) ymax (max ymax y)))))
+    (values xmin ymin xmax ymax ink)))
+
+(defun text-device-bbox (thunk)
+  (with-device (device :width 200 :height 100)
+    (funcall thunk (eikonal.clim:device-medium device))
+    (text-ink-bbox device)))
+
+(defparameter *affine-test-style*
+  (eikonal.clim:make-text-style :sans-serif :roman 20))
+
+(test text.affine.scale
+  "TRANSFORM-GLYPHS scales glyphs by the medium matrix, not just the position."
+  (multiple-value-bind (px0 py0 px1 py1 pink)
+      (text-device-bbox
+       (lambda (m)
+         (eikonal.clim:draw-text* m "Ag" 10 60 :text-style *affine-test-style*)))
+    (declare (ignore py0 py1))
+    (multiple-value-bind (sx0 sy0 sx1 sy1 sink)
+        (text-device-bbox
+         (lambda (m)
+           (eikonal.clim:with-drawing-options
+               (m :transformation
+                  (eikonal.clim:make-scaling-transformation 1.5 1.5))
+             (eikonal.clim:draw-text* m "Ag" 10 60 :transform-glyphs t
+                                      :text-style *affine-test-style*))))
+      (declare (ignore sy0 sy1))
+      (let ((ratio (/ (float (- sx1 sx0)) (max 1 (- px1 px0)))))
+        (is (plusp pink))
+        (is (plusp sink))
+        (is (<= 1.25 ratio 1.9) (format nil "ratio=~a" ratio))))))
+
+(test text.affine.shear
+  "A horizontal shear reaches the glyphs, widening their ink box."
+  (multiple-value-bind (px0 py0 px1 py1 pink)
+      (text-device-bbox
+       (lambda (m)
+         (eikonal.clim:draw-text* m "A" 10 60 :text-style *affine-test-style*)))
+    (declare (ignore py0 py1))
+    (multiple-value-bind (sx0 sy0 sx1 sy1 sink)
+        (text-device-bbox
+         (lambda (m)
+           (eikonal.clim:with-drawing-options
+               (m :transformation
+                  (eikonal.clim:make-3-point-transformation* 0 0 1 0 0 1 0 0 1 0 0.35 1))
+             (eikonal.clim:draw-text* m "A" 10 60 :transform-glyphs t
+                                      :text-style *affine-test-style*))))
+      (declare (ignore sy0 sy1))
+      (is (plusp pink))
+      (is (plusp sink))
+      ;; The sheared glyph is wider than the plain one (the exact pixels are
+      ;; font-dependent; the direction is not).
+      (is (> (- sx1 sx0) (- px1 px0))
+          (format nil "plain=~a sheared=~a" (- px1 px0) (- sx1 sx0))))))
+
+(test text.affine.rotation
+  "Rotation from the TOWARD direction is applied to the glyph shapes."
+  (multiple-value-bind (px0 py0 px1 py1 pink)
+      (text-device-bbox
+       (lambda (m)
+         (eikonal.clim:draw-text* m "AAAA" 10 80 :text-style *affine-test-style*)))
+    (declare (ignore px0 py0 pink))
+    (multiple-value-bind (rx0 ry0 rx1 ry1 rink)
+        (text-device-bbox
+         (lambda (m)
+           (eikonal.clim:draw-text* m "AAAA" 10 80 :toward-x 40 :toward-y 50
+                                    :transform-glyphs t
+                                    :text-style *affine-test-style*)))
+      (declare (ignore rx0 ry0))
+      (is (plusp rink))
+      ;; A rotated run is taller than a horizontal one.
+      (is (> (- ry1 ry0) (- py1 py0))
+          (format nil "plain-h=~a rotated-h=~a" (- py1 py0) (- ry1 ry0))))))
