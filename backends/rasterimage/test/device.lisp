@@ -373,3 +373,21 @@ server path per call keeps tests from sharing a cached port."
             eikonal.clim.truetype:*freetype-fallback-font-sources* old-ft
             eikonal.clim.truetype:*freetype-fallback-font-source* old-single-ft)
       (ignore-errors (eikonal.clim:device-end device)))))
+
+(test line.joins
+  "MITER and ROUND joins differ on a stroked open polyline."
+  (flet ((ink (joint)
+           (with-device (device :width 100 :height 60)
+             (eikonal.clim:draw-polygon* (eikonal.clim:device-medium device)
+                                         (list 20 40 50 10 80 40)
+                                         :closed nil :filled nil
+                                         :line-thickness 12
+                                         :line-joint-shape joint)
+             (text-ink-bbox device))))
+    (multiple-value-bind (mx0 my0 mx1 my1 mink) (ink :miter)
+      (declare (ignore mx0 my0 mx1 my1))
+      (multiple-value-bind (rx0 ry0 rx1 ry1 rink) (ink :round)
+        (declare (ignore rx0 ry0 rx1 ry1))
+        (is (plusp mink))
+        (is (plusp rink))
+        (is (/= mink rink) (format nil "miter=~a round=~a" mink rink))))))
