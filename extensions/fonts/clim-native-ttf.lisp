@@ -43,7 +43,14 @@
 ;;; that the value is a plist (:PATH PATH :INDEX N), so a collection face can be
 ;;; selected.  The functions are defined in freetype-font.lisp, loaded after
 ;;; this file.
-(defvar *freetype-families/faces* nil)
+(defvar *freetype-families/faces* nil
+  "Text styles mapped to FreeType faces.  See FREETYPE-FONT.LISP.")
+(defvar *fontconfig-freetype-faces* nil
+  "Fontconfig faces with CFF/PostScript outlines, registered by FONTCONFIG
+before this file loads.  Merged into *FREETYPE-FAMILIES/FACES* below.")
+
+(setf *freetype-families/faces* (append *fontconfig-freetype-faces*
+                                       *freetype-families/faces*))
 (declaim (ftype (function (t t t &key (:index t)) t) ensure-freetype-font))
 (declaim (ftype (function (t) t) freetype-font-close))
 

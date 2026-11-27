@@ -36,6 +36,22 @@
 
 (defvar *families/faces* nil)
 
+(defvar *fontconfig-freetype-faces* nil
+  "Fontconfig faces with CFF/PostScript outlines, in the shape of
+*FREETYPE-FAMILIES/FACES*; CLIM-NATIVE-TTF merges this after it loads.")
+
+(defun postscript-outline-font-p (path)
+  "True when PATH's sfnt header is OTTO (OpenType/CFF, not TrueType glyf).
+ZPB-TTF cannot open those; they must go through FreeType."
+  (handler-case
+      (with-open-file (stream path :direction :input
+                                   :element-type '(unsigned-byte 8))
+        (let ((header (make-array 4 :element-type '(unsigned-byte 8))))
+          (and (= (read-sequence header stream) 4)
+               (string= "OTTO"
+                        (map 'string #'code-char header)))))
+    (error () nil)))
+
 (defun invoke-with-truetype-path-restart (continuation)
   (restart-case (funcall continuation)
     (change-font-path (new-path)
@@ -74,11 +90,29 @@
       ;; AMS symbols, which FreeSerif carries.  A machine without it simply has
       ;; no :FREE-SERIF family -- ask for it and you get the usual "can't map the
       ;; text style" error, so a caller that needs one should check first.
+      ;; FreeSerif is an OpenType/CFF file on this system, not a TrueType
+      ;; `glyf' face.  Register it for FreeType; handing it to ZPB-TTF raises
+      ;; "OpenType font with PostScript outlines not supported" and every retry
+      ;; reopens the file.
       ,@(let ((free (ignore-errors (find-fontconfig-font "FreeSerif"))))
-          (when free `(((:free-serif :roman) . ,free)))))))
+          (when free
+            (if (postscript-outline-font-p free)
+                (progn
+                  (pushnew (cons '(:free-serif :roman)
+                                 (list :path free :index 0))
+                           *fontconfig-freetype-faces*
+                           :test #'equal :key #'car)
+                  nil)
+                `(((:free-serif :roman) . ,free))))))))
 
 (defun autoconfigure-fonts ()
-  (setf *families/faces* (default-font/family-map)))
+  (setf *families/faces* (default-font/family-map))
+  ;; FONTCONFIG is loaded before CLIM-NATIVE-TTF, so the initial CFF entry is
+  ;; merged by that file.  On a later reconfiguration, update the live map too.
+  (when (boundp '*freetype-families/faces*)
+    (dolist (entry *fontconfig-freetype-faces*)
+      (pushnew entry *freetype-families/faces*
+               :test #'equal :key #'car))))
 
 
 ;;; `fc-match' implementation
