@@ -31,7 +31,7 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 | join（miter/bevel/round） | ⚠️ 待查 | 与 dash 同一条 `paths:stroke-path` 路径；设备上 miter 与 round 的墨量曾测到完全相同（930/930），说明 join 形状可能没有生效，下一轮查 |
 | 嵌套 sheet 变换缓存 | ✅（测试 `sheet.transformation-cache`） | 移动 middle pane（scale 2 → translate 5,5）后子 stream 的 `sheet-device-transformation` 原点依次是 (20,40)、(15,25) |
 | medium clip 缓存 | ✅（测试 `sheet.medium-clipping-cache`） | 改 `medium-clipping-region` 后 `sheet-device-region` 失效重算：10×10 → 50×50 |
-| 裁剪（嵌套） | ✅ | 外层 0..100 + 内层 20..60，只有内层有墨；外层像素保持背景 |
+| 裁剪（嵌套） | ✅（测试 `clip.medium-level`） | 外层 0..100 + 内层 20..60，只有内层有墨；`MEDIUM-DEVICE-REGION` 现在会与 medium 自己的 clipping region 求交（之前直接用 `sheet-device-region`，medium 级 clip 被忽略） |
 | 变换后 region 的绘制 | ✅ | 剪切/旋转的矩形 bbox 与矩阵一致 |
 | 文字：纯平移 | ✅ | `draw-text*` fast path（每个字形 stencil 直接贴） |
 | 文字：旋转（toward 方向） | ✅ | `:toward-x/:toward-y` 旋转，bbox 与旋转一致 |

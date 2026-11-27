@@ -304,3 +304,17 @@ server path per call keeps tests from sharing a cached port."
              (let ((region (eikonal.clim:sheet-device-region child)))
                (is (eikonal.clim:region-contains-position-p region 40 40)))))
       (ignore-errors (eikonal.clim:destroy-port port)))))
+
+(test clip.medium-level
+  "MEDIUM-DEVICE-REGION intersects the medium's own clipping region."
+  (with-device (device :width 100 :height 100)
+    (let ((medium (eikonal.clim:device-medium device)))
+      (eikonal.clim:with-drawing-options
+          (medium :clipping-region (eikonal.clim:make-rectangle* 0 0 100 100))
+        (eikonal.clim:with-drawing-options
+            (medium :clipping-region (eikonal.clim:make-rectangle* 20 20 60 60))
+          (eikonal.clim:draw-rectangle* medium 0 0 100 100
+                                        :filled t :ink eikonal.clim:+black+))))
+    (is (not (ink-p device 5 5)))
+    (is (ink-p device 40 40))
+    (is (not (ink-p device 90 90)))))
