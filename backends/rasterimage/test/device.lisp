@@ -228,3 +228,79 @@
         (is (plusp rink))
         (is (> bx0 rx0) (format nil "butt=~a round=~a" bx0 rx0))
         (is (< bx1 rx1) (format nil "butt=~a round=~a" bx1 rx1))))))
+
+;;; ---------------------------------------------------------------------------
+;;; CD1 WP3: sheet/medium transform and clip caches.
+;;; ---------------------------------------------------------------------------
+
+(defvar *test-sheet-counter* 987000)
+
+(defun make-test-sheet-tree (&key (child-kind :stream))
+  "A fresh raster sheet tree: (values port graft top middle child).
+
+TOP is the unmanaged top-level, MIDDLE a plain pane, CHILD the drawing target.
+The middle pane lets a test move a parent (not the window-managed top level)
+and check that the child's cached transformations are invalidated.  A unique
+server path per call keeps tests from sharing a cached port."
+  (let* ((port (eikonal.clim:find-port
+                :server-path (list :raster :num-pages (incf *test-sheet-counter*)
+                                   :width 100 :height 100)))
+         (graft (eikonal.clim:find-graft :port port))
+         (top (eikonal.clim.raster-image::make-raster-top-level-sheet port))
+         (middle (make-instance 'climi::multiple-child-composite-pane :port port))
+         (child (ecase child-kind
+                  (:stream (eikonal.clim.raster-image::make-raster-image-stream port))
+                  (:pane (make-instance 'eikonal.clim:basic-pane :port port)))))
+    (eikonal.clim:sheet-adopt-child top middle)
+    (eikonal.clim:sheet-adopt-child middle child)
+    (eikonal.clim:sheet-adopt-child graft top)
+    (setf (eikonal.clim:sheet-region middle)
+          (eikonal.clim:make-rectangle* 0 0 100 100))
+    (setf (eikonal.clim:sheet-region child)
+          (eikonal.clim:make-rectangle* 0 0 100 100))
+    (values port graft top middle child)))
+
+(defun position-of-sheet-origin (sheet)
+  (eikonal.clim:transform-position (eikonal.clim:sheet-device-transformation sheet) 0 0))
+
+(test sheet.transformation-cache
+  "Moving a parent sheet invalidates the child's cached device transformation."
+  (multiple-value-bind (port graft top middle child)
+      (make-test-sheet-tree :child-kind :stream)
+    (declare (ignore graft top))
+    (unwind-protect
+         (progn
+           (setf (eikonal.clim:sheet-transformation child)
+                 (eikonal.clim:make-translation-transformation 10 20))
+           (multiple-value-bind (x y) (position-of-sheet-origin child)
+             (is (= 10 x)) (is (= 20 y)))
+           (setf (eikonal.clim:sheet-transformation middle)
+                 (eikonal.clim:make-scaling-transformation 2 2))
+           (multiple-value-bind (x y) (position-of-sheet-origin child)
+             (is (= 20 x) (format nil "x=~a" x))
+             (is (= 40 y) (format nil "y=~a" y)))
+           (setf (eikonal.clim:sheet-transformation middle)
+                 (eikonal.clim:make-translation-transformation 5 5))
+           (multiple-value-bind (x y) (position-of-sheet-origin child)
+             (is (= 15 x) (format nil "x=~a" x))
+             (is (= 25 y) (format nil "y=~a" y))))
+      (ignore-errors (eikonal.clim:destroy-port port)))))
+
+(test sheet.medium-clipping-cache
+  "Changing the medium clipping region invalidates the cached device region."
+  (multiple-value-bind (port graft top middle child)
+      (make-test-sheet-tree :child-kind :pane)
+    (declare (ignore graft top middle))
+    (unwind-protect
+         (progn
+           (eikonal.clim:with-sheet-medium (medium child)
+             (setf (eikonal.clim:medium-clipping-region medium)
+                   (eikonal.clim:make-rectangle* 0 0 10 10))
+             (let ((region (eikonal.clim:sheet-device-region child)))
+               (is (eikonal.clim:region-contains-position-p region 5 5))
+               (is (not (eikonal.clim:region-contains-position-p region 50 50))))
+             (setf (eikonal.clim:medium-clipping-region medium)
+                   (eikonal.clim:make-rectangle* 0 0 50 50))
+             (let ((region (eikonal.clim:sheet-device-region child)))
+               (is (eikonal.clim:region-contains-position-p region 40 40)))))
+      (ignore-errors (eikonal.clim:destroy-port port)))))

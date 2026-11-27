@@ -28,7 +28,9 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 | 描边 + 厚度 | ✅ | `draw-line* :line-style (:thickness 12)`，12px 宽的带 |
 | dash 切分 | ✅（测试 `line.dashes`） | `:dashes '(8 8)` 在 190px 线上得到 12 段（>1，gap 可见）；设备行扫描断言 >3 段且墨量 < 线长 |
 | cap（butt/round/square） | ✅（测试 `line.caps`） | butt bbox 20..59，round/square 14..65；round 与 square 的墨量不同（612 vs 624）；测试断言 round 在两端都超出 butt |
-| join（miter/bevel/round） | ✅（实现已在 `stroke-path`） | 与 dash 同一条 `paths:stroke-path` 路径；待补 golden |
+| join（miter/bevel/round） | ⚠️ 待查 | 与 dash 同一条 `paths:stroke-path` 路径；设备上 miter 与 round 的墨量曾测到完全相同（930/930），说明 join 形状可能没有生效，下一轮查 |
+| 嵌套 sheet 变换缓存 | ✅（测试 `sheet.transformation-cache`） | 移动 middle pane（scale 2 → translate 5,5）后子 stream 的 `sheet-device-transformation` 原点依次是 (20,40)、(15,25) |
+| medium clip 缓存 | ✅（测试 `sheet.medium-clipping-cache`） | 改 `medium-clipping-region` 后 `sheet-device-region` 失效重算：10×10 → 50×50 |
 | 裁剪（嵌套） | ✅ | 外层 0..100 + 内层 20..60，只有内层有墨；外层像素保持背景 |
 | 变换后 region 的绘制 | ✅ | 剪切/旋转的矩形 bbox 与矩阵一致 |
 | 文字：纯平移 | ✅ | `draw-text*` fast path（每个字形 stencil 直接贴） |
