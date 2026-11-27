@@ -253,27 +253,45 @@ file that is not there, means no fallback.")
 ;;; keeps the old behaviour.
 (defvar *freetype-fallback-font-source* nil)
 
-(defvar *fallback-font-loader* nil)
-(defvar *fallback-font-absent-p* nil)
+(defvar *fallback-font-pathnames* nil
+  "Further zpb-ttf fallback files, tried in order after *FALLBACK-FONT-PATHNAME*.
 
-(defun fallback-font-loader ()
-  "The fallback font's ZPB-TTF loader, or NIL when there is no such file (in
-which case we do not try again)."
-  (when (and (null *fallback-font-loader*) (not *fallback-font-absent-p*))
-    (if (and *fallback-font-pathname* (probe-file *fallback-font-pathname*))
-        (setf *fallback-font-loader* (zpb-ttf:open-font-loader *fallback-font-pathname*))
-        (setf *fallback-font-absent-p* t)))
-  *fallback-font-loader*)
+CD1 WP5: a script chain instead of a single fallback.  The first font that has
+the character wins; metrics still come from the primary font, and the fallback
+glyph is scaled by the units/em ratio so it sits on the same baseline.")
+
+(defvar *fallback-font-loaders* nil)
+(defvar *fallback-font-loaders-key* nil)
+
+(defun fallback-font-loaders ()
+  "ZPB-TTF loaders for the configured fallback chain, in order.
+
+The list is cached; changing either variable list (or the files' existence)
+rebuilds it on the next call."
+  (let ((paths (remove-duplicates
+                (remove nil (cons *fallback-font-pathname* *fallback-font-pathnames*))
+                :test #'equal)))
+    (unless (equal paths *fallback-font-loaders-key*)
+      (setf *fallback-font-loaders-key* paths
+            *fallback-font-loaders*
+            (loop for path in paths
+                  when (probe-file path)
+                    collect (handler-case (zpb-ttf:open-font-loader path)
+                              (error () nil)))))
+    (remove nil *fallback-font-loaders*)))
 
 (defun glyph-source (font char units->pixels)
   "Which glyph, at which scale, draws CHAR for FONT: FONT's own font when it has
-the character, the fallback font when it has not.  Returns (GLYPH . SCALE).
-Each side is scaled by its own units/em, so an ideograph comes out as tall as
-the Latin text beside it, in the full width its design asks for."
+the character, otherwise the first font in the fallback chain that has it.
+Returns (GLYPH . SCALE).  Each side is scaled by its own units/em, so an
+ideograph comes out as tall as the Latin text beside it, in the full width its
+design asks for."
   (let* ((loader (zpb-ttf-font-loader (font-face font)))
          (fallback (and (not (zpb-ttf:glyph-exists-p char loader))
-                        (fallback-font-loader))))
-    (if (and fallback (zpb-ttf:glyph-exists-p char fallback))
+                        (find-if (lambda (candidate)
+                                   (zpb-ttf:glyph-exists-p char candidate))
+                                 (fallback-font-loaders)))))
+    (if fallback
         (cons (zpb-ttf:find-glyph char fallback)
               (* units->pixels (/ (zpb-ttf:units/em loader)
                                   (zpb-ttf:units/em fallback))))

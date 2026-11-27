@@ -375,12 +375,26 @@ FONT-GENERATE-GLYPH signature shared with the zpb-ttf path."
 ;;; characters the primary zpb-ttf font lacks are drawn by it, at the primary
 ;;; font's own size and in exactly the shape FONT-GENERATE-GLYPH promises.
 
-(defun freetype-fallback-font (port size)
-  "The FreeType face named by *FREETYPE-FALLBACK-FONT-SOURCE* at SIZE, or NIL
-when none is configured or the file is not there."
-  (when-let ((source *freetype-fallback-font-source*))
-    (when (probe-file (car source))
-      (ensure-freetype-font port (car source) size :index (or (cdr source) 0)))))
+(defvar *freetype-fallback-font-sources* nil
+  "Further FreeType fallback faces, tried in order after
+*FREETYPE-FALLBACK-FONT-SOURCE*.  Each entry is a pathname or a cons
+(PATHNAME . INDEX) for an OpenType collection face.")
+
+(defun freetype-fallback-fonts (port size)
+  "The configured FreeType fallback faces at SIZE, in order.
+
+*FREETYPE-FALLBACK-FONT-SOURCE* is the first entry, so existing configurations
+keep working; *FREETYPE-FALLBACK-FONT-SOURCES* adds a per-script chain."
+  (loop for source in (remove-duplicates
+                       (remove nil (cons *freetype-fallback-font-source*
+                                         *freetype-fallback-font-sources*))
+                       :test #'equal)
+        for path = (if (consp source) (car source) source)
+        when (and path (probe-file path))
+          collect (ensure-freetype-font port path size
+                                        :index (if (consp source)
+                                                   (or (cdr source) 0)
+                                                   0))))
 
 (defun freetype-font-has-char-p (font char)
   "Whether FONT has a real glyph for CHAR (FT_Get_Char_Index gives 0 for the
@@ -396,10 +410,13 @@ Characters the fallback lacks as well fall through to the primary method and
 its own, older zpb-ttf fallback (*FALLBACK-FONT-PATHNAME*)."
   (multiple-value-bind (char next) (glyph-code-char code)
     (declare (ignore next))
-    (let ((fallback (and (not (zpb-ttf:glyph-exists-p
-                               char (zpb-ttf-font-loader (font-face font))))
-                         (freetype-fallback-font port (font-size font)))))
-      (if (and fallback (freetype-font-has-char-p fallback char))
+    (let ((fallback
+            (and (not (zpb-ttf:glyph-exists-p
+                       char (zpb-ttf-font-loader (font-face font))))
+                 (find-if (lambda (candidate)
+                            (freetype-font-has-char-p candidate char))
+                          (freetype-fallback-fonts port (font-size font))))))
+      (if fallback
           (font-glyph-info fallback code direction)
           (call-next-method)))))
 
@@ -422,13 +439,18 @@ a FreeType face (see *FREETYPE-FAMILIES/FACES*): a plain TrueType `glyf' .ttf
 that zpb-ttf can open.  NIL, or a file that is not there, means no fallback and
 the .notdef box is drawn as before.")
 
-(defun truetype-fallback-font (port size)
-  "The zpb-ttf face named by *TRUETYPE-FALLBACK-FONT-PATHNAME* at SIZE, or NIL
-when none is configured or the file is not there."
-  (when (and *truetype-fallback-font-pathname*
-             (probe-file *truetype-fallback-font-pathname*))
-    (ensure-truetype-font port *truetype-fallback-font-pathname*
-                          *truetype-fallback-font-pathname* size)))
+(defvar *truetype-fallback-font-pathnames* nil
+  "Further zpb-ttf fallback files, tried in order after
+*TRUETYPE-FALLBACK-FONT-PATHNAME* when the primary face is FreeType.")
+
+(defun truetype-fallback-fonts (port size)
+  "The configured zpb-ttf fallback faces at SIZE, in order."
+  (loop for path in (remove-duplicates
+                     (remove nil (cons *truetype-fallback-font-pathname*
+                                       *truetype-fallback-font-pathnames*))
+                     :test #'equal)
+        when (probe-file path)
+          collect (ensure-truetype-font port path path size)))
 
 (defun truetype-font-has-char-p (font char)
   "Whether FONT has a real glyph for CHAR."
@@ -443,8 +465,11 @@ Characters the fallback lacks as well fall through to the primary method (the
 .notdef box)."
   (multiple-value-bind (char next) (glyph-code-char code)
     (declare (ignore next))
-    (let ((fallback (and (not (freetype-font-has-char-p font char))
-                         (truetype-fallback-font port (font-size font)))))
-      (if (and fallback (truetype-font-has-char-p fallback char))
+    (let ((fallback
+            (and (not (freetype-font-has-char-p font char))
+                 (find-if (lambda (candidate)
+                            (truetype-font-has-char-p candidate char))
+                          (truetype-fallback-fonts port (font-size font))))))
+      (if fallback
           (font-glyph-info fallback code direction)
           (call-next-method)))))

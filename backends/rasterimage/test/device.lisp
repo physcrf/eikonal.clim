@@ -318,3 +318,58 @@ server path per call keeps tests from sharing a cached port."
     (is (not (ink-p device 5 5)))
     (is (ink-p device 40 40))
     (is (not (ink-p device 90 90)))))
+
+;;; ---------------------------------------------------------------------------
+;;; CD1 WP5: per-character fallback chain.
+;;; ---------------------------------------------------------------------------
+
+(test fonts.fallback-chain
+  "A per-script fallback chain draws characters the primary font lacks."
+  (let* ((device (eikonal.clim.raster-image:make-raster-device :width 100 :height 60))
+         (medium (eikonal.clim:device-medium device))
+         (port (eikonal.clim:port medium))
+         (style (eikonal.clim:make-text-style :sans-serif :roman 20))
+         (font (eikonal.clim:text-style-mapping port style))
+         (dejavu #p"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+         (noto #p"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
+         (old-single eikonal.clim.truetype:*fallback-font-pathname*)
+         (old-zpb eikonal.clim.truetype:*fallback-font-pathnames*)
+         (old-ft eikonal.clim.truetype:*freetype-fallback-font-sources*)
+         (old-single-ft eikonal.clim.truetype:*freetype-fallback-font-source*))
+    (unwind-protect
+         (if (and (probe-file dejavu) (probe-file noto))
+             (let* ((code (eikonal.clim.truetype:char-glyph-code #\中 nil))
+                    (ascent (eikonal.clim:text-style-ascent style medium))
+                    (descent (eikonal.clim:text-style-descent style medium)))
+               ;; No fallback: the primary has no ideograph, so this is the
+               ;; .notdef shape (or whatever the primary supplies).
+               (setf eikonal.clim.truetype:*fallback-font-pathname* nil
+                     eikonal.clim.truetype:*fallback-font-pathnames* nil
+                     eikonal.clim.truetype:*freetype-fallback-font-sources* nil
+                     eikonal.clim.truetype:*freetype-fallback-font-source* nil)
+               (let* ((plain (eikonal.clim.truetype:font-generate-glyph
+                              port font code :left-to-right))
+                      (plain-array (eikonal.clim.truetype:glyph-info-pixarray plain)))
+                 ;; A single non-CJK fallback must not change the shape.
+                 (setf eikonal.clim.truetype:*freetype-fallback-font-sources*
+                       (list dejavu))
+                 (let* ((single (eikonal.clim.truetype:font-generate-glyph
+                                 port font code :left-to-right))
+                        (single-array (eikonal.clim.truetype:glyph-info-pixarray single)))
+                   (is (equalp plain-array single-array)))
+                 ;; Adding Noto CJK (face 7) supplies the glyph.
+                 (setf eikonal.clim.truetype:*freetype-fallback-font-sources*
+                       (list dejavu (cons noto 7)))
+                 (let* ((with (eikonal.clim.truetype:font-generate-glyph
+                               port font code :left-to-right))
+                        (with-array (eikonal.clim.truetype:glyph-info-pixarray with)))
+                   (is (not (null with-array)))
+                   (is (not (equalp plain-array with-array)))
+                   (is (= ascent (eikonal.clim:text-style-ascent style medium)))
+                   (is (= descent (eikonal.clim:text-style-descent style medium))))))
+             (is (identity t) "skipped: fallback fonts not installed"))
+      (setf eikonal.clim.truetype:*fallback-font-pathname* old-single
+            eikonal.clim.truetype:*fallback-font-pathnames* old-zpb
+            eikonal.clim.truetype:*freetype-fallback-font-sources* old-ft
+            eikonal.clim.truetype:*freetype-fallback-font-source* old-single-ft)
+      (ignore-errors (eikonal.clim:device-end device)))))

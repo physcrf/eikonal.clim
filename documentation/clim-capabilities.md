@@ -41,7 +41,7 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 | 图片 pattern 的旋转/剪切 | ❌ 仍缺 | 20×20 图片 sheared 后 bbox 仍 20×27；文字不再依赖它（WP1 走字形 mask），导出层若要变换任意图片需另补仿射采样 |
 | 离屏尺寸/缩放 | ✅ | 同一矩形 1×/2× 渲染，bbox/墨量按 4× |
 | 背景/alpha | ✅ | `make-raster-device :background`（含 `+transparent-ink+` → alpha 0）；`device-clear :ink` |
-| 字体回退链 | ⚠️ 单级 | FreeType 主字体缺字 → `*truetype-fallback-font-pathname*`（zpb-ttf）一级；没有按脚本的多级链 |
+| 字体回退链 | ✅（WP5，测试 `fonts.fallback-chain`） | 三级有序链：zpb 主字体 → `*fallback-font-pathname*`/`*fallback-font-pathnames*`（zpb .ttf）；zpb 主字体 → `*freetype-fallback-font-source*`/`*freetype-fallback-font-sources*`（FreeType 脸）；FreeType 主字体 → `*truetype-fallback-font-pathname*`/`*truetype-fallback-font-pathnames*`。首个有该字形的字体胜出；单变量仍是链首，旧配置不变 |
 | 设备协议 | ✅（WP6） | `silex/drawing/device.lisp`：begin/end、clear、pixel access、scale、image；raster 实现见下。录制入口保留，未实现时显式报 `device-recording-unsupported` |
 
 ## 2. 已确认的缺口与计划
@@ -95,12 +95,16 @@ scale/image 协议；raster-image 的 `raster-device` 是第一个实现。录�
 
 ### 2.4 字体回退（WP5）
 
-FreeType 主字体缺字时只有一条 zpb-ttf 回退；没有 CJK/希腊/数学符号/emoji
-的脚本链与度量策略。需要先定「按码点表还是脚本链」（CD1 §9 开放问题 2）。
+**已落地**：三个方向都改成有序列表（保留单变量为链首），`font-generate-glyph`
+与 `glyph-source` 逐项尝试，第一个存在该字形的字体胜出；回退字形按
+`主字体 units/em ÷ 回退字体 units/em` 缩放，基线一致，行高仍取主字体的
+ascent/descent（`text-style-ascent/descent` 不变）。测试 `fonts.fallback-chain`：
+DejaVu 主字体缺「中」，链 `[DejaVu, Noto CJK face 7]` 中第二个字体提供字形，
+且不改变主字体度量；只放 DejaVu 时形状与无回退相同。
 
 ## 3. 测试
 
-- 现有：`eikonal.clim/test` 2101 项、`eikonal.clim.raster-image/test` 15 项，
+- 现有：`eikonal.clim/test` 2101 项、`eikonal.clim.raster-image/test` 74 项，
   两个已知红已在 WP8 修掉（见 HX1 之后的提交）。
 - 待补：`check-clim-capabilities` 风格的原语 golden（dash/cap/join、嵌套裁剪、
   1×/2× 一致性、旋转/缩放/剪切文字、图片仿射）。
