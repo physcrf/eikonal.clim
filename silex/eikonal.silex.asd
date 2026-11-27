@@ -114,7 +114,10 @@ windowing abstraction Silica."
                  (:file "colors"   :depends-on ("design"))
                  (:file "pattern"  :depends-on ("design"))
                  (:file "medium"   :depends-on ("design" "text-style" "colors"))
-                 (:file "graphics" :depends-on ("design" "text-style" "medium"))))))
+                 (:file "graphics" :depends-on ("design" "text-style" "medium"))
+                 ;; CD1 WP6: the thin device protocol (begin/end, clear,
+                 ;; pixel access, scale, optional recording).
+                 (:file "device" :depends-on ("protocol" "medium" "graphics"))))))
 
 (defsystem "eikonal.silex/windowing"
   :depends-on ("eikonal.silex/system" "eikonal.silex/geometry" "eikonal.silex/graphics")

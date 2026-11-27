@@ -988,6 +988,29 @@
    #:medium-text-style                  ;generic function
    #:medium-transformation              ;generic function
    #:medium-transformation              ;generic function
+   ;; CD1 device protocol (WP6)
+   #:device                            ;class
+   #:device-width                      ;reader
+   #:device-height                     ;reader
+   #:device-scale                      ;reader
+   #:device-background                 ;reader
+   #:device-pixel-width                ;generic function
+   #:device-pixel-height               ;generic function
+   #:device-begin                      ;generic function
+   #:device-end                        ;generic function
+   #:device-medium                     ;generic function
+   #:device-image                      ;generic function
+   #:device-clear                      ;generic function
+   #:device-pixel                      ;accessor
+   #:device-finish-output              ;generic function
+   #:device-recording-p                ;generic function
+   #:device-recorded-operations        ;generic function
+   #:device-start-recording            ;generic function
+   #:device-stop-recording             ;generic function
+   #:device-error                      ;condition
+   #:device-recording-unsupported      ;condition
+   #:device-error-device               ;reader
+   #:device-error-message              ;reader
    #:mediump                            ;predicate
    #:member                             ;presentation type abbrev
    #:member-alist                       ;presentation type abbrev

@@ -37,9 +37,9 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 | 文字：剪切（medium matrix） | ❌ **缺口** | `with-drawing-options (:transformation 剪切)` + `:transform-glyphs t` 仍是未剪切字形；`text-transformation` 在 `transform-coordinates-mixin` 的 `:around` 里拿不到原矩阵 |
 | 图片 pattern 的旋转/剪切 | ❌ **缺口** | 20×20 图片 sheared 后 bbox 仍 20×27（未剪切）；rotate 30° 也不完整 |
 | 离屏尺寸/缩放 | ✅ | 同一矩形 1×/2× 渲染，bbox/墨量按 4× |
-| 背景/alpha | ⚠️ 固定不透明白 | 没有 `:background`/`:alpha` 参数；导出层要透明底时需要补 |
+| 背景/alpha | ✅ | `make-raster-device :background`（含 `+transparent-ink+` → alpha 0）；`device-clear :ink` |
 | 字体回退链 | ⚠️ 单级 | FreeType 主字体缺字 → `*truetype-fallback-font-pathname*`（zpb-ttf）一级；没有按脚本的多级链 |
-| 设备协议 | ❌ 未定义 | 没有 `device.lisp`；导出层只能直接用 `with-output-to-drawing-stream` |
+| 设备协议 | ✅（WP6） | `silex/drawing/device.lisp`：begin/end、clear、pixel access、scale、image；raster 实现见下。录制入口保留，未实现时显式报 `device-recording-unsupported` |
 
 ## 2. 已确认的缺口与计划
 
@@ -70,16 +70,20 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 
 ### 2.2 离屏设备 API（WP4）
 
-现有 `with-output-to-drawing-stream` 已能建宽高/取 pattern；缺：
+已完成：`make-raster-device :width :height :scale :background` 返回一个持久设备；
+`device-medium` 是长期存在的 engrafted medium，`device-clear`、`device-pixel`
+（物理像素、可 `setf`）、`device-end`（快照 + 拆端口）都可用。透明底用
+`+transparent-ink+`。`with-output-to-drawing-stream` 仍保留为一次性入口。
 
-- `:background`（默认白/透明）与 alpha 通道控制；
-- 设备工厂（不依赖宏、可跨调用保留）；
-- 与窗口同一 medium 的 2× 逐像素对比测试（AA 容差）。
+仍待补：与窗口（sdl2 soft/hw）同一内容的 2× 逐像素对比测试（AA 容差）；
+设备目前不带窗口后端的录制。
 
 ### 2.3 设备协议（WP6）
 
-新增 `silex/drawing/device.lisp` 的薄协议（begin/end、clear、pixel access、
-scale、可选录制），raster-image 实现；导出层只依赖它，不碰 CLIM 内部。
+已完成：`silex/drawing/device.lisp` 定义 `device` 类与 begin/end/clear/pixel/
+scale/image 协议；raster-image 的 `raster-device` 是第一个实现。录制入口
+（`device-start/stop-recording`、`device-recording-p`）已保留，未实现时显式
+报 `device-recording-unsupported`（CD1 §9 开放问题 4 仍按「先留协议」处理）。
 
 ### 2.4 字体回退（WP5）
 
