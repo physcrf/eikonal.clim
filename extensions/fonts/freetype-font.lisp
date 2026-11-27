@@ -86,6 +86,22 @@
   (underline-thickness :short)
   (glyph :pointer))
 
+(cffi:defcstruct ft-outline
+  (n-contours :short)
+  (n-points :short)
+  (points :pointer)
+  (tags :pointer)
+  (contours :pointer)
+  (flags :int))
+
+(cffi:defcstruct ft-outline-funcs
+  (move-to :pointer)
+  (line-to :pointer)
+  (conic-to :pointer)
+  (cubic-to :pointer)
+  (shift :int)
+  (delta :long))
+
 (cffi:defcstruct ft-glyph-slot-rec
   (library :pointer)
   (face :pointer)
@@ -99,7 +115,11 @@
   (format :unsigned-int)
   (bitmap (:struct ft-bitmap))
   (bitmap-left :int)
-  (bitmap-top :int))
+  (bitmap-top :int)
+  ;; FT_GlyphSlotRec.outline follows bitmap_top in the C layout.  Keeping the
+  ;; whole struct (not a dangling pointer) means slot offsets stay ABI-correct
+  ;; and FreeType can be read without a second allocation.
+  (outline (:struct ft-outline)))
 
 (cffi:defcfun ("FT_Init_FreeType" %ft-init-free-type) :int
   (library :pointer))
@@ -133,6 +153,11 @@
   (right-glyph :unsigned-int)
   (kern-mode :unsigned-int)
   (akerning :pointer))
+
+(cffi:defcfun ("FT_Outline_Decompose" %ft-outline-decompose) :int
+  (outline :pointer)
+  (funcs :pointer)
+  (user :pointer))
 
 (defconstant +ft-load-render+ #x4
   "FT_LOAD_RENDER: load the glyph and render it into FACE's glyph slot bitmap.")
@@ -254,6 +279,113 @@ the face has no kern table)."
         (%ft-get-kerning face left right +ft-kerning-default+ vector)
         (round (* (cffi:foreign-slot-value vector '(:struct ft-vector) 'x) 1/64)))
       0))
+
+;;; ---------------------------------------------------------------------------
+;;; Vector outlines (EX3.1): CFF faces have no zpb-ttf loader, so the SVG
+;;; exporter cannot read them; FreeType already has the decomposed outline.
+;;; ---------------------------------------------------------------------------
+
+(defvar *outline-segments* nil
+  "Collector for FT-Outline-Decompose callbacks; dynamically bound per glyph.")
+
+(defun %outline-point-x (pointer)
+  (/ (cffi:foreign-slot-value pointer '(:struct ft-vector) 'x) 64.0))
+
+(defun %outline-point-y (pointer)
+  (/ (cffi:foreign-slot-value pointer '(:struct ft-vector) 'y) 64.0))
+
+(cffi:defcallback %outline-move-to :int ((to :pointer) (user :pointer))
+  (declare (ignore user))
+  (when *outline-segments*
+    (push '(:close) *outline-segments*))
+  (push (list :move (%outline-point-x to) (%outline-point-y to))
+        *outline-segments*)
+  0)
+
+(cffi:defcallback %outline-line-to :int ((to :pointer) (user :pointer))
+  (declare (ignore user))
+  (push (list :line (%outline-point-x to) (%outline-point-y to))
+        *outline-segments*)
+  0)
+
+(cffi:defcallback %outline-conic-to :int ((control :pointer) (to :pointer)
+                                          (user :pointer))
+  (declare (ignore user))
+  (push (list :quad
+              (%outline-point-x control) (%outline-point-y control)
+              (%outline-point-x to) (%outline-point-y to))
+        *outline-segments*)
+  0)
+
+(cffi:defcallback %outline-cubic-to :int ((control-1 :pointer) (control-2 :pointer)
+                                          (to :pointer) (user :pointer))
+  (declare (ignore user))
+  (push (list :cubic
+              (%outline-point-x control-1) (%outline-point-y control-1)
+              (%outline-point-x control-2) (%outline-point-y control-2)
+              (%outline-point-x to) (%outline-point-y to))
+        *outline-segments*)
+  0)
+
+(defun freetype-glyph-outline (font character)
+  "CHARACTER's outline from FONT: (values segments advance).
+
+Segments are (:move x y) / (:line x y) / (:quad cx cy x y) /
+(:cubic c1x c1y c2x c2y x y) / (:close), in page pixels with y up.
+FT-Outline-Decompose does the conic/cubic and implied-point work, so CFF and
+TrueType faces both work and no tag decoding is duplicated here."
+  (eikonal.clim.sys:with-lock-held (*freetype-lock*)
+    (with-slots (face size) font
+      (let* ((code (char-code character))
+             (glyph-index (%ft-get-char-index face code)))
+        (when (plusp glyph-index)
+          (when (/= 0 (%ft-load-glyph face glyph-index 0))
+            (return-from freetype-glyph-outline nil))
+          (let* ((slot (cffi:foreign-slot-value face '(:struct ft-face-rec) 'glyph))
+                 (outline (cffi:foreign-slot-pointer
+                           slot '(:struct ft-glyph-slot-rec) 'outline))
+                 (points (cffi:foreign-slot-value outline '(:struct ft-outline)
+                                                  'n-points))
+                 (scale (/ (float size) (max 1 (round size))))
+                 (*outline-segments* nil))
+            (when (plusp points)
+              (cffi:with-foreign-object (funcs '(:struct ft-outline-funcs))
+                (setf (cffi:foreign-slot-value funcs '(:struct ft-outline-funcs)
+                                               'move-to)
+                      (cffi:callback %outline-move-to)
+                      (cffi:foreign-slot-value funcs '(:struct ft-outline-funcs)
+                                               'line-to)
+                      (cffi:callback %outline-line-to)
+                      (cffi:foreign-slot-value funcs '(:struct ft-outline-funcs)
+                                               'conic-to)
+                      (cffi:callback %outline-conic-to)
+                      (cffi:foreign-slot-value funcs '(:struct ft-outline-funcs)
+                                               'cubic-to)
+                      (cffi:callback %outline-cubic-to)
+                      (cffi:foreign-slot-value funcs '(:struct ft-outline-funcs)
+                                               'shift)
+                      0
+                      (cffi:foreign-slot-value funcs '(:struct ft-outline-funcs)
+                                               'delta)
+                      0)
+                (%ft-outline-decompose outline funcs (cffi:null-pointer)))
+              (when *outline-segments*
+                (push '(:close) *outline-segments*))
+              (let* ((metrics (cffi:foreign-slot-pointer
+                               slot '(:struct ft-glyph-slot-rec) 'metrics))
+                     (advance (/ (cffi:foreign-slot-value
+                                  metrics '(:struct ft-glyph-metrics) 'hori-advance)
+                                 64.0)))
+                (values (mapcar (lambda (segment)
+                                  (cons (first segment)
+                                        (mapcar (lambda (value)
+                                                  (* scale value))
+                                                (rest segment))))
+                                (nreverse *outline-segments*))
+                        (* scale advance))))))))))
+
+(defmethod font-glyph-outline ((font freetype-font) character)
+  (freetype-glyph-outline font character))
 
 (defun freetype-glyph-pixarray (font char next direction)
   "Render CHAR with FONT and return the same values as MAKE-GLYPH-PIXARRAY:

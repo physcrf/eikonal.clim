@@ -44,6 +44,7 @@
            #:font-descent
            #:font-glyph-info
            #:font-glyph-info*
+           #:font-glyph-outline
            #:font-generate-glyph
            #:string-glyph-codes
            #:char-glyph-code

@@ -17,6 +17,13 @@
 (defvar *raster-device-counter* 0
   "Makes every device's server path unique so FIND-PORT never shares a port.")
 
+(defvar *raster-device-live-counter* 0
+  "Devices created but not yet DEVICE-ENDed.
+
+EX3.2 uses it to prove that repeated SVG exports release their font/record
+devices instead of leaking ports; DEVICE-END is idempotent, so this only
+decrements on the first end.")
+
 (defclass raster-device (device)
   ((port :initarg :port :reader raster-device-port)
    (sheet :initarg :sheet :reader raster-device-sheet)
@@ -65,6 +72,7 @@ logical coordinates; DEVICE-PIXEL uses physical ones."
                                    :medium medium)))
         (setf (%device-image device) (image-mirror-image sheet))
         (device-clear device)
+        (incf *raster-device-live-counter*)
         device))))
 
 (defmethod device-medium ((device raster-device))
@@ -139,5 +147,6 @@ logical coordinates; DEVICE-PIXEL uses physical ones."
           (sheet-disown-child graft (raster-device-sheet device))))
       (ignore-errors (destroy-port port))
       (setf (%device-image device) snapshot)
+      (decf *raster-device-live-counter*)
       (setf (raster-device-finished-p device) t)))
   (device-image device))

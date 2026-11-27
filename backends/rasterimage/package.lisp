@@ -23,7 +23,9 @@
      #:raster-device-p
      #:raster-device-port
      #:raster-device-sheet
-     #:raster-device-finished-p)
+     #:raster-device-finished-p
+     #:*raster-device-counter*
+     #:*raster-device-live-counter*)
     ;; deprecated
     (:export
      #:with-output-to-raster-image-stream

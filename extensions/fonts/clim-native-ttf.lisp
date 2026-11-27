@@ -506,6 +506,46 @@ of resulting sequence are equal."
                          (:bottom-to-top (slot-value font 'btt-glyph-info)))
     (font-generate-glyph (font-port font) font code direction)))
 
+(defgeneric font-glyph-outline (font character)
+  (:documentation
+   "CHARACTER's vector outline from FONT, or NIL.
+
+Returns (values segments advance): SEGMENTS is a list of
+(:move x y) / (:line x y) / (:quad cx cy x y) /
+(:cubic c1x c1y c2x c2y x y) / (:close) in page pixels with y up; ADVANCE is
+the glyph advance in the same units.  EX3.1: the zpb-ttf path reads `glyf'
+outlines, the FreeType path (freetype-font.lisp) reads CFF/TrueType through
+FT-Outline-Decompose, so SVG can emit <path> for both."))
+
+(defmethod font-glyph-outline ((font truetype-font) character)
+  (let* ((loader (zpb-ttf-font-loader (font-face font)))
+         (units (zpb-ttf-font-units->pixels font))
+         (glyph (ignore-errors (zpb-ttf:find-glyph character loader))))
+    (when glyph
+      (let ((segments '()))
+        (zpb-ttf:do-contours (contour glyph)
+          (let ((first-p t))
+            (zpb-ttf:do-contour-segments (p0 p1 p2) contour
+              (when first-p
+                (push (list :move
+                            (* units (zpb-ttf:x p0))
+                            (* units (zpb-ttf:y p0)))
+                      segments)
+                (setf first-p nil))
+              (push (if p1
+                        (list :quad
+                              (* units (zpb-ttf:x p1))
+                              (* units (zpb-ttf:y p1))
+                              (* units (zpb-ttf:x p2))
+                              (* units (zpb-ttf:y p2)))
+                        (list :line
+                              (* units (zpb-ttf:x p2))
+                              (* units (zpb-ttf:y p2))))
+                    segments)))
+          (push '(:close) segments))
+        (values (nreverse segments)
+                (* units (zpb-ttf:advance-width glyph)))))))
+
 (defgeneric font-generate-glyph (port font code direction)
   (:documentation "Truetype TTF renderer internal interface.")
   (:method (port (font cached-truetype-font) code direction)
