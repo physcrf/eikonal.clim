@@ -1056,6 +1056,84 @@ the window has the requested size and return the observed dimensions."
       (ignore-errors (destroy-port port)))))
 
 ;;; ---------------------------------------------------------------------------
+;;; Offscreen device comparison (CD1 WP4): the same scene is drawn on a
+;;; window sheet and on a raster device of the same size, then sampled.
+
+(defclass comparison-sheet (immediate-repainting-mixin
+                            immediate-sheet-input-mixin
+                            permanent-medium-sheet-output-mixin
+                            sheet-transformation-mixin
+                            sheet-parent-mixin
+                            sheet-leaf-mixin
+                            top-level-sheet-mixin
+                            mirrored-sheet-mixin
+                            basic-sheet)
+  ())
+
+(defun draw-comparison-scene (medium)
+  (medium-clear-area medium 0 0 200 120)
+  (draw-rectangle* medium 10 10 60 50 :ink +red+ :filled t)
+  (draw-rectangle* medium 70 10 120 50 :ink +blue+ :filled t)
+  (draw-line* medium 10 80 190 80 :line-thickness 4 :ink +black+)
+  (draw-text* medium "Ag" 130 95 :text-style (make-text-style :sans-serif :roman 16)))
+
+(defmethod handle-repaint ((sheet comparison-sheet) region)
+  (declare (ignore region))
+  (draw-comparison-scene sheet)
+  (medium-finish-output sheet))
+
+(defun parse-argb (hex)
+  (let ((value (parse-integer hex :radix 16)))
+    (list (ldb (byte 8 16) value)
+          (ldb (byte 8 8) value)
+          (ldb (byte 8 0) value))))
+
+(defun test-device-comparison (port label &key (reader #'%tests-surface-pixels))
+  (let* ((sheet (make-instance 'comparison-sheet
+                               :region (make-rectangle* 0 0 200 120)))
+         (graft (find-graft :port port))
+         (raster (eikonal.clim.raster-image:make-raster-device
+                  :width 200 :height 120)))
+    (unwind-protect
+         (progn
+           (sheet-adopt-child graft sheet)
+           (enable-mirror port sheet)
+           (set-mirror-geometry port sheet (make-rectangle* 0 0 200 120))
+           (climi::update-mirror-geometry sheet)
+           (dispatch-repaint sheet +everywhere+)
+           (port-force-output port)
+           (draw-comparison-scene (eikonal.clim:device-medium raster))
+           (let* ((points (loop for y from 5 below 120 by 15
+                                append (loop for x from 5 below 200 by 15
+                                             collect (cons x y))))
+                  (window-pixels (funcall reader
+                                          (sheet-direct-mirror sheet) points
+                                          :synchronize t))
+                  (array (eikonal.clim.extensions:pattern-array
+                          (eikonal.clim:device-image raster)))
+                  (total 0) (sum 0) (close 0))
+             (dolist (entry window-pixels)
+               (destructuring-bind (x y hex) entry
+                 (let* ((window (parse-argb hex))
+                        (device (aref array y x))
+                        (device-rgb (list (ldb (byte 8 16) device)
+                                          (ldb (byte 8 8) device)
+                                          (ldb (byte 8 0) device)))
+                        (diff (loop for a in window for b in device-rgb
+                                    maximize (abs (- a b)))))
+                   (incf total)
+                   (incf sum diff)
+                   (when (<= diff 60) (incf close)))))
+             (test-check (format nil "~a: frame matches the offscreen device" label)
+                         t (and (plusp total)
+                                (< (/ (float sum) total) 20)
+                                (>= (/ (float close) total) 0.85)))
+             (format *test-output* "~&~a: mean diff ~,2f, ~d/~d within 60~%"
+                     label (/ (float sum) (max 1 total)) close total)))
+      (ignore-errors (destroy-mirror port sheet))
+      (ignore-errors (eikonal.clim:device-end raster)))))
+
+;;; ---------------------------------------------------------------------------
 ;;; Entry point
 
 (defun run-backend-tests (&key (output *standard-output*))
@@ -1090,7 +1168,8 @@ the window has the requested size and return the observed dimensions."
       (test-force-output-without-image soft-port "soft")
       (test-scaled-frame soft-port "soft")
       (test-scaled-presentation soft-port "soft")
-      (test-rendering soft-port #'%tests-surface-pixels "soft"))
+      (test-rendering soft-port #'%tests-surface-pixels "soft")
+      (test-device-comparison soft-port "soft"))
     (with-test-port (hw-port '(:sdl2-hw))
       (format *test-output* "~2&=== Hardware renderer ===~%")
       (test-window-geometry hw-port "hard")
@@ -1098,7 +1177,11 @@ the window has the requested size and return the observed dimensions."
       ;; whose font DPI is 72), so it scales the fonts with the display DPI.
       (test-display-dpi hw-port "hard")
       (test-rendering hw-port #'%tests-renderer-pixels "hard"
-                      :require-renderer t))
+                      :require-renderer t)
+      (let ((mirror (find-graft :port hw-port)))
+        (declare (ignore mirror))
+        (test-device-comparison hw-port "hard"
+                                :reader #'%tests-renderer-pixels)))
     ;; This test stops the SDL2 library behind the back of its port, so it
     ;; must be the last one.
     (format *test-output* "~2&=== Teardown ===~%")
