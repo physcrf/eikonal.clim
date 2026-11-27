@@ -391,3 +391,60 @@ server path per call keeps tests from sharing a cached port."
         (is (plusp mink))
         (is (plusp rink))
         (is (/= mink rink) (format nil "miter=~a round=~a" mink rink))))))
+
+;;; ---------------------------------------------------------------------------
+;;; CD1 WP4: 1x/2x scale consistency.
+;;; ---------------------------------------------------------------------------
+
+(defun draw-scale-scene (medium)
+  (eikonal.clim:draw-rectangle* medium 10 10 30 20 :filled t :ink eikonal.clim:+black+)
+  (eikonal.clim:draw-line* medium 5 50 95 50
+                           :line-style (eikonal.clim:make-line-style
+                                        :thickness 3 :dashes '(6 4))
+                           :ink eikonal.clim:+black+)
+  (eikonal.clim:draw-text* medium "Ag" 40 30
+                           :text-style (eikonal.clim:make-text-style
+                                        :sans-serif :roman 14)))
+
+(test device.scale-1x-2x
+  "A 2x device renders the same scene as 1x, up to antialiasing."
+  (let ((one (eikonal.clim.raster-image:make-raster-device :width 100 :height 60))
+        (two (eikonal.clim.raster-image:make-raster-device
+              :width 100 :height 60 :scale 2)))
+    (draw-scale-scene (eikonal.clim:device-medium one))
+    (draw-scale-scene (eikonal.clim:device-medium two))
+    (let* ((a1 (eikonal.clim.extensions:pattern-array (eikonal.clim:device-image one)))
+           (a2 (eikonal.clim.extensions:pattern-array (eikonal.clim:device-image two)))
+           (total 0)
+           (sum 0)
+           (big 0))
+      (dotimes (y 60)
+        (dotimes (x 100)
+          (let* ((p1 (aref a1 y x))
+                 (r1 (ldb (byte 8 16) p1)) (g1 (ldb (byte 8 8) p1)) (b1 (ldb (byte 8 0) p1))
+                 (r2 (round (+ (ldb (byte 8 16) (aref a2 (* 2 y) (* 2 x)))
+                               (ldb (byte 8 16) (aref a2 (* 2 y) (1+ (* 2 x))))
+                               (ldb (byte 8 16) (aref a2 (1+ (* 2 y)) (* 2 x)))
+                               (ldb (byte 8 16) (aref a2 (1+ (* 2 y)) (1+ (* 2 x)))))
+                            4))
+                 (g2 (round (+ (ldb (byte 8 8) (aref a2 (* 2 y) (* 2 x)))
+                               (ldb (byte 8 8) (aref a2 (* 2 y) (1+ (* 2 x))))
+                               (ldb (byte 8 8) (aref a2 (1+ (* 2 y)) (* 2 x)))
+                               (ldb (byte 8 8) (aref a2 (1+ (* 2 y)) (1+ (* 2 x)))))
+                            4))
+                 (b2 (round (+ (ldb (byte 8 0) (aref a2 (* 2 y) (* 2 x)))
+                               (ldb (byte 8 0) (aref a2 (* 2 y) (1+ (* 2 x))))
+                               (ldb (byte 8 0) (aref a2 (1+ (* 2 y)) (* 2 x)))
+                               (ldb (byte 8 0) (aref a2 (1+ (* 2 y)) (1+ (* 2 x)))))
+                            4))
+                 (d (max (abs (- r1 r2)) (abs (- g1 g2)) (abs (- b1 b2)))))
+            (incf total)
+            (incf sum d)
+            (when (> d 60) (incf big)))))
+      ;; Text and dash AA are rendered at a different resolution in the 2x
+      ;; device, so allow a small mean difference and a few edge pixels.
+      (let ((mean (/ (float sum) total)))
+        (is (< mean 10.0) (format nil "mean=~,2f" mean))
+        (is (< big (* total 0.08)) (format nil "big=~a/~a" big total))))
+    (eikonal.clim:device-end one)
+    (eikonal.clim:device-end two)))
