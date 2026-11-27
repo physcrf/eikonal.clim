@@ -686,6 +686,17 @@ of resulting sequence are equal."
 
 (defun ensure-truetype-font (port filename source size &optional preload)
   (setf size (climb:normalize-font-size size))
+  ;; A .otf with OTTO outlines cannot go through ZPB-TTF.  The family map now
+  ;; routes known CFF faces to FreeType, but a device text style or a stale
+  ;; fontconfig entry can still arrive here; route by the sfnt header so the
+  ;; error ("PostScript outlines not supported") is not retried on every
+  ;; layout/repaint.
+  (when (and (pathnamep source)
+             (fboundp 'postscript-outline-font-p)
+             (postscript-outline-font-p source)
+             (fboundp 'ensure-freetype-font))
+    (return-from ensure-truetype-font
+      (ensure-freetype-font port source size :index 0)))
   (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
     (multiple-value-bind (loader loader-foundp) (gethash filename font-loader-cache)
       (unless (or loader-foundp
