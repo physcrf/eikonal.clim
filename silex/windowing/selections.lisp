@@ -177,15 +177,27 @@
     event))
 
 ;;; Port protocols for conversions
+
+(defun selection-format-compatible-p (port box sheet format-1 format-2)
+  "Do FORMAT-1 and FORMAT-2 name a compatible selection format?
+
+T is the wildcard accepted by REQUEST-SELECTION ("any type"); otherwise the
+port's format equality is authoritative.  Without this check a request for an
+incompatible type would still receive the stored object, and the caller could
+not tell that no translation happened."
+  (or (eq format-1 t)
+      (eq format-2 t)
+      (port-selection-format-equal-p port box sheet format-1 format-2)))
+
 (defgeneric port-materialize-selection (port box sheet lisp-object lisp-format wire-format)
   (:method ((port basic-port) (box symbol) sheet lisp-object lisp-format wire-format)
-    (declare (ignore wire-format))
-    (values lisp-object lisp-format)))
+    (when (selection-format-compatible-p port box sheet lisp-format wire-format)
+      (values lisp-object lisp-format))))
 
 (defgeneric port-internalize-selection (port box sheet wire-object wire-format lisp-format)
   (:method ((port basic-port) (box symbol) sheet wire-object wire-format lisp-format)
-    (declare (ignore lisp-format))
-    (values wire-object wire-format)))
+    (when (selection-format-compatible-p port box sheet wire-format lisp-format)
+      (values wire-object wire-format))))
 
 (defgeneric port-list-selection-wire-formats (port box sheet lisp-format)
   (:method ((port basic-port) (box symbol) sheet lisp-format)
@@ -234,7 +246,10 @@
 
 (defgeneric port-release-selection (port box publish)
   (:method ((port basic-port) (box symbol) publish)
-    (when-let ((event (%release-selection port box publish)))
+    ;; The legacy sheet-level API ignored the publish argument; accepting NIL
+    ;; means "release whatever currently occupies BOX" and keeps RELEASE-SELECTION
+    ;; usable by callers that did not keep the object returned by PUBLISH.
+    (when-let ((event (%release-selection port box (or publish (stored-object port box)))))
       (distribute-event port event)
       event)))
 
@@ -264,12 +279,13 @@
         (when-let ((wire-object (port-materialize-selection
                                  port box sheet-1
                                  lisp-object lisp-format wire-format)))
-          (dolist (lisp-format (selection-formats request))
-            (when-let ((lisp-object (port-internalize-selection
-                                     port box sheet-2
-                                     wire-object wire-format lisp-format)))
-              (return-from %fulfill-selection
-                (values lisp-object lisp-format)))))))))
+          (dolist (requested-format (selection-formats request))
+            (multiple-value-bind (lisp-object lisp-format)
+                (port-internalize-selection port box sheet-2
+                                            wire-object wire-format requested-format)
+              (when lisp-object
+                (return-from %fulfill-selection
+                  (values lisp-object lisp-format))))))))))
 
 (defgeneric port-request-selection (port box request)
   (:method ((port basic-port) (box symbol) request)

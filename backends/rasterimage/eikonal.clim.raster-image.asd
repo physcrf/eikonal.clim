@@ -13,6 +13,9 @@
 
 (defsystem "eikonal.clim.raster-image/test"
   :depends-on ("eikonal.clim.raster-image"
+               ;; Bitmap writers live in the bitmaps extension (opticl);
+               ;; OUTPUT-DESTINATION.SMOKE writes a PNG.
+               "eikonal.clim.bitmaps"
                "fiveam"
                "eikonal.clim/test.util")
   :components ((:module "test"
