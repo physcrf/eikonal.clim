@@ -105,8 +105,37 @@ ZPB-TTF cannot open those; they must go through FreeType."
                   nil)
                 `(((:free-serif :roman) . ,free))))))))
 
+(defun register-math-faces ()
+  "Register the Latin Modern text faces used by formula glyphs.
+
+Formula boxes carry Computer Modern metrics, but the glyphs used to be drawn
+with the default :SERIF/:ITALIC text families -- DejaVu Serif -- so a formula
+looked unlike the same formula in LaTeX.  LM Roman is CM's own successor (same
+metrics, same shapes), and these entries let FORMULA-DRAW ask for :MATH-SERIF /
+:MATH-ITALIC without changing the application's normal text fonts."
+  (let ((directory #p"/usr/share/texmf/fonts/opentype/public/lm/"))
+    (dolist (entry '(((:math-serif :roman) . "lmroman10-regular.otf")
+                     ((:math-serif :italic) . "lmroman10-italic.otf")
+                     ((:math-italic :roman) . "lmroman10-italic.otf")
+                     ((:math-italic :italic) . "lmroman10-italic.otf")))
+      (let ((path (probe-file (merge-pathnames (cdr entry) directory))))
+        (when (and path (postscript-outline-font-p path))
+          (pushnew (cons (car entry) (list :path path :index 0))
+                   *fontconfig-freetype-faces*
+                   :test #'equal :key #'car)))))
+  ;; Greek has to come from a math font: LM Roman's Greek looks like the Latin
+  ;; letter (alpha was literally drawn as "a").  LM Math's Mathematical Italic
+  ;; block (U+1D6E2..) has the shapes TeX uses; DRAW-CHAR maps the codepoint.
+  (let ((path (probe-file #p"/usr/share/texmf/fonts/opentype/public/lm-math/latinmodern-math.otf")))
+    (when (and path (postscript-outline-font-p path))
+      (dolist (style '((:math-greek :roman) (:math-greek :italic)))
+        (pushnew (cons style (list :path path :index 0))
+                 *fontconfig-freetype-faces*
+                 :test #'equal :key #'car)))))
+
 (defun autoconfigure-fonts ()
   (setf *families/faces* (default-font/family-map))
+  (register-math-faces)
   ;; FONTCONFIG is loaded before CLIM-NATIVE-TTF, so the initial CFF entry is
   ;; merged by that file.  On a later reconfiguration, update the live map too.
   (when (boundp '*freetype-families/faces*)
