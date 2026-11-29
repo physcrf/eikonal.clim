@@ -204,7 +204,7 @@ returned or error is signaled depending on the argument ERRORP.")
    (pane-background   :initarg :background
                       :accessor pane-background)
    (pane-text-style   :initarg :text-style
-                      :reader pane-text-style
+                      :accessor pane-text-style
                       :type text-style)
    ;; Display state
    (redisplay-needed  :accessor pane-redisplay-needed
