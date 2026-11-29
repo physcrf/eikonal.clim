@@ -588,20 +588,41 @@ the .notdef box is drawn as before.")
   "Whether FONT has a real glyph for CHAR."
   (zpb-ttf:glyph-exists-p char (zpb-ttf-font-loader (font-face font))))
 
+;;; A FreeType primary may itself be a Latin-only face (the editor's UI font,
+;;; Inter).  Its own fallback chain therefore has to carry the ideographs as
+;;; well, and those come from the FreeType CJK faces -- the zpb-ttf fallback
+;;; (DejaVu) has no CJK glyphs at all.  Both halves are tried, zpb-ttf first so
+;;; the pictographs the panels draw (⚛ ⌕ ❯ ✎ ✦) keep coming from the face they
+;;; always came from.
+
+(defun configured-fallback-fonts (port size)
+  "Fallback faces for a FreeType primary at SIZE, in trial order."
+  (append (truetype-fallback-fonts port size)
+          (freetype-fallback-fonts port size)))
+
+(defun fallback-font-has-char-p (font char)
+  "Whether the zpb-ttf or FreeType fallback FONT has a real glyph for CHAR."
+  (cond ((typep font 'freetype-font)
+         (freetype-font-has-char-p font char))
+        ((typep font 'cached-truetype-font)
+         (truetype-font-has-char-p font char))
+        (t nil)))
+
 (defmethod font-generate-glyph :around
     (port (font freetype-font) code direction)
-  "Draw CODE with the configured zpb-ttf fallback when the FreeType primary has
-no glyph for it (the panel's icon characters, emoji).
+  "Draw CODE with a configured fallback when the FreeType primary has no glyph
+for it: the panel's icon characters and emoji from the zpb-ttf face, then the
+ideographs from the FreeType CJK faces.
 
-Characters the fallback lacks as well fall through to the primary method (the
+Characters the fallbacks lack as well fall through to the primary method (the
 .notdef box)."
   (multiple-value-bind (char next) (glyph-code-char code)
     (declare (ignore next))
     (let ((fallback
             (and (not (freetype-font-has-char-p font char))
                  (find-if (lambda (candidate)
-                            (truetype-font-has-char-p candidate char))
-                          (truetype-fallback-fonts port (font-size font))))))
+                            (fallback-font-has-char-p candidate char))
+                          (configured-fallback-fonts port (font-size font))))))
       (if fallback
           (font-glyph-info fallback code direction)
           (call-next-method)))))
