@@ -29,7 +29,14 @@
    (text-input-sheet :initform nil)
    (text-input-caret :initform nil)     ; (X Y WIDTH HEIGHT) in sheet coordinates
    (text-editing-text :initform nil)
-   (text-editing-caret :initform 0)))
+   (text-editing-caret :initform 0)
+   ;; Pointer state last fetched from SDL, as (X Y BUTTON).  Reading the pointer
+   ;; is a synchronous request to the SDL2 loop thread (about 2 ms on this
+   ;; machine) and CLIM asks for it on every redisplay and every gesture wait,
+   ;; so the answer is kept until a pointer event proves it stale (see
+   ;; PORT-POINTER-STATE in POINTER.LISP).
+   (pointer-state-cache :initform nil :accessor port-pointer-state-cache)
+   (pointer-state-stamp :initform nil :accessor port-pointer-state-stamp)))
 
 (defmethod print-object ((port sdl2.port) stream)
   (print-unreadable-object (port stream :type t :identity t)

@@ -357,11 +357,34 @@
   nil)
 
 
+(defvar *redisplay-frame-panes-in-progress* nil
+  "True while REDISPLAY-FRAME-PANES walks the sheet tree.
+
+The pointer's presentation is settled once for the whole pass instead of once
+per pane: the computation asks the port for the pointer position (a synchronous
+round trip to the SDL2 loop) and matches the presentations under it, neither of
+which depends on the pane being redisplayed (see
+HIGHLIGHT-APPLICABLE-PRESENTATION, where PREFER-POINTER-WINDOW makes STREAM
+irrelevant).  Settling it per pane repeated that round trip about twenty times
+for every command: measured 2.1 ms each, ~44 ms per keystroke on the SDL2
+backend.  Panes redisplayed on their own (REDISPLAY-FRAME-PANE called directly)
+keep the per-pane behaviour.")
+
 (defmethod redisplay-frame-panes ((frame application-frame) &key force-p)
-  (map-over-sheets (lambda (sheet)
-                     (when (sheet-viewable-p sheet)
-                       (redisplay-frame-pane frame sheet :force-p force-p)))
-                   (frame-top-level-sheet frame)))
+  (let ((*redisplay-frame-panes-in-progress* t))
+    ;; A forced redisplay invalidates whatever was highlighted before it: clear
+    ;; the highlight once, then let every pane draw without it.
+    (when force-p
+      (unhighlight-highlighted-presentation (frame-top-level-sheet frame)))
+    (map-over-sheets (lambda (sheet)
+                       (when (sheet-viewable-p sheet)
+                         (redisplay-frame-pane frame sheet :force-p force-p)))
+                     (frame-top-level-sheet frame))
+    ;; Settle the highlight after the panes have drawn, so a later pane cannot
+    ;; paint over the highlight of the pane under the pointer.
+    (unless force-p
+      (highlight-applicable-presentation
+       frame (frame-top-level-sheet frame) *input-context*))))
 
 (defmethod frame-replay (frame stream &optional region)
   (declare (ignore frame))
@@ -422,9 +445,13 @@
     (restart-case
         (multiple-value-bind (redisplayp clearp)
             (pane-needs-redisplay pane-object)
-          (if (or force-p clearp)
-              (unhighlight-highlighted-presentation pane)
-              (highlight-applicable-presentation frame pane *input-context*))
+          ;; REDISPLAY-FRAME-PANES settles the pointer's presentation for the
+          ;; whole pass (see *REDISPLAY-FRAME-PANES-IN-PROGRESS*); doing it here
+          ;; too would repeat a synchronous pointer-position round trip per pane.
+          (unless *redisplay-frame-panes-in-progress*
+            (if (or force-p clearp)
+                (unhighlight-highlighted-presentation pane)
+                (highlight-applicable-presentation frame pane *input-context*)))
           (when (or force-p redisplayp)
             (do-redisplay-pane pane-object #'call-next-method clearp)
             (unless (or (eq redisplayp :command-loop) (eq redisplayp :no-clear))

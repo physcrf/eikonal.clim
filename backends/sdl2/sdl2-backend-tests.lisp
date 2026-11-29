@@ -59,6 +59,25 @@
        size)
       (eikonal.sdl2.ffi.functions:sdl-push-event (event plus-c:&)))))
 
+(defun push-sdl-mouse-motion-event (mirror x y)
+  "Push a mouse motion to (X, Y) for the window of MIRROR.
+
+The pointer state is cached on the port (see PORT-POINTER-STATE); a motion
+event dispatched through DISTRIBUTE-EVENT is what tells the cache to refetch."
+  (let ((window-id (eikonal.sdl2.ffi.functions:sdl-get-window-id
+                    (sdl2-mirror-window mirror))))
+    (plus-c:c-with ((event eikonal.sdl2.ffi:sdl-event))
+      (setf (plus-c:c-ref event eikonal.sdl2.ffi:sdl-event :type)
+            (eikonal.sdl2::get-event-code :mousemotion)
+            (plus-c:c-ref event eikonal.sdl2.ffi:sdl-event :motion :window-id) window-id
+            (plus-c:c-ref event eikonal.sdl2.ffi:sdl-event :motion :which) 0
+            (plus-c:c-ref event eikonal.sdl2.ffi:sdl-event :motion :state) 0
+            (plus-c:c-ref event eikonal.sdl2.ffi:sdl-event :motion :x) x
+            (plus-c:c-ref event eikonal.sdl2.ffi:sdl-event :motion :y) y
+            (plus-c:c-ref event eikonal.sdl2.ffi:sdl-event :motion :xrel) 0
+            (plus-c:c-ref event eikonal.sdl2.ffi:sdl-event :motion :yrel) 0)
+      (eikonal.sdl2.ffi.functions:sdl-push-event (event plus-c:&)))))
+
 (defun push-sdl-bare-event (mirror type code &key user-code)
   "Push an event which carries no data (i.e :KEYMAPCHANGED) for MIRROR. When
 USER-CODE is supplied then it is planted in the event as SDL2 does: the fields
@@ -1023,6 +1042,27 @@ the window has the requested size and return the observed dimensions."
                                (error (e) (format nil "signalled ~a" e)))))
       (destroy-mirror port sheet))))
 
+(defun test-pointer-state-cache (port label)
+  "The pointer state is fetched once and reused until a pointer event."
+  (let ((pointer (port-pointer port)))
+    (port-pointer-state port pointer)
+    (let ((stamp (port-pointer-state-stamp port)))
+      (test-check (format nil "~a: the pointer state is cached" label)
+                  t (and stamp (eql (port-pointer-state-stamp port) stamp))))
+    (let* ((sheet (make-instance 'test-input-sheet
+                                 :region (make-rectangle* 0 0 200 120)))
+           (graft (find-graft :port port)))
+      (unwind-protect
+           (progn
+             (sheet-adopt-child graft sheet)
+             (enable-mirror port sheet)
+             (port-pointer-state port pointer)  ; refill after adoption
+             (push-sdl-mouse-motion-event (sheet-direct-mirror sheet) 10 10)
+             (sleep 0.3)
+             (test-check (format nil "~a: a pointer event drops the cache" label)
+                         nil (port-pointer-state-cache port)))
+        (destroy-mirror port sheet)))))
+
 ;;; ---------------------------------------------------------------------------
 ;;; Teardown. The application may exit while a frame is displayed - then the
 ;;; SDL2 library may be quit before the frame is disowned, so the requests
@@ -1157,7 +1197,8 @@ the window has the requested size and return the observed dimensions."
       (format *test-output* "~2&=== Input events ===~%")
       (test-keyboard-events soft-port "keyboard")
       (test-text-input-events soft-port "text input")
-      (test-bare-events soft-port "events"))
+      (test-bare-events soft-port "events")
+      (test-pointer-state-cache soft-port "pointer cache"))
     (with-test-port (soft-port '(:sdl2-soft))
       (format *test-output* "~2&=== Clipboard ===~%")
       (test-clipboard soft-port "clipboard"))

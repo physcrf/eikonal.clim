@@ -54,9 +54,45 @@
                     (y plus-c:&))))
       (list x y (sdl2.button-bitmask-to-clim-button buttons)))))
 
+(defparameter +pointer-state-cache-seconds+ 0.2
+  "How long a fetched pointer state may be reused without a pointer event.
+
+Reading the pointer is a synchronous request to the SDL2 loop thread (measured
+about 2 ms here) and CLIM asks for the position on every redisplay and every
+gesture wait, i.e. tens of times per second while a frame is idle or a turn is
+streaming.  The answer therefore lives on the port until a pointer event proves
+it stale (DISTRIBUTE-EVENT below); the timeout only bounds how long a movement
+that no event reported (the pointer left the window, or events are not being
+drained) can keep an old position.")
+
+(defun %fetch-pointer-state (port)
+  "Ask the SDL2 loop thread for the pointer state and cache it.
+The answer is (X Y BUTTON) in graft coordinates."
+  (let ((state (sdl2-get-global-mouse-state :synchronize t)))
+    (setf (port-pointer-state-cache port) state
+          (port-pointer-state-stamp port) (get-internal-real-time))
+    state))
+
 (defun port-pointer-state (port pointer)
-  (declare (ignore port pointer))
-  (apply #'values (sdl2-get-global-mouse-state :synchronize t)))
+  "The pointer state as (VALUES X Y BUTTON), from the cache when still fresh.
+
+Every caller (POINTER-POSITION, POINTER-BUTTON-STATE, and through them the
+presentation highlight of every redisplay) reads the same values, so one fetch
+per pointer event is enough.  A stale cache is refetched here."
+  (declare (ignore pointer))
+  (let* ((cached (port-pointer-state-cache port))
+         (stamp (port-pointer-state-stamp port))
+         (state (if (and cached stamp
+                         (< (- (get-internal-real-time) stamp)
+                            (* +pointer-state-cache-seconds+
+                               internal-time-units-per-second)))
+                    cached
+                    (%fetch-pointer-state port))))
+    (values-list state)))
+
+(defmethod distribute-event :before ((port sdl2.port) (event pointer-event))
+  "A pointer event invalidates the cached pointer state."
+  (setf (port-pointer-state-cache port) nil))
 
 (defmethod pointer-button-state ((pointer sdl2.pointer))
   (multiple-value-bind (x y button-state)
