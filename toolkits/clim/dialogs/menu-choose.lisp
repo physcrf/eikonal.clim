@@ -82,21 +82,53 @@
       default))
 
 (defun print-menu-item (menu-item &optional (stream *standard-output*))
-  (let ((style (getf (menu-item-options menu-item) :style '(nil nil nil))))
-    (with-text-style (stream style)
-      (if (menu-item-option menu-item :active t)
-          (princ (menu-item-display menu-item) stream)
-          (with-drawing-options (stream :ink (compose-over
-                                                (compose-in
-                                                  ; XXX it should be (MEDIUM-INK),
-                                                  ; but CLX backend is too stupid.
-                                                  ; -- APD, 2002-08-07
-                                                  (medium-foreground stream)
-                                                  (make-opacity 0.5))
-                                                (medium-background stream)))
-            (princ (menu-item-display menu-item) stream))))))
+  "打印一个菜单项。
+
+只有条目显式给了 :STYLE 才套 WITH-TEXT-STYLE；没有就沿用调用方（DRAW-STANDARD-MENU）
+设好的样式。原来这里用 `(NIL NIL NIL)` 兜底，等于把菜单项**重置**回菜单 frame 的
+默认字号（26px），外层设的 UI 字号全被冲掉，菜单文字因此一直偏大。"
+  (let ((style (getf (menu-item-options menu-item) :style)))
+    (flet ((print-text ()
+             (if (menu-item-option menu-item :active t)
+                 (princ (menu-item-display menu-item) stream)
+                 (with-drawing-options
+                     (stream :ink (compose-over
+                                   (compose-in
+                                    (medium-foreground stream)
+                                    (make-opacity 0.5))
+                                   (medium-background stream)))
+                   (princ (menu-item-display menu-item) stream)))))
+      (if style
+          (with-text-style (stream style)
+            (print-text))
+          (print-text)))))
 
 ;; Spec function.
+(defun menu-foreground-for (background)
+  "按背景亮度挑一个对比色（深底浅字/浅底深字）。
+
+不能直接信打开菜单那个窗口的 MEDIUM-FOREGROUND：深色主题下它可能还是黑色（正文
+颜色是绘制时用主题墨覆盖的，不写回 medium）。"
+  (or (ignore-errors
+        (multiple-value-bind (red green blue) (color-rgb background)
+          (if (< (+ (* 0.299 red) (* 0.587 green) (* 0.114 blue)) 0.5)
+              (make-gray-color 0.88)
+              (make-gray-color 0.12))))
+      (make-gray-color 0.12)))
+
+(defvar *menu-item-font-size* 14
+  "菜单项字号；INVOKE-WITH-MENU 会按打开它的窗口正文字号的 0.8 倍重新绑定。")
+
+(defun menu-item-text-style (stream item)
+  "ITEM 的文字样式：显式 :STYLE 优先，否则用 *MENU-ITEM-FONT-SIZE*。
+
+不能拿 STREAM 的 medium 字号：FORMAT-ITEMS 的临时流是菜单 frame 自己的默认样式
+（26px），比正文大得多；WITH-TEXT-STYLE 也只吃样式说明，传 TEXT-STYLE 对象会被
+忽略成默认字号。"
+  (declare (ignore stream))
+  (or (menu-item-option item :style)
+      (list :sans-serif :roman *menu-item-font-size*)))
+
 (defun draw-standard-menu
     (stream presentation-type items default-item
      &key item-printer
@@ -115,10 +147,10 @@
                        (with-presentation-type-decoded (name params options)
                            presentation-type
                          (let ((*allow-sensitive-inferiors* activep))
+                           ;; 没有显式 :STYLE 的条目用 MENU-PANE 的 medium 样式
+                           ;; （UI 族、随 UI 缩放），不再写死 :sans-serif/:normal。
                            (with-text-style
-                               (stream (menu-item-option
-                                        item :style
-                                        '(:sans-serif nil nil)))
+                               (stream (menu-item-text-style stream item))
                              (with-output-as-presentation
                                  (stream
                                   item
@@ -130,9 +162,8 @@
                     (:label
                      ;; This is a static label, it should not be
                      ;; mouse-sensitive, but not grayed out either.
-                     (with-text-style (stream (menu-item-option
-                                               item :style
-                                               '(:sans-serif nil nil)))
+                     (with-text-style
+                         (stream (menu-item-text-style stream item))
                        (funcall item-printer item stream)))
                     (:divider
                      ;; FIXME: Should draw a line instead.
@@ -141,8 +172,8 @@
                                                '(:sans-serif :italic nil)))
                        (funcall item-printer item stream)))))
                 :presentation-type nil
-                :x-spacing x-spacing
-                :y-spacing y-spacing
+                :x-spacing (or x-spacing 14)
+                :y-spacing (or y-spacing +menu-item-spacing+)
                 :n-columns n-columns
                 :n-rows n-rows
                 :max-width max-width
@@ -152,9 +183,15 @@
                 :row-wise row-wise)
   (finish-output stream))
 
+(defparameter +menu-padding+ 10
+  "菜单内容到窗口边的留白（像素）。")
+
+(defparameter +menu-item-spacing+ 4
+  "菜单项之间的纵向间距（像素）。")
+
 (defclass menu-pane (clim.stream-pane)
   ((menu-frame))
-  (:default-initargs :background *3d-normal-color*))
+  (:default-initargs :background +white+))
 
 
 ;; When the menu frame is created it is disabled.
@@ -190,22 +227,50 @@
       (let* ((menu-stream (make-pane-1 fm associated-frame 'menu-pane))
              (container (scrolling (:scroll-bar scroll-bars)
                           menu-stream))
-             (frame (make-menu-frame (raising ()
-                                       (if label
-                                           (labelling (:label label
-                                                       :name 'label
-                                                       :label-alignment :top)
-                                             container)
-                                           container))
-                                     :left nil
-                                     :top nil)))
+             (frame (make-menu-frame
+                     ;; 不再用 RAISING 的 3D 斜面：卡片由 MENU-PANE 自己的留白 +
+                     ;; 圆角描边表达（见 MENU-CHOOSE-FROM-DRAWER）。
+                     (if label
+                         (labelling (:label label
+                                     :name 'label
+                                     :label-alignment :top)
+                           container)
+                         container)
+                     :left nil
+                     :top nil)))
         (adopt-frame fm frame)
         (setf (slot-value menu-stream 'menu-frame) frame)
+        ;; 菜单跟随打开它的窗口的底色/前景/字号：深色主题下不再是白底黑字的一块，
+        ;; 字号按正文字号的 0.8 取（正文 18 时菜单 14），仍随 UI 缩放变。
+        (let* ((background (ignore-errors (pane-background associated-window)))
+               (foreground (ignore-errors (medium-foreground associated-window)))
+               (medium-style (ignore-errors (medium-text-style associated-window)))
+               (size (and medium-style (text-style-size medium-style)))
+               (menu-style (make-text-style
+                            :sans-serif :roman
+                            (if (numberp size) (max 12 (round (* size 0.8))) 14))))
+          (when background
+            (setf (pane-background menu-stream) background
+                  (medium-background menu-stream) background))
+          ;; 两处都要设：PANE-FOREGROUND 决定新 medium 的默认墨色，
+          ;; MEDIUM-FOREGROUND 是当前这块 medium 的。只设后者时，深色主题下菜单
+          ;; 仍然用 pane 的黑色前景画字（深底深字）。
+          (let ((ink (if background
+                         (menu-foreground-for background)
+                         foreground)))
+            (when ink
+              (setf (medium-foreground menu-stream) ink)))
+          (setf (medium-text-style menu-stream) menu-style))
         (unwind-protect
              (progn
                (setf (stream-end-of-line-action menu-stream) :allow
                      (stream-end-of-page-action menu-stream) :allow)
-               (funcall continuation menu-stream))
+               (let* ((style (ignore-errors
+                               (medium-text-style associated-window)))
+                      (size (and style (text-style-size style)))
+                      (*menu-item-font-size*
+                        (max 12 (round (* (if (numberp size) size 18) 0.8)))))
+                 (funcall continuation menu-stream)))
           (when deexpose ; Checkme as well.
             (disown-frame fm frame)))))))
 
@@ -365,7 +430,27 @@ maximum size according to `frame')."
   (declare (ignore cache unique-id
                    id-test cache-value cache-test default-presentation))
   (with-identity-transformation (menu)
-    (funcall drawer menu presentation-type))
+    ;; 先留出上/左留白再画条目；画完用圆角描边把整块内容框起来。
+    ;; INK 必须在这里显式给：PANE-FOREGROUND 是只读的，MEDIUM-INK 不一定跟着
+    ;; MEDIUM-FOREGROUND 走；深色主题下 princ 仍会用黑色画字。
+    (setf (stream-cursor-position menu)
+          (values +menu-padding+ +menu-padding+))
+    (eikonal.clim:with-drawing-options (menu :ink (medium-foreground menu))
+      (funcall drawer menu presentation-type))
+    (multiple-value-bind (x1 y1 x2 y2)
+        (bounding-rectangle* (stream-output-history menu))
+      (declare (ignore x1 y1))
+      (let* ((width (+ x2 +menu-padding+))
+             (height (+ y2 +menu-padding+))
+             ;; 半径必须小于短边的一半：DRAW-ROUNDED-RECTANGLE* 在半径过大时会退化成
+             ;; 实心矩形（细边框会变成一整块底色）。
+             (radius (max 1 (min 8 (floor (min width height) 2))))
+             (border (compose-over
+                      (compose-in (medium-foreground menu) (make-opacity 0.18))
+                      (medium-background menu))))
+        (eikonal.clim.extensions:draw-rounded-rectangle*
+         menu 0 0 width height
+         :radius radius :filled nil :ink border :line-thickness 1))))
   (adjust-menu-size-and-position menu :x-position x-position
                                       :y-position y-position)
   ;; The menu is enabled (make visible) after the size is adjusted.

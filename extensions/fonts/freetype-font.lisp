@@ -523,16 +523,39 @@ keep working; *FREETYPE-FALLBACK-FONT-SOURCES* adds a per-script chain."
                        :test #'equal)
         for path = (if (consp source) (car source) source)
         when (and path (probe-file path))
-          collect (ensure-freetype-font port path size
-                                        :index (if (consp source)
-                                                   (or (cdr source) 0)
-                                                   0))))
+          collect (or (ignore-errors
+                        (ensure-freetype-font port path size
+                                              :index (if (consp source)
+                                                         (or (cdr source) 0)
+                                                         0)))
+                      ;; A fallback that cannot be opened at this size (a bitmap-only
+                      ;; color emoji, for instance) must not break the whole text
+                      ;; run: skip it and try the next source.
+                      (progn
+                        (warn "Skipping fallback font ~a at size ~a" path size)
+                        nil))))
 
 (defun freetype-font-has-char-p (font char)
   "Whether FONT has a real glyph for CHAR (FT_Get_Char_Index gives 0 for the
 .notdef box)."
   (let ((face (freetype-font-face font)))
     (and face (plusp (%ft-get-char-index face (char-code char))))))
+
+(defun font-glyph-drawable-p (font char)
+  "Whether FONT actually DRAWS something for CHAR, not just claims it.
+
+DejaVu Sans Mono maps many emoji codepoints to an empty glyph (advance 0, an
+empty bitmap).  A fallback chain that only asks HAS-CHAR picks that empty
+glyph and never reaches Symbola / Noto Emoji, so the emoji came out blank.
+Accept a glyph when it advances the cursor or has a non-empty pixmap."
+  (let ((info (ignore-errors (font-glyph-info font (char-code char)
+                                              :left-to-right))))
+    (and info
+         (or (plusp (glyph-info-advance-dx info))
+             (let ((pixels (glyph-info-pixarray info)))
+               (and pixels (plusp (array-total-size pixels)))))))) 
+
+
 
 (defmethod font-generate-glyph :around
     (port (font cached-truetype-font) code direction)
@@ -546,7 +569,8 @@ its own, older zpb-ttf fallback (*FALLBACK-FONT-PATHNAME*)."
             (and (not (zpb-ttf:glyph-exists-p
                        char (zpb-ttf-font-loader (font-face font))))
                  (find-if (lambda (candidate)
-                            (freetype-font-has-char-p candidate char))
+                            (and (freetype-font-has-char-p candidate char)
+                                 (font-glyph-drawable-p candidate char)))
                           (freetype-fallback-fonts port (font-size font))))))
       (if fallback
           (font-glyph-info fallback code direction)
@@ -621,7 +645,8 @@ Characters the fallbacks lack as well fall through to the primary method (the
     (let ((fallback
             (and (not (freetype-font-has-char-p font char))
                  (find-if (lambda (candidate)
-                            (fallback-font-has-char-p candidate char))
+                            (and (fallback-font-has-char-p candidate char)
+                                 (font-glyph-drawable-p candidate char)))
                           (configured-fallback-fonts port (font-size font))))))
       (if fallback
           (font-glyph-info fallback code direction)
