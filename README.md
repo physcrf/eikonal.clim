@@ -63,14 +63,21 @@ SDL_VIDEODRIVER=offscreen sbcl --non-interactive \
   --eval '(asdf:test-system "eikonal.clim.sdl2/test")'
 
 sbcl --non-interactive --eval '(asdf:test-system "eikonal.clim/test")'
+sbcl --non-interactive --eval '(asdf:test-system "eikonal.clim.raster-image/test")'
 ```
 
-The core suite has one known failure (`TEXT-SELECTION.SMOKE`). It is unrelated
-to the backend: the test requests a selection on a plain `basic-sheet`, while
-`dispatch-event` is only defined on the sheet input mixins, so the event has no
-applicable method. `eikonal.clim.raster-image/test` similarly fails its
-`OUTPUT-DESTINATION.SMOKE` check, which writes characters to a stream the
-destination declares as `(unsigned-byte 8)`.
+All three suites pass: `eikonal.clim/test` 2101/2101,
+`eikonal.clim.raster-image/test` 81/81, and `eikonal.clim.sdl2/test`
+139/139 (offscreen). The two former known failures (`TEXT-SELECTION.SMOKE`,
+`OUTPUT-DESTINATION.SMOKE`) were fixed in WP8 of CD1.
+
+The CD1 device capability audit lives in the sibling `eikonal` checkout; run it
+manually before changing the device or drawing layer:
+
+```sh
+cd ../eikonal && SDL_VIDEODRIVER=offscreen sbcl --non-interactive \
+  --load dev/audits/check-clim-capabilities.lisp
+```
 
 ## What was removed
 

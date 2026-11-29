@@ -1,8 +1,9 @@
 # CLIM 设备能力矩阵（CD1）
 
-> 状态：in-progress（2026-11-27 基线）。记录 `eikonal.clim` 当前**已有**的设备能力、
-> 缺口与对应的测试；CD1 的 WP1–WP8 以本表为验收底稿，完成后把状态改成 current。
-> 目标与工作包见 [eikonal tasks/CD1](../../eikonal/documentation/tasks/CD1-clim-device-capabilities.md)。
+> 状态：current（2026-11-27 完成）。记录 `eikonal.clim` 当前**已有**的设备能力、
+> 缺口与对应的测试。CD1 的 WP1–WP8 已合并（`ca6f264`），后续修复见 `ebe5dc5`。
+> 目标、工作包与最终结果见
+> [archive/CD1](../../eikonal/documentation/archive/2026-11-CD1-clim-device-capabilities.md)。
 > 本表只描述设备，不描述 `.eikon`/SVG/PDF；编码与页面归 `eikonal.export`。
 
 ## 0. 怎么复现
@@ -20,7 +21,7 @@
 像素读法：`(eikonal.clim.internals::pattern-array image)` → `(aref array y x)`，
 A/R/G/B 依次在高到低 8 位；背景是不透明白。
 
-## 1. 基线（2026-11-27，raster-image 离屏；soft/hw 共用 render medium）
+## 1. 当前能力（2026-11-27 实测，raster-image 离屏；soft/hw 共用 render medium）
 
 | 原语 | 现状 | 证据 / 缺口 |
 | :--- | :--- | :--- |
@@ -46,19 +47,19 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 | 字体回退链 | ✅（WP5，测试 `fonts.fallback-chain`） | 三级有序链：zpb 主字体 → `*fallback-font-pathname*`/`*fallback-font-pathnames*`（zpb .ttf）；zpb 主字体 → `*freetype-fallback-font-source*`/`*freetype-fallback-font-sources*`（FreeType 脸）；FreeType 主字体 → `*truetype-fallback-font-pathname*`/`*truetype-fallback-font-pathnames*`。首个有该字形的字体胜出；单变量仍是链首，旧配置不变 |
 | 设备协议 | ✅（WP6） | `silex/drawing/device.lisp`：begin/end、clear、pixel access、scale、image；raster 实现见下。录制入口保留，未实现时显式报 `device-recording-unsupported` |
 
-## 2. 已确认的缺口与计划
+## 2. 缺口与实现记录
 
 ### 2.1 文字/图片的仿射变换（WP1）
 
-两条渲染路径：
+WP1 之前有两条路径；`ugly` 已删除，`fast` 仍是平移文字走的路径：
 
 - **fast**：`draw-glyphs/fast` 直接贴字形 stencil，只支持平移；
-- **ugly**：`draw-glyphs/ugly` 把整串渲染成一张 pixmap，再 `draw-design` 一个
-  transformed pattern。raster 后端的 pattern 填充（`with-brushes` 的
+- **ugly（已删除）**：`draw-glyphs/ugly` 把整串渲染成一张 pixmap，再 `draw-design`
+  一个 transformed pattern。raster 后端的 pattern 填充（`with-brushes` 的
   `%rgba-pattern` 分支）按目标像素索引 pattern 数组，**只近似平移/缩放**，
   旋转和剪切丢失。
 
-文字矩阵还缺一步：`medium-draw-text* :around ((medium transform-coordinates-mixin))`
+WP1 之前文字矩阵还缺一步：`medium-draw-text* :around ((medium transform-coordinates-mixin))`
 在把坐标变换到设备空间后把 medium transformation 重置为 identity；
 `text-transformation` 随后用 `medium-device-transformation` 只能看到 identity，
 所以 medium 矩阵（剪切/缩放）从来不是字形变换的一部分。旋转能用只是因为
@@ -73,8 +74,9 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 2. 非平移文字不再走整串 pixmap。新增 `draw-glyphs/affine`：逐字取 alpha
    stencil，用 2×2 矩阵的逆映射做双线性采样，得到设备空间的 mask，再按
    `fill-image-mask` 贴到整数位置。mask 按
-   `(font, code, direction, quantized-matrix)` 缓存（medium 上的弱引用式
-   `%affine-glyph-cache`）。平移仍走原来的 stencil fast path。
+   `(font, code, direction, quantized-matrix)` 缓存（medium 上的
+   `%affine-glyph-cache`；普通 `eq` 哈希表，随 medium 生命周期回收，同一
+   medium 上字体×矩阵组合多了不会淘汰）。平移仍走原来的 stencil fast path。
 3. 图片 pattern 的仿射采样仍不支持；文字已经绕开它，导出层若要旋转/剪切
    任意图片需另做（或明确只支持轴对齐）。
 
@@ -85,8 +87,9 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 （物理像素、可 `setf`）、`device-end`（快照 + 拆端口）都可用。透明底用
 `+transparent-ink+`。`with-output-to-drawing-stream` 仍保留为一次性入口。
 
-仍待补：与窗口（sdl2 soft/hw）同一内容的 2× 逐像素对比测试（AA 容差）；
-设备目前不带窗口后端的录制。
+窗口对比已完成：SDL2 测试 `test-device-comparison` 把同一场景画在 soft/hw
+窗口与 raster 设备上，104 个采样点 mean diff 0.00；1×/2× 一致性见
+`device.scale-1x-2x`（mean 7.04/255，AA 容差内）。设备目前不带窗口后端的录制。
 
 ### 2.3 设备协议（WP6）
 
@@ -104,10 +107,17 @@ ascent/descent（`text-style-ascent/descent` 不变）。测试 `fonts.fallback-
 DejaVu 主字体缺「中」，链 `[DejaVu, Noto CJK face 7]` 中第二个字体提供字形，
 且不改变主字体度量；只放 DejaVu 时形状与无回退相同。
 
+**应用配置尚未迁移**：`eikonal` 的 `code/gui/clim-esa/base/cjk-font.lisp` 仍只
+设置单变量（`*truetype-fallback-font-pathname*` / `*freetype-fallback-font-source*`），
+即链首；多级链目前只在 CLIM/测试层成立，要启用需把配置改到
+`*-pathnames*` / `*-sources*` 列表。
+
 ## 3. 测试
 
-- 现有：`eikonal.clim/test` 2101 项、`eikonal.clim.raster-image/test` 74 项，
-  两个已知红已在 WP8 修掉（见 HX1 之后的提交）。
-- 待补：`check-clim-capabilities` 风格的原语 golden（dash/cap/join、嵌套裁剪、
-  1×/2× 一致性、旋转/缩放/剪切文字、图片仿射）。
+- 现有：`eikonal.clim/test` 2101/2101、`eikonal.clim.raster-image/test` 81/81、
+  `eikonal.clim.sdl2/test` 139/139（offscreen），全部 0 失败；两个已知红已在
+  WP8 修掉（见 HX1 之后的提交）。
+- 手动审计：`eikonal/dev/audits/check-clim-capabilities.lisp`（20 项，0 失败）
+  覆盖离屏设备、dash/cap/join、嵌套裁剪、1×/2×、旋转/缩放/剪切文字；图片
+  pattern 的仿射仍缺（§2.1），没有 golden。
 - 临时探针（不提交）在 `.hx1-logs/cap-probe.lisp`；本表的数字来自它。
