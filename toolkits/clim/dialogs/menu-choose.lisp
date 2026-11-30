@@ -190,8 +190,111 @@
   "菜单项之间的纵向间距（像素）。")
 
 (defclass menu-pane (clim.stream-pane)
-  ((menu-frame))
+  ((menu-frame)
+   ;; 悬停重画需要记住「怎么画」：drawer 闭包 + presentation 类型 + 当前悬停区域。
+   (drawer :initform nil :accessor menu-pane-drawer)
+   (presentation-type :initform nil :accessor menu-pane-presentation-type)
+   (hover-bbox :initform nil :accessor menu-pane-hover-bbox)
+   ;; WINDOW-CLEAR 会把 medium 的前景重置成 pane 的黑色前景；悬停重画要用的墨色
+   ;; 单独存一份，否则深色菜单一悬停文字就变黑。
+   (ink :initform nil :accessor menu-pane-ink))
   (:default-initargs :background +white+))
+
+(defun menu-background-dark-p (color)
+  (ignore-errors
+    (multiple-value-bind (red green blue) (color-rgb color)
+      (< (+ (* 0.299 red) (* 0.587 green) (* 0.114 blue)) 0.5))))
+
+(defun menu-highlight-ink (pane)
+  "悬停药丸的底色：它画在菜单项**下面**。
+
+浅色主题铺浅蓝（深字可见）；深色主题要铺**更深的蓝**，否则浅色文字落在浅蓝药丸
+上看不清。透明度按背景亮度挑。"
+  ;; 用 PANE-BACKGROUND，不用 MEDIUM-BACKGROUND：WINDOW-CLEAR 之后后者可能还是
+  ;; 菜单 frame 默认的白色，深色主题会因此挑成浅蓝药丸。PANe-BACKGROUND 才是开场
+  ;; 时从打开窗口抄过来的主题底色。
+  (let ((background (or (ignore-errors (pane-background pane))
+                        (medium-background pane))))
+    (compose-over (compose-in +blue+
+                              (make-opacity
+                               (if (menu-background-dark-p background) 0.42 0.20)))
+                  background)))
+
+(defun draw-menu-body (pane &key highlight)
+  "清空并重画整个菜单；HIGHLIGHT 是 (X1 Y1 X2 Y2) 时先铺药丸再画字。"
+  (let ((drawer (menu-pane-drawer pane))
+        (type (menu-pane-presentation-type pane)))
+    (when (and drawer type)
+      (eikonal.clim:window-clear pane)
+      (setf (stream-cursor-position pane)
+            (values +menu-padding+ +menu-padding+))
+      (when highlight
+        (destructuring-bind (x1 y1 x2 y2) highlight
+          (let ((radius (max 1 (min 6 (floor (min (- x2 x1) (- y2 y1)) 2)))))
+            (eikonal.clim.extensions:draw-rounded-rectangle*
+             pane x1 y1 x2 y2
+             :radius radius :filled t
+             :ink (menu-highlight-ink pane)))))
+      (let ((ink (or (menu-pane-ink pane) (medium-foreground pane))))
+        (eikonal.clim:with-drawing-options (pane :ink ink)
+          (funcall drawer pane type)))
+      ;; 圆角外框：内容包围盒加上四边留白。
+      (multiple-value-bind (x1 y1 x2 y2)
+          (bounding-rectangle* (stream-output-history pane))
+        (declare (ignore x1 y1))
+        (let* ((width (+ x2 +menu-padding+))
+               (height (+ y2 +menu-padding+))
+               (radius (max 1 (min 8 (floor (min width height) 2))))
+               (border (compose-over
+                        (compose-in (or (menu-pane-ink pane)
+                                        (medium-foreground pane))
+                                    (make-opacity 0.18))
+                        (or (ignore-errors (pane-background pane))
+                            (medium-background pane)))))
+          (eikonal.clim.extensions:draw-rounded-rectangle*
+           pane 0 0 width height
+           :radius radius :filled nil :ink border :line-thickness 1)))
+      (finish-output pane))))
+
+(defun menu-hover-at (pane x y)
+  "指针在 (X, Y) 时更新悬停药丸；返回当前 presentation（没有给 NIL）。"
+  (let ((record (menu-presentation-at pane x y)))
+    (let ((bbox (and record
+                     (multiple-value-list (bounding-rectangle* record)))))
+      (unless (equal bbox (menu-pane-hover-bbox pane))
+        (setf (menu-pane-hover-bbox pane) bbox)
+        (draw-menu-body pane :highlight bbox)))
+    record))
+
+;;; ---------------------------------------------------------------------------
+;;; 悬停高亮
+;;; ---------------------------------------------------------------------------
+
+(defun menu-presentation-at (pane x y)
+  "PANE 的输出历史里盖住 (X, Y) 的 presentation 记录；没有给 NIL。"
+  (let ((found nil))
+    (labels ((walk (record)
+               (map-over-output-records-containing-position
+                (lambda (child)
+                  (cond ((typep child 'standard-presentation)
+                         (setf found child))
+                        (t (walk child))))
+                record x y)))
+      (walk (stream-output-history pane)))
+    found))
+
+(defmethod handle-event ((pane menu-pane) (event pointer-motion-event))
+  "鼠标移动时重画菜单并给药丸高亮。
+
+CLIM 的 SET-HIGHLIGHTED-PRESENTATION 在菜单的 WITH-INPUT-FOCUS 下不会触发重绘
+（实测外部调 set 后屏幕没变化），所以这里清空输出历史、把药丸画在字**下面**再重画
+条目 —— 文字不会被盖住。"
+  (menu-hover-at pane (pointer-event-x event) (pointer-event-y event)))
+
+(defmethod handle-event ((pane menu-pane) (event pointer-exit-event))
+  (when (menu-pane-hover-bbox pane)
+    (setf (menu-pane-hover-bbox pane) nil)
+    (draw-menu-body pane)))
 
 
 ;; When the menu frame is created it is disabled.
@@ -259,7 +362,8 @@
                          (menu-foreground-for background)
                          foreground)))
             (when ink
-              (setf (medium-foreground menu-stream) ink)))
+              (setf (menu-pane-ink menu-stream) ink
+                    (medium-foreground menu-stream) ink)))
           (setf (medium-text-style menu-stream) menu-style))
         (unwind-protect
              (progn
@@ -429,28 +533,11 @@ maximum size according to `frame')."
      default-presentation pointer-documentation)
   (declare (ignore cache unique-id
                    id-test cache-value cache-test default-presentation))
+  (setf (menu-pane-drawer menu) drawer
+        (menu-pane-presentation-type menu) presentation-type
+        (menu-pane-hover-bbox menu) nil)
   (with-identity-transformation (menu)
-    ;; 先留出上/左留白再画条目；画完用圆角描边把整块内容框起来。
-    ;; INK 必须在这里显式给：PANE-FOREGROUND 是只读的，MEDIUM-INK 不一定跟着
-    ;; MEDIUM-FOREGROUND 走；深色主题下 princ 仍会用黑色画字。
-    (setf (stream-cursor-position menu)
-          (values +menu-padding+ +menu-padding+))
-    (eikonal.clim:with-drawing-options (menu :ink (medium-foreground menu))
-      (funcall drawer menu presentation-type))
-    (multiple-value-bind (x1 y1 x2 y2)
-        (bounding-rectangle* (stream-output-history menu))
-      (declare (ignore x1 y1))
-      (let* ((width (+ x2 +menu-padding+))
-             (height (+ y2 +menu-padding+))
-             ;; 半径必须小于短边的一半：DRAW-ROUNDED-RECTANGLE* 在半径过大时会退化成
-             ;; 实心矩形（细边框会变成一整块底色）。
-             (radius (max 1 (min 8 (floor (min width height) 2))))
-             (border (compose-over
-                      (compose-in (medium-foreground menu) (make-opacity 0.18))
-                      (medium-background menu))))
-        (eikonal.clim.extensions:draw-rounded-rectangle*
-         menu 0 0 width height
-         :radius radius :filled nil :ink border :line-thickness 1))))
+    (draw-menu-body menu))
   (adjust-menu-size-and-position menu :x-position x-position
                                       :y-position y-position)
   ;; The menu is enabled (make visible) after the size is adjusted.
