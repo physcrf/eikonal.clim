@@ -283,6 +283,21 @@
       (walk (stream-output-history pane)))
     found))
 
+(defun menu-pane-live-p (pane)
+  "PANE 还接在窗口树上吗；菜单 frame 被 DISOWN 之后事件队列里可能还排着
+POINTER-MOTION/EXIT，这时重画会报 `Sheet ... is not grafted`。"
+  (and (sheet-grafted-p pane)
+       (ignore-errors (port pane))
+       t))
+
+(defmethod handle-event :around ((pane menu-pane) event)
+  "菜单已经摘掉就丢掉后续事件。
+
+DISOWN 之后事件队列里还可能排着指针事件；默认的 presentation 处理或悬停重画
+都会碰 medium，报 `Sheet ... is not grafted`。"
+  (when (menu-pane-live-p pane)
+    (call-next-method)))
+
 (defmethod handle-event ((pane menu-pane) (event pointer-motion-event))
   "鼠标移动时重画菜单并给药丸高亮。
 
