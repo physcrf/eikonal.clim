@@ -28,20 +28,17 @@ The input editor (Edward, system `eikonal.clim.core/streams`) is built on
 | `eikonal.clim.sdl2` | Base port and the software (`:sdl2-soft`) and renderer (`:sdl2-hw`) media (also `/full`, `/fast`, `/slow`, `/staging`, `/base`) |
 | `eikonal.sdl2` | Vendored cl-sdl2 fork: the SDL2 FFI bindings used by the backend (also `/test`, `/examples`) |
 | `eikonal.clim.render`, `eikonal.clim.fonts/truetype` | Raster and font support used by the backends |
-| `eikonal.clim.raster-image` | Output-to-image backend, used by some examples |
-| `eikonal.clim.bitmaps` | PNG/JPEG/XPM image loading, used by some examples |
+| `eikonal.clim.raster-image` | Output-to-image backend, used by `eikonal.export` |
+| `eikonal.clim.bitmaps` | PNG/JPEG/XPM image loading, used by `eikonal.export` |
 | `eikonal.clim.null`, `eikonal.clim.layouts/tab` | Null backend and the tab layout extension |
-| `eikonal.clim.examples` | Demo applications (`eikonal.clim.demo:demodemo`) |
 | `eikonal.clim/test`, `eikonal.clim.sdl2/test`, `eikonal.clim.raster-image/test` | Test suites |
 
 ## Getting started
 
-Load the toolkit and run a demo:
+Load the toolkit:
 
 ```lisp
 (ql:quickload "eikonal.clim")
-(ql:quickload "eikonal.clim.examples")
-(eikonal.clim.demo:demodemo)
 ```
 
 The SDL2 port is selected when a frame is created:
@@ -83,13 +80,13 @@ cd ../eikonal && SDL_VIDEODRIVER=offscreen sbcl --non-interactive \
 
 The CLX, CLX-fb, PDF, PostScript, SVG and OpenGL-SDL2 backends, the Drei, ESA
 and Slim libraries, the applications built on them, the deprecated
-experimental/auxiliary tools, and the extensions which were only used by them.
-Everything is still available in the `Import CLIM source tree as baseline`
-commit:
+experimental/auxiliary tools, the extensions which were only used by them, and
+the demo applications (`examples/`). The demo sources are recoverable from the
+`7ee8af1` snapshot commit:
 
 ```sh
-git checkout 0ddefcf -- Backends/CLX        # restore a single subtree
-git show 0ddefcf:path/to/file.lisp          # inspect a single file
+git checkout 7ee8af1 -- examples            # restore the demo tree
+git show 7ee8af1:examples/address-book.lisp # inspect a single file
 ```
 
 Silex is kept: the toolkit uses its portability layer (packages, `clim-sys`
