@@ -117,7 +117,7 @@ DejaVu 主字体缺「中」，链 `[DejaVu, Noto CJK face 7]` 中第二个字�
 - 现有：`eikonal.clim/test` 2101/2101、`eikonal.clim.raster-image/test` 81/81、
   `eikonal.clim.sdl2/test` 139/139（offscreen），全部 0 失败；两个已知红已在
   WP8 修掉（见 HX1 之后的提交）。
-- 手动审计：`eikonal/dev/audits/check-clim-capabilities.lisp`（20 项，0 失败）
+- 手动审计：`eikonal/dev/probes/check-clim-capabilities.lisp`（20 项，0 失败）
   覆盖离屏设备、dash/cap/join、嵌套裁剪、1×/2×、旋转/缩放/剪切文字；图片
   pattern 的仿射仍缺（§2.1），没有 golden。
 - 临时探针（不提交）在 `.hx1-logs/cap-probe.lisp`；本表的数字来自它。
