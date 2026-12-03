@@ -24,7 +24,7 @@ The input editor (Edward, system `eikonal.clim.core/streams`) is built on
 | --- | --- |
 | [`documentation/clim-capabilities.md`](documentation/clim-capabilities.md) | Current device/renderer capability matrix; the only current status page for this checkout |
 | [`documentation/notes/`](documentation/notes/) | Upstream McCLIM/CLIM design notes kept for reference |
-| [`documentation/historical-documents/`](documentation/historical-documents/) | Upstream NEWS/release history, kept as history |
+| [`documentation/historical-documents.tar.gz`](documentation/historical-documents.tar.gz) | Upstream NEWS/release history, kept as history (packed 2026-12; extract to read) |
 | [`extensions/fonts/README.md`](extensions/fonts/README.md) | TrueType/CFF font backend notes |
 | [`sdl2/README.md`](sdl2/README.md) · [`backends/sdl2/README.org`](backends/sdl2/README.org) | SDL2 bindings and backend notes |
 
