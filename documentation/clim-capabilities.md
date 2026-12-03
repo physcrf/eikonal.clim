@@ -3,7 +3,7 @@
 > 状态：current（2026-11-27 完成）。记录 `eikonal.clim` 当前**已有**的设备能力、
 > 缺口与对应的测试。CD1 的 WP1–WP8 已合并（`ca6f264`），后续修复见 `ebe5dc5`。
 > 目标、工作包与最终结果见
-> [archive/CD1](../../eikonal/documentation/archive/2026-11-CD1-clim-device-capabilities.md)。
+> [archive/CD1](../../eikonal/documentation/archive/2026-11-archive-batch5.tar.gz)。
 > 本表只描述设备，不描述 `.eikon`/SVG/PDF；编码与页面归 `eikonal.export`。
 
 ## 0. 怎么复现
