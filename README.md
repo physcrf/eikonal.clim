@@ -18,6 +18,19 @@ The input editor (Edward, system `eikonal.clim.core/streams`) is built on
 `eikonal.clim.line-buffer`, a small in-tree line buffer
 (`toolkits/clim/system/line-buffer.lisp`). It no longer needs the sibling checkout that used to provide it.
 
+## Documentation
+
+| Document | What it is |
+| --- | --- |
+| [`documentation/clim-capabilities.md`](documentation/clim-capabilities.md) | Current device/renderer capability matrix; the only current status page for this checkout |
+| [`documentation/notes/`](documentation/notes/) | Upstream McCLIM/CLIM design notes kept for reference |
+| [`documentation/historical-documents/`](documentation/historical-documents/) | Upstream NEWS/release history, kept as history |
+| [`extensions/fonts/README.md`](extensions/fonts/README.md) | TrueType/CFF font backend notes |
+| [`sdl2/README.md`](sdl2/README.md) · [`backends/sdl2/README.org`](backends/sdl2/README.org) | SDL2 bindings and backend notes |
+
+Root `NEWS` and `TODO` are inherited upstream McCLIM records, not eikonal status;
+the current state of this checkout is [`documentation/clim-capabilities.md`](documentation/clim-capabilities.md).
+
 ## Systems
 
 | System | Contents |
