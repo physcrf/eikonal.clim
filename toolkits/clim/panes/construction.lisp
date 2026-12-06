@@ -228,7 +228,12 @@ returned or error is signaled depending on the argument ERRORP.")
   ;; implements 29.2.2, last sentence.
   (setf (medium-foreground medium) (pane-foreground pane)
         (medium-background medium) (pane-background pane)
-        (medium-text-style medium) (pane-text-style pane)))
+        (medium-text-style medium) (pane-text-style pane)
+        ;; Keep the medium's DEFAULT in sync with the pane too: a font-size
+        ;; command historically reset the current style to this default, and a
+        ;; stale CLIM default (:sans-serif) made the editor fall back to sans
+        ;; after C-+/C--.
+        (medium-default-text-style medium) (pane-text-style pane)))
 
 (defmethod handle-repaint :around ((sheet basic-pane) region)
   (declare (ignore region))
