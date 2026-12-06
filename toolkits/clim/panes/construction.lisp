@@ -223,6 +223,17 @@ returned or error is signaled depending on the argument ERRORP.")
   (print-unreadable-object (object stream :type t :identity t)
     (prin1 (pane-name object) stream)))
 
+(defmethod (setf pane-text-style) :after (style (pane basic-pane))
+  "Keep the pane's medium in sync when code changes its text style directly.
+
+The slot accessor alone leaves MEDIUM-TEXT-STYLE (and its default) at the old
+value; font-size/profile code then has to patch the medium by hand.  Doing it
+here makes every (SETF PANE-TEXT-STYLE) behave like the engraft path."
+  (let ((medium (ignore-errors (sheet-medium pane))))
+    (when medium
+      (setf (medium-text-style medium) style
+            (medium-default-text-style medium) style))))
+
 (defmethod engraft-medium :after (medium port (pane basic-pane))
   (declare (ignore port))
   ;; implements 29.2.2, last sentence.
