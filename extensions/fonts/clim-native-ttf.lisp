@@ -51,7 +51,8 @@ before this file loads.  Merged into *FREETYPE-FAMILIES/FACES* below.")
 
 (setf *freetype-families/faces* (append *fontconfig-freetype-faces*
                                        *freetype-families/faces*))
-(declaim (ftype (function (t t t &key (:index t)) t) ensure-freetype-font))
+(declaim (ftype (function (t t t &key (:index t) (:family t) (:fallback t)) t)
+                ensure-freetype-font))
 (declaim (ftype (function (t) t) freetype-font-close))
 
 (defclass truetype-font-family (font-family)
@@ -91,7 +92,11 @@ before this file loads.  Merged into *FREETYPE-FAMILIES/FACES* below.")
    (vascent                          :reader font-vascent)
    (vdescent                         :reader font-vdescent)
    ;;
-   (units->pixels                    :reader zpb-ttf-font-units->pixels))
+   (units->pixels                    :reader zpb-ttf-font-units->pixels)
+   ;; R-font-scopes P4: this font's own per-character fallback chain.  NIL means
+   ;; "use the port/global chain" (old behaviour).
+   (fallback-sources :initarg :fallback-sources :initform nil
+                     :reader font-fallback-sources))
   (:default-initargs :fixed nil :dpi 72 :kerning t))
 
 (defgeneric font-port (font)
@@ -260,16 +265,38 @@ CD1 WP5: a script chain instead of a single fallback.  The first font that has
 the character wins; metrics still come from the primary font, and the fallback
 glyph is scaled by the units/em ratio so it sits on the same baseline.")
 
+(defvar *family-fallbacks* (make-hash-table :test #'eq)
+  "CLIM family keyword -> ordered per-character fallback sources.
+
+Sources are (PATH . INDEX) or PATH; eikonal's font profiles register their chain
+here (R-font-scopes P4).  Families without an entry keep the global lists.")
+
+(defun register-font-fallback (family sources)
+  "Set FAMILY's fallback SOURCES (list of PATH or (PATH . INDEX))."
+  (setf (gethash family *family-fallbacks*) (copy-list sources))
+  sources)
+
+(defun font-family-fallback-sources (family)
+  (gethash family *family-fallbacks*))
+
 (defvar *fallback-font-loaders* nil)
 (defvar *fallback-font-loaders-key* nil)
 
-(defun fallback-font-loaders ()
-  "ZPB-TTF loaders for the configured fallback chain, in order.
+(defun %fallback-source-path (source)
+  (if (consp source) (car source) source))
 
-The list is cached; changing either variable list (or the files' existence)
-rebuilds it on the next call."
+(defun fallback-font-loaders (&optional sources)
+  "ZPB-TTF loaders for SOURCES (or the global chain), in order.
+
+The list is cached; changing the source list (or the files' existence) rebuilds
+it on the next call.  Non-zpb files (CFF/collections) simply fail to open and
+are skipped; the FreeType half handles them."
   (let ((paths (remove-duplicates
-                (remove nil (cons *fallback-font-pathname* *fallback-font-pathnames*))
+                (remove nil
+                        (mapcar #'%fallback-source-path
+                                (or sources
+                                    (cons *fallback-font-pathname*
+                                          *fallback-font-pathnames*))))
                 :test #'equal)))
     (unless (equal paths *fallback-font-loaders-key*)
       (setf *fallback-font-loaders-key* paths
@@ -287,10 +314,11 @@ Returns (GLYPH . SCALE).  Each side is scaled by its own units/em, so an
 ideograph comes out as tall as the Latin text beside it, in the full width its
 design asks for."
   (let* ((loader (zpb-ttf-font-loader (font-face font)))
+         (sources (font-fallback-sources font))
          (fallback (and (not (zpb-ttf:glyph-exists-p char loader))
                         (find-if (lambda (candidate)
                                    (zpb-ttf:glyph-exists-p char candidate))
-                                 (fallback-font-loaders)))))
+                                 (fallback-font-loaders sources)))))
     (if fallback
         (cons (zpb-ttf:find-glyph char fallback)
               (* units->pixels (/ (zpb-ttf:units/em loader)
@@ -742,7 +770,8 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
     (register-standard-fonts port :preload preload))
   (font-families port))
 
-(defun ensure-truetype-font (port filename source size &optional preload)
+(defun ensure-truetype-font (port filename source size &optional preload
+                             &key family fallback)
   (setf size (climb:normalize-font-size size))
   ;; A .otf with OTTO outlines cannot go through ZPB-TTF.  The family map now
   ;; routes known CFF faces to FreeType, but a device text style or a stale
@@ -754,7 +783,8 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
              (postscript-outline-font-p source)
              (fboundp 'ensure-freetype-font))
     (return-from ensure-truetype-font
-      (ensure-freetype-font port source size :index 0)))
+      (ensure-freetype-font port source size :index 0
+                            :family family :fallback fallback)))
   (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
     (multiple-value-bind (loader loader-foundp) (gethash filename font-loader-cache)
       (unless (or loader-foundp
@@ -775,19 +805,21 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
                                                :loader loader :preloaded preload))
                (make-font (face size)
                  (make-instance 'cached-truetype-font
-                                :face face :size size :dpi font-dpi)))
+                                :face face :size size :dpi font-dpi
+                                :fallback-sources fallback)))
           (when loader-foundp
             (return-from ensure-truetype-font
               (destructuring-bind (face fonts) (gethash loader font-direct-cache)
                 (setf (gethash text-style text-style-cache)
-                      (ensure-gethash size fonts (make-font face size))))))
+                      (ensure-gethash (list size family fallback) fonts
+                                      (make-font face size))))))
           (let* ((family (ensure-gethash f1-name font-family-cache (make-family)))
                  (face   (make-face family))
                  (fonts  (make-hash-table :test #'eql))
                  (font   (make-font face size)))
             (setf (gethash filename font-loader-cache) loader
                   (gethash loader font-direct-cache) (list face fonts)
-                  (gethash size fonts) font
+                  (gethash (list size family fallback) fonts) font
                   (gethash text-style text-style-cache) font)
             (pushnew family (font-families port))
             font))))))
@@ -822,13 +854,21 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
   (setf text-style (parse-text-style* text-style))
   (or (gethash text-style (slot-value port 'text-style-cache))
       (multiple-value-bind (family face size) (text-style-components text-style)
-        (or (when-let ((source (assoc-value *freetype-families/faces*
-                                            (list family face) :test #'equal)))
-              (ensure-freetype-font port (getf source :path) size
-                                    :index (getf source :index 0)))
-            (when-let ((source (assoc-value *families/faces* (list family face) :test #'equal)))
-              (eikonal.clim.sys:with-lock-held (*zpb-font-lock*)
-                (ensure-truetype-font port source source size)))))
+        (let* ((fallback (font-family-fallback-sources family))
+               (cached (gethash text-style (slot-value port 'text-style-cache))))
+          (or (and cached
+                   (equal (font-fallback-sources cached) fallback)
+                   cached)
+              (when-let ((source (assoc-value *freetype-families/faces*
+                                              (list family face) :test #'equal)))
+                (ensure-freetype-font port (getf source :path) size
+                                      :index (getf source :index 0)
+                                      :family family :fallback fallback))
+              (when-let ((source (assoc-value *families/faces*
+                                              (list family face) :test #'equal)))
+                (eikonal.clim.sys:with-lock-held (*zpb-font-lock*)
+                  (ensure-truetype-font port source source size nil
+                                        :family family :fallback fallback))))))
       (error "~s can't map the text style ~s." port text-style)))
 
 (defclass ttf-device-text-style (climi::device-font-text-style)

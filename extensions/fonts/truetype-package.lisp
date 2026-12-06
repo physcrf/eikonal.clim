@@ -24,6 +24,7 @@
            #:*fallback-font-pathname*
            #:*fallback-font-pathnames*
            #:ensure-freetype-font
+           #:register-font-fallback
            #:freetype-font
            #:freetype-font-close
            #:freetype-font-has-char-p

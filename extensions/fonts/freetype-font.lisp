@@ -199,6 +199,9 @@ where the just-rendered bitmap lives, so load-and-copy has to be one step.")
    (index :initarg :index :reader freetype-font-index)
    (face :initarg :face :reader freetype-font-face)
    (size :initarg :size :reader font-size)
+   ;; R-font-scopes P4: this font's own fallback chain (NIL = global lists).
+   (fallback-sources :initarg :fallback-sources :initform nil
+                     :reader font-fallback-sources)
    (ascent :initarg :ascent :reader font-ascent)
    (descent :initarg :descent :reader font-descent)
    (vascent :initarg :vascent :reader font-vascent)
@@ -225,11 +228,11 @@ where the just-rendered bitmap lives, so load-and-copy has to be one step.")
         (setf (slot-value font 'face) nil))))
   nil)
 
-(defun ensure-freetype-font (port path size &key (index 0))
+(defun ensure-freetype-font (port path size &key (index 0) family fallback)
   "Load PATH (face INDEX of an OpenType collection) at SIZE through FreeType
 and return a FREETYPE-FONT.  Cached on PORT by (PATH INDEX SIZE)."
   (setf size (climb:normalize-font-size size))
-  (let ((key (list (pathname path) index size)))
+  (let ((key (list (pathname path) index size family fallback)))
     (eikonal.clim.sys:with-lock-held (*freetype-lock*)
       (or (gethash key (slot-value port 'freetype-font-cache))
           (let ((library (freetype-library)))
@@ -257,6 +260,7 @@ and return a FREETYPE-FONT.  Cached on PORT by (PATH INDEX SIZE)."
                        (font (make-instance 'freetype-font
                                             :port port :path (pathname path)
                                             :index index :face face :size size
+                                            :fallback-sources fallback
                                             :ascent ascent :descent descent
                                             :vascent ascent :vdescent descent)))
                   (setf (gethash key (slot-value port 'freetype-font-cache)) font)
@@ -512,14 +516,15 @@ FONT-GENERATE-GLYPH signature shared with the zpb-ttf path."
 *FREETYPE-FALLBACK-FONT-SOURCE*.  Each entry is a pathname or a cons
 (PATHNAME . INDEX) for an OpenType collection face.")
 
-(defun freetype-fallback-fonts (port size)
-  "The configured FreeType fallback faces at SIZE, in order.
+(defun freetype-fallback-fonts (port size &optional sources)
+  "FreeType fallback faces at SIZE for SOURCES (or the global chain), in order.
 
-*FREETYPE-FALLBACK-FONT-SOURCE* is the first entry, so existing configurations
-keep working; *FREETYPE-FALLBACK-FONT-SOURCES* adds a per-script chain."
+SOURCES is a list of PATH or (PATH . INDEX)."
   (loop for source in (remove-duplicates
-                       (remove nil (cons *freetype-fallback-font-source*
-                                         *freetype-fallback-font-sources*))
+                       (remove nil
+                               (or sources
+                                   (cons *freetype-fallback-font-source*
+                                         *freetype-fallback-font-sources*)))
                        :test #'equal)
         for path = (if (consp source) (car source) source)
         when (and path (probe-file path))
@@ -571,7 +576,9 @@ its own, older zpb-ttf fallback (*FALLBACK-FONT-PATHNAME*)."
                  (find-if (lambda (candidate)
                             (and (freetype-font-has-char-p candidate char)
                                  (font-glyph-drawable-p candidate char)))
-                          (freetype-fallback-fonts port (font-size font))))))
+                          (freetype-fallback-fonts
+                           port (font-size font)
+                           (font-fallback-sources font))))))
       (if fallback
           (font-glyph-info fallback code direction)
           (call-next-method)))))
@@ -599,14 +606,20 @@ the .notdef box is drawn as before.")
   "Further zpb-ttf fallback files, tried in order after
 *TRUETYPE-FALLBACK-FONT-PATHNAME* when the primary face is FreeType.")
 
-(defun truetype-fallback-fonts (port size)
-  "The configured zpb-ttf fallback faces at SIZE, in order."
-  (loop for path in (remove-duplicates
-                     (remove nil (cons *truetype-fallback-font-pathname*
-                                       *truetype-fallback-font-pathnames*))
-                     :test #'equal)
+(defun truetype-fallback-fonts (port size &optional sources)
+  "zpb-ttf fallback faces at SIZE for SOURCES (or the global chain), in order.
+Sources that zpb-ttf cannot open (CFF/collections) are skipped."
+  (loop for source in (remove-duplicates
+                       (remove nil
+                               (or sources
+                                   (cons *truetype-fallback-font-pathname*
+                                         *truetype-fallback-font-pathnames*)))
+                       :test #'equal)
+        for path = (%fallback-source-path source)
         when (probe-file path)
-          collect (ensure-truetype-font port path path size)))
+          collect (or (ignore-errors
+                        (ensure-truetype-font port path path size))
+                      nil)))
 
 (defun truetype-font-has-char-p (font char)
   "Whether FONT has a real glyph for CHAR."
@@ -619,10 +632,10 @@ the .notdef box is drawn as before.")
 ;;; the pictographs the panels draw (⚛ ⌕ ❯ ✎ ✦) keep coming from the face they
 ;;; always came from.
 
-(defun configured-fallback-fonts (port size)
+(defun configured-fallback-fonts (port size &optional sources)
   "Fallback faces for a FreeType primary at SIZE, in trial order."
-  (append (truetype-fallback-fonts port size)
-          (freetype-fallback-fonts port size)))
+  (append (truetype-fallback-fonts port size sources)
+          (freetype-fallback-fonts port size sources)))
 
 (defun fallback-font-has-char-p (font char)
   "Whether the zpb-ttf or FreeType fallback FONT has a real glyph for CHAR."
@@ -647,7 +660,9 @@ Characters the fallbacks lack as well fall through to the primary method (the
                  (find-if (lambda (candidate)
                             (and (fallback-font-has-char-p candidate char)
                                  (font-glyph-drawable-p candidate char)))
-                          (configured-fallback-fonts port (font-size font))))))
+                          (configured-fallback-fonts
+                           port (font-size font)
+                           (font-fallback-sources font))))))
       (if fallback
           (font-glyph-info fallback code direction)
           (call-next-method)))))
