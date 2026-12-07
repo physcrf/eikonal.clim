@@ -853,6 +853,7 @@
    #:keyboard-event-key-name            ;generic function
    #:key-description                    ;function (KN1 K1)
    #:parse-key-description              ;function (KN1 K1)
+   #:canonical-key
    #:single-key-description             ;function (KN1 K1)
    #:keyword                            ;presentation type
    #:label-pane                         ;pane

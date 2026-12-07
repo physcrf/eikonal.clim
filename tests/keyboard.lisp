@@ -104,6 +104,20 @@
   (is (equal '(#\2 :control :shift)
              (eikonal.clim:parse-key-description "C-S-2"))))
 
+(test keyboard.key-description.canonical-key
+  (multiple-value-bind (key modifiers)
+      (eikonal.clim:canonical-key :kp-enter :control)
+    (is (eql key #\Return))
+    (is (equal modifiers '(:control))))
+  (multiple-value-bind (key modifiers)
+      (eikonal.clim:canonical-key :backtab)
+    (is (eql key #\Tab))
+    (is (equal modifiers '(:shift))))
+  (multiple-value-bind (key modifiers)
+      (eikonal.clim:canonical-key #\x :meta)
+    (is (eql key #\x))
+    (is (equal modifiers '(:meta)))))
+
 (test keyboard.key-description.event-normalization
   (flet ((event (name character modifiers)
            (make-instance 'eikonal.clim:key-press-event

@@ -43,6 +43,29 @@
         (cons :hyper +hyper-key+))
   "Canonical modifier order and their modifier-state bits.")
 
+(defparameter +key-decode-table+
+  '((:kp-enter #\Return)
+    (:backtab #\Tab :shift)
+    (:iso-left-tab #\Tab :shift)
+    (:linefeed #\Newline))
+  "Physical key names that have a canonical character form.
+
+Kept separate from the description tables: Emacs still prints a keypad
+Enter as `<kp-enter>`, so the description path must not decode it; the
+matching path (K3) uses this table to compare a key event with the
+gesture a binding names.")
+
+(defun canonical-key (key &rest modifiers)
+  "Return (VALUES KEY MODIFIERS) with physical-key aliases decoded.
+
+`:kp-enter` becomes #\Return; `:backtab` becomes #\Tab plus :shift.
+Unknown keys are returned unchanged, so this is safe on every gesture."
+  (let ((entry (assoc key +key-decode-table+ :test #'eq)))
+    (if entry
+        (values (second entry)
+                (union modifiers (cddr entry) :test #'eq))
+        (values key modifiers))))
+
 (defparameter +key-description-modifier-prefixes+
   '((:control . "C-") (:meta . "M-") (:shift . "S-")
     (:super . "s-") (:hyper . "H-"))
