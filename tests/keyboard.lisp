@@ -104,6 +104,36 @@
   (is (equal '(#\2 :control :shift)
              (eikonal.clim:parse-key-description "C-S-2"))))
 
+(test keyboard.gesture-matching.single-pass
+  (flet ((event (name character modifiers)
+           (make-instance 'eikonal.clim:key-press-event
+                          :sheet nil :x 0 :y 0
+                          :key-name name
+                          :modifier-state modifiers
+                          :key-character character))
+         (matches-p (event gestures)
+           (eikonal.clim::event-matches-gesture-p event gestures)))
+    (let ((control eikonal.clim.internals::+control-key+)
+          (shift eikonal.clim.internals::+shift-key+))
+      ;; C-S-m only hits the explicit shift binding.
+      (is (matches-p (event :|m| #\m (logior control shift))
+                     (list (list :keyboard #\m (logior control shift)))))
+      (is (not (matches-p (event :|m| #\m (logior control shift))
+                          (list (list :keyboard #\m control)))))
+      ;; Shift+Tab only hits (#\Tab :shift).
+      (is (matches-p (event :tab #\Tab shift)
+                     (list (list :keyboard #\Tab shift))))
+      (is (not (matches-p (event :tab #\Tab shift)
+                          (list (list :keyboard #\Tab 0)))))
+      ;; Shift absorbed by the character: (#\@ :control) still matches.
+      (is (matches-p (event :|2| #\@ (logior control shift))
+                     (list (list :keyboard #\@ control))))
+      ;; Backspace keeps Shift as a distinct gesture.
+      (is (matches-p (event :backspace #\Backspace shift)
+                     (list (list :keyboard #\Backspace shift))))
+      (is (not (matches-p (event :backspace #\Backspace 0)
+                          (list (list :keyboard #\Backspace shift))))))))
+
 (test keyboard.key-description.canonical-key
   (multiple-value-bind (key modifiers)
       (eikonal.clim:canonical-key :kp-enter :control)

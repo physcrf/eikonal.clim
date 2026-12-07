@@ -304,29 +304,21 @@
   (:method ((event character) physical-gestures)
     (event-data-matches-gesture-p :keyboard event 0 physical-gestures))
   (:method ((event key-press-event) physical-gestures)
-    ;; 先按事件**完整**修饰位匹配一次：显式绑定 `(#\m :control :shift)` 的
-    ;; C-S-m 必须真的能匹配到，否则它永远是一个死键。
-    ;;
-    ;; 再退回旧规则：可打印字符已经把 Shift 折进字符本身（#\A、#\!），
-    ;; 所以不带 Shift 的字符手势还要用去掉 Shift 的修饰位再匹配一次，否则
-    ;; 普通大写/符号输入会一个命令都匹配不上。
-    ;;
-    ;; 两条都试会带来重叠：C-S-m 同时匹配 `(#\m :control :shift)` 和
-    ;; `(#\m :control)`。调用方（命令表）按菜单顺序取第一个，所以 eikon 把
-    ;; display 公式的 C-S-m 绑在 inline 的 C-m 前面。
-    (let ((character (keyboard-event-character event))
-          (device-name (or (keyboard-event-character event)
-                           (keyboard-event-key-name event)))
-          (state (event-modifier-state event)))
-      (or (event-data-matches-gesture-p
-           :keyboard device-name state physical-gestures)
-          (and character
-               ;; Backspace 不把 Shift 折进字符：Shift+Backspace 是独立手势。
-               (not (eql character #\Backspace))
-               (event-data-matches-gesture-p
-                :keyboard character
-                (logandc2 state +shift-key+)
-                physical-gestures)))))
+    ;; K3：事件只归一一次，再匹配一次。Shift 已经被字符吸收（#\@、#\M、
+    ;; Shift+Tab 之外的字符键）时从修饰位里去掉；不再用「完整修饰位 + 去掉
+    ;; Shift」两遍匹配，于是 C-S-m 只命中显式的 (#\m :control :shift)，
+    ;; 不会同时命中 (#\m :control) 再由菜单顺序决定谁赢。
+    (let* ((character (keyboard-event-character event))
+           (key-name (keyboard-event-key-name event))
+           (device-name (or character key-name))
+           (state (event-modifier-state event)))
+      (when (and character
+                 (logtest state +shift-key+)
+                 (%event-shift-absorbed-p character key-name))
+        (setf state (logandc2 state +shift-key+)))
+      (event-data-matches-gesture-p
+       :keyboard device-name state physical-gestures)))
+
   (:method ((event pointer-button-event) physical-gestures)
     (event-data-matches-gesture-p (event-type event)
                                   (pointer-event-button event)
