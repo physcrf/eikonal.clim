@@ -48,7 +48,7 @@
 (defmethod realize-mirror ((port sdl2.sw.port) (sheet top-level-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title (sheet-pretty-name sheet))
-           (flags '(:hidden :resizable))
+           (flags (sdl2-top-level-window-flags))
            (mirror (sdl2-create-mirror
                     'sdl2.sw.mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)

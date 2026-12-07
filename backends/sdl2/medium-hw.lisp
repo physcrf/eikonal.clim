@@ -299,6 +299,19 @@ uploaded by the caller (outside of the staging lock)."
 
 ;;; Mirrors.
 
+(defun mirror-framebuffer-scale (mirror)
+  "Drawable/window ratio reported by SDL (1.0 when unknown or 1x)."
+  (let ((renderer (ignore-errors (mirror-renderer mirror)))
+        (window (ignore-errors (sdl2-mirror-window mirror))))
+    (when (and renderer window)
+      (plus-c:c-with ((ow :int) (oh :int) (ww :int) (wh :int))
+        (when (and (zerop (eikonal.sdl2.ffi.functions:sdl-get-renderer-output-size
+                           renderer (ow plus-c:&) (oh plus-c:&)))
+                   (zerop (eikonal.sdl2.ffi.functions:sdl-get-window-size
+                           window (ww plus-c:&) (wh plus-c:&)))
+                   (plusp ww) (plusp wh))
+          (coerce (/ (float ow) ww) 'single-float))))))
+
 (defmethod realize-mirror ((port sdl2.hw.port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title "(CLIM)")
@@ -317,7 +330,7 @@ uploaded by the caller (outside of the staging lock)."
 (defmethod realize-mirror ((port sdl2.hw.port) (sheet top-level-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title (sheet-pretty-name sheet))
-           (flags '(:hidden :resizable))
+           (flags (sdl2-top-level-window-flags))
            (mirror (sdl2-create-mirror
                     'sdl2.hw.mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)

@@ -104,6 +104,20 @@
 
 
 ;;; Requests
+(defun sdl2-highdpi-requested-p ()
+  "T3b: opt-in high-DPI framebuffer (EIKONAL_HIDPI=1), default off.
+
+The window keeps logical coordinates; ALLOW_HIGHDPI makes the drawable larger
+on a scaled display.  Native rendering (frame/texture at framebuffer size) is a
+later slice; on a 1x desktop this flag changes nothing."
+  (let ((value (uiop:getenv "EIKONAL_HIDPI")))
+    (and value (string= value "1"))))
+
+(defun sdl2-top-level-window-flags ()
+  (if (sdl2-highdpi-requested-p)
+      '(:hidden :resizable :allow-highdpi)
+      '(:hidden :resizable)))
+
 (define-sdl2-request create-window (title x y w h flags)
   (setf x (floor x) y (floor y) w (ceiling w) h (ceiling h))
   (let* ((flags (autowrap:mask-apply 'sdl-window-flags flags))
