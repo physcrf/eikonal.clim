@@ -851,6 +851,9 @@
    #:keyboard-event                     ;class
    #:keyboard-event-character           ;generic function
    #:keyboard-event-key-name            ;generic function
+   #:key-description                    ;function (KN1 K1)
+   #:parse-key-description              ;function (KN1 K1)
+   #:single-key-description             ;function (KN1 K1)
    #:keyword                            ;presentation type
    #:label-pane                         ;pane
    #:labelled-gadget-mixin              ;class

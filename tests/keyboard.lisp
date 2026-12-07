@@ -51,3 +51,82 @@
             :a eikonal.clim.internals::+shift-key+)))
   (is (eql #\> (eikonal.clim.internals::find-keysym-character
                 :|.| eikonal.clim.internals::+shift-key+))))
+
+;;; ---------------------------------------------------------------------------
+;;; KN1 K1: one table + one formatter, invertible
+;;; ---------------------------------------------------------------------------
+
+(test keyboard.key-description.canonical-spelling
+  ;; Character spellings.
+  (is (string= "SPC" (eikonal.clim:single-key-description #\Space)))
+  (is (string= "RET" (eikonal.clim:single-key-description #\Return)))
+  (is (string= "TAB" (eikonal.clim:single-key-description #\Tab)))
+  (is (string= "ESC" (eikonal.clim:single-key-description #\Escape)))
+  (is (string= "BS" (eikonal.clim:single-key-description #\Backspace)))
+  (is (string= "DEL" (eikonal.clim:single-key-description (code-char 127))))
+  ;; Key-name symbols are <lower-case-name>; a symbol and a character with the
+  ;; same physical key stay distinguishable so parse round-trips both.
+  (is (string= "<left>" (eikonal.clim:single-key-description :left)))
+  (is (string= "<prior>" (eikonal.clim:single-key-description :prior)))
+  (is (string= "<page-up>" (eikonal.clim:single-key-description :page-up)))
+  (is (string= "<backspace>" (eikonal.clim:single-key-description :backspace)))
+  (is (string= "C-<tab>" (eikonal.clim:single-key-description '(:tab :control))))
+  ;; Modifier order is C- M- S- s- H-.
+  (is (string= "C-M-S-x" (eikonal.clim:single-key-description
+                          '(#\x :control :meta :shift))))
+  (is (string= "C-s-<left>" (eikonal.clim:single-key-description
+                             '(:left :control :super))))
+  (is (string= "C-x C-s" (eikonal.clim:key-description
+                          '((#\x :control) (#\s :control))))))
+
+(test keyboard.key-description.roundtrip
+  (dolist (spec '((#\x :control)
+                  (:left)
+                  (:prior)
+                  (:backspace)
+                  (#\@ :control)
+                  (#\Backspace :control :shift)
+                  (#\Tab :shift)
+                  (#\Space)
+                  (:tab :control :shift)
+                  (:|2| :control :shift)))
+    (is (equal spec
+               (eikonal.clim:parse-key-description
+                (eikonal.clim:single-key-description spec)))
+        "~s did not round-trip" spec))
+  (dolist (sequence '(((#\x :control) (#\s :control))
+                      ((:left) (:right))
+                      ((#\Tab) (:tab :control))))
+    (is (equal sequence
+               (eikonal.clim:parse-key-description
+                (eikonal.clim:key-description sequence)))
+        "~s did not round-trip" sequence))
+  (is (equal '(#\2 :control :shift)
+             (eikonal.clim:parse-key-description "C-S-2"))))
+
+(test keyboard.key-description.event-normalization
+  (flet ((event (name character modifiers)
+           (make-instance 'eikonal.clim:key-press-event
+                          :sheet nil :x 0 :y 0
+                          :key-name name
+                          :modifier-state modifiers
+                          :key-character character)))
+    (let ((control eikonal.clim.internals::+control-key+)
+          (shift eikonal.clim.internals::+shift-key+)
+          (meta eikonal.clim.internals::+meta-key+))
+      ;; Ctrl+Shift+2 carries #\@: Shift is absorbed by the character.
+      (is (string= "C-@" (eikonal.clim:single-key-description
+                          (event :|2| #\@ (logior control shift)))))
+      ;; Shift+Tab has no separate shifted character: S- must be written.
+      (is (string= "S-TAB" (eikonal.clim:single-key-description
+                            (event :tab #\Tab shift))))
+      ;; No character (command modifier suppressed text input): use the name.
+      (is (string= "C-S-<backspace>"
+                   (eikonal.clim:single-key-description
+                    (event :backspace nil (logior control shift)))))
+      (is (string= "C-<kp-enter>"
+                   (eikonal.clim:single-key-description
+                    (event :kp-enter nil control))))
+      ;; Meta+Shift+. carries #\>, so the shift is already in the character.
+      (is (string= "M->" (eikonal.clim:single-key-description
+                          (event :|.| #\> (logior meta shift))))))))

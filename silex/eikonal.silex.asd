@@ -127,6 +127,8 @@ windowing abstraction Silica."
                  (:file "standard-keys")
                  (:file "queues")
                  (:file "events" :depends-on ("queues"))
+                 ;; KN1 K1: one key-description table/formatter for the whole stack.
+                 (:file "key-description" :depends-on ("standard-keys" "events"))
                  (:file "output")
                  (:file "pointer")
                  (:file "sheets")
