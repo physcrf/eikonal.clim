@@ -122,6 +122,28 @@
                         for key-code = (char-code misc-a)
                         for key-name = (make-keyword (string misc-a))
                         collect `(define-keysym ,key-name ,key-code ,misc-a ,misc-b))))
+           ;; 数字键：本文件头 §"digits 0 1 2 3 4 5 6 7 8 9" 与 §"[shift] digit"
+           ;; 早就把它们列进标准键名了（`:|2| #\@'、`:|6| #\^'…），但下面这几支宏
+           ;; 从来没定义过它们，于是：
+           ;;
+           ;;   * `FIND-KEYSYM-CHARACTER' 对 digit 永远给 NIL；
+           ;;   * 后端在**命令修饰键**按住时靠它补字符
+           ;;     （见 `backends/sdl2/keyboard.lisp' 的
+           ;;     `KEYBOARD-EVENT-CHARACTER-FROM-KEY'：没有 :TEXTINPUT 可等），
+           ;;    而 Ctrl 正好压掉 :TEXTINPUT；
+           ;;   * 结果 C-S-2 的事件既没有字符、键名又是 :|2|，既匹配不到 (#\@ :control)
+           ;;     这个绑定，消息也只能写成一个不是用户按过的名字（2026-12-07 作者报
+           ;;     「按 C-S-2，提示 C-2 没有绑定」）。
+           ;;
+           ;; 只补表，不动规则：没有修饰键时 `KEY-PRODUCES-TEXT-P' 为真，后端照样
+           ;; 不补字符、字符仍由 :TEXTINPUT 交上来，所以普通打字不会重复插入。
+           (defdigits ()
+             `(progn
+                ,@(loop for digit across "0123456789"
+                        for shifted across ")!@#$%^&*("
+                        for key-code = (char-code digit)
+                        for key-name = (make-keyword (string digit))
+                        collect `(define-keysym ,key-name ,key-code ,digit ,shifted))))
            (defedit ()
              `(progn
                 ,@(loop for char in `(#\backspace #\tab #\return #\space #\delete #\escape)
@@ -151,6 +173,7 @@
                         collect `(define-keysym ,key-name nil nil nil)))))
   (defalpha)
   (defmisc)
+  (defdigits)
   (defedit)
   (defmods)
   (deflock)

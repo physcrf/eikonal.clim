@@ -85,6 +85,7 @@ interface management system."
                              (:file "utils")
                              (:file "input-editing")
                              (:file "commands")
+                             (:file "keyboard")
                              (:file "text-selection")
                              (:file "text-formatting")
                              (:file "text-styles")
