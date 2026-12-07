@@ -282,15 +282,28 @@
                (if (eq gtype :indirect)
                    (event-data-matches-gesture-p
                     type device-name modifier-state (find-gesture gname))
-                   (and (or (matches-with-wildcards-p type gtype)
-                            (and (eq gtype :pointer-button)
-                                 (typep type 'pointer-button-gesture-type)))
-                        (or (matches-with-wildcards-p device-name gname)
-                            (and (eq gtype :keyboard)
-                                 (or (keywordp device-name)
-                                     (keywordp gname))
-                                 (string-equal device-name gname)))
-                        (matches-with-wildcards-p modifier-state gmods))))))
+                   ;; RF1.0.2：物理键名（:kp-enter / :backtab / :linefeed）先解码
+                   ;; 成规范字符形式，绑定写键名或写字符都能命中同一个事件。
+                   (multiple-value-bind (gname gmods)
+                       (if (and (eq gtype :keyboard)
+                                (symbolp gname)
+                                (integerp gmods))
+                           (multiple-value-bind (key mods)
+                               (apply #'canonical-key gname
+                                        (key-modifier-keywords gmods))
+                             (values key (if mods
+                                             (apply #'make-modifier-state mods)
+                                             0)))
+                           (values gname gmods))
+                     (and (or (matches-with-wildcards-p type gtype)
+                              (and (eq gtype :pointer-button)
+                                   (typep type 'pointer-button-gesture-type)))
+                          (or (matches-with-wildcards-p device-name gname)
+                              (and (eq gtype :keyboard)
+                                   (or (keywordp device-name)
+                                       (keywordp gname))
+                                   (string-equal device-name gname)))
+                          (matches-with-wildcards-p modifier-state gmods)))))))
     (or (eq physical-gestures t)
         (and (eq type :ignore)
              (eq device-name :ignore)
@@ -308,16 +321,37 @@
     ;; Shift+Tab 之外的字符键）时从修饰位里去掉；不再用「完整修饰位 + 去掉
     ;; Shift」两遍匹配，于是 C-S-m 只命中显式的 (#\m :control :shift)，
     ;; 不会同时命中 (#\m :control) 再由菜单顺序决定谁赢。
+    ;;
+    ;; RF1.0.2（2026-12-07）：先按**完整修饰位**匹配，只有字符确实吸收了
+    ;; Shift 且完整状态不命中时，才退一步去掉 Shift。SDL2 的 C-S-m 报
+    ;; `#\M` + control+shift，绑定写的是显式 (#\M :control :shift)；K3 的
+    ;; 单向归一把它压成 control，于是显式 shift 绑定永远匹配不到。
     (let* ((character (keyboard-event-character event))
            (key-name (keyboard-event-key-name event))
            (device-name (or character key-name))
            (state (event-modifier-state event)))
-      (when (and character
+      ;; 物理键名先解码成规范字符（:kp-enter → #\Return、:backtab → #\Tab +
+      ;; :shift、:linefeed → #\Newline）；`canonical-key` 是 KN1 K1 的唯一
+      ;; 解码表，匹配层不再自己写一份 alias 表。只对表里的键名解码：普通键
+      ;; 仍保留字符/键名两种比对面，否则 `#\M` 会靠 STRING-EQUAL 命中 `#\m`。
+      (multiple-value-bind (device-name state)
+          (if (and key-name
+                   (symbolp key-name)
+                   (integerp state)
+                   (assoc key-name +key-decode-table+ :test #'eq))
+              (multiple-value-bind (key mods)
+                  (apply #'canonical-key key-name
+                                    (key-modifier-keywords state))
+                (values key (if mods (apply #'make-modifier-state mods) 0)))
+              (values device-name state))
+        (or (event-data-matches-gesture-p
+             :keyboard device-name state physical-gestures)
+            (and character
                  (logtest state +shift-key+)
-                 (%event-shift-absorbed-p character key-name))
-        (setf state (logandc2 state +shift-key+)))
-      (event-data-matches-gesture-p
-       :keyboard device-name state physical-gestures)))
+                 (%event-shift-absorbed-p character key-name)
+                 (event-data-matches-gesture-p
+                  :keyboard device-name (logandc2 state +shift-key+)
+                  physical-gestures))))))
 
   (:method ((event pointer-button-event) physical-gestures)
     (event-data-matches-gesture-p (event-type event)

@@ -111,8 +111,10 @@
                           :key-name name
                           :modifier-state modifiers
                           :key-character character))
+         ;; RF1.0.2: the function lives in EIKONAL.CLIM.INTERNALS; `EIKONAL.CLIM::`
+         ;; interned a fresh symbol there and the test never ran (2178/1).
          (matches-p (event gestures)
-           (eikonal.clim::event-matches-gesture-p event gestures)))
+           (eikonal.clim.internals::event-matches-gesture-p event gestures)))
     (let ((control eikonal.clim.internals::+control-key+)
           (shift eikonal.clim.internals::+shift-key+))
       ;; C-S-m only hits the explicit shift binding.
@@ -132,7 +134,30 @@
       (is (matches-p (event :backspace #\Backspace shift)
                      (list (list :keyboard #\Backspace shift))))
       (is (not (matches-p (event :backspace #\Backspace 0)
-                          (list (list :keyboard #\Backspace shift))))))))
+                          (list (list :keyboard #\Backspace shift)))))
+      ;; RF1.0.2: the real SDL2 shape for C-S-m is `:key-name :m` with the
+      ;; character already shifted to `#\M`; the explicit (#\M :control :shift)
+      ;; binding must match (eikonal's C-M / display formula).
+      (is (matches-p (event :|m| #\M (logior control shift))
+                     (list (list :keyboard #\M (logior control shift)))))
+      (is (not (matches-p (event :|m| #\M (logior control shift))
+                          (list (list :keyboard #\m control)))))
+      ;; Physical-key aliases are decoded through +KEY-DECODE-TABLE+: the
+      ;; binding may name either the key name or the canonical character.
+      (flet ((alias-matches-p (name character gestures)
+               (matches-p (event name character 0) gestures)))
+        (is (alias-matches-p :kp-enter #\Return
+                             (list (list :keyboard :kp-enter 0))))
+        (is (alias-matches-p :kp-enter #\Return
+                             (list (list :keyboard #\Return 0))))
+        (is (alias-matches-p :linefeed #\Newline
+                             (list (list :keyboard :linefeed 0))))
+        (is (alias-matches-p :linefeed #\Newline
+                             (list (list :keyboard #\Newline 0))))
+        (is (alias-matches-p :backtab nil
+                             (list (list :keyboard :backtab 0))))
+        (is (alias-matches-p :backtab nil
+                             (list (list :keyboard #\Tab shift))))))))
 
 (test keyboard.key-description.canonical-key
   (multiple-value-bind (key modifiers)
