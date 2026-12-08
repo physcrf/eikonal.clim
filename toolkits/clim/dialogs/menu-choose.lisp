@@ -33,7 +33,7 @@
 ;; Spec function.
 (defgeneric menu-choose
     (items
-     &key associated-window printer presentation-type default-item
+     &key associated-window printer presentation-type default-item filter
      text-style label cache unique-id id-test cache-value cache-test
      max-width max-height n-rows n-columns x-spacing y-spacing row-wise
      cell-align-x cell-align-y scroll-bars pointer-documentation))
@@ -41,7 +41,7 @@
 ;; Spec function.
 (defgeneric frame-manager-menu-choose
     (frame-manager items
-     &key associated-window printer presentation-type default-item
+     &key associated-window printer presentation-type default-item filter
      text-style label cache unique-id id-test cache-value cache-test
      max-width max-height n-rows n-columns x-spacing y-spacing row-wise
      cell-align-x cell-align-y scroll-bars pointer-documentation))
@@ -414,17 +414,28 @@ CLIM 的 SET-HIGHLIGHTED-PRESENTATION 在菜单的 WITH-INPUT-FOCUS 下不会触
          (frame-manager (frame-manager associated-frame)))
     (apply #'frame-manager-menu-choose frame-manager items args)))
 
+(defun menu-filter-items (items filter)
+  "Apply FILTER to ITEMS for MENU-CHOOSE; NIL keeps everything.
+
+FILTER receives each item as the caller supplied it (symbol, string, or menu
+item plist) and decides whether it is shown.
+"
+  (if filter
+      (remove-if-not filter items)
+      items))
+
 (defmethod frame-manager-menu-choose
     (frame-manager items    ; XXX specialize on STANDARD-FRAME-MANAGER
      &rest options
-     &key associated-window printer presentation-type
+     &key associated-window printer presentation-type filter
      (default-item nil default-item-p)
      text-style label cache unique-id id-test cache-value cache-test
      max-width max-height n-rows (n-columns 1) x-spacing y-spacing row-wise
      cell-align-x cell-align-y (scroll-bars :vertical)
      ;; We provide pointer documentation by default.
      (pointer-documentation *pointer-documentation-output*))
-  (flet ((drawer (stream type)
+  (let ((items (menu-filter-items items filter)))
+   (flet ((drawer (stream type)
            (draw-standard-menu stream type items
                                (if default-item-p
                                    default-item
@@ -466,7 +477,7 @@ CLIM 的 SET-HIGHLIGHTED-PRESENTATION 在菜单的 WITH-INPUT-FOCUS 下不会触
               (values (menu-item-value object) object event)
               (apply #'frame-manager-menu-choose
                      frame-manager subitems
-                     options)))))))
+                     options))))))))
 
 (defun max-x-y (frame)
   "Return the maximum X and Y coordinate values for a menu for
