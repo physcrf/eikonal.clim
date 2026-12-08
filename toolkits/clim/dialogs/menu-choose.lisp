@@ -134,7 +134,6 @@
      &key item-printer
      max-width max-height n-rows n-columns x-spacing y-spacing row-wise
      cell-align-x cell-align-y)
-  (declare (ignore default-item))
   (orf item-printer #'print-menu-item)
   (format-items items
                 :stream stream
@@ -143,7 +142,11 @@
                   (ecase (menu-item-option item :type :item)
                     (:item
                      ;; This is a normal item, just output.
-                     (let ((activep (menu-item-option item :active t)))
+                     (let ((activep (menu-item-option item :active t))
+                           (defaultp (and default-item
+                                          (or (eq item default-item)
+                                              (equal (menu-item-value item)
+                                                     default-item)))))
                        (with-presentation-type-decoded (name params options)
                            presentation-type
                          (let ((*allow-sensitive-inferiors* activep))
@@ -151,14 +154,19 @@
                            ;; （UI 族、随 UI 缩放），不再写死 :sans-serif/:normal。
                            (with-text-style
                                (stream (menu-item-text-style stream item))
-                             (with-output-as-presentation
-                                 (stream
-                                  item
-                                  `((,name ,@params)
-                                    :description ,(getf (menu-item-options item) :documentation)
-                                    ,@options)
-                                  :single-box t)
-                               (funcall item-printer item stream)))))))
+                             (let ((record
+                                     (with-output-as-presentation
+                                         (stream
+                                          item
+                                          `((,name ,@params)
+                                            :description ,(getf (menu-item-options item) :documentation)
+                                            ,@options)
+                                          :single-box t)
+                                       (funcall item-printer item stream))))
+                               (when (and defaultp record)
+                                 (setf (menu-pane-default-bbox stream)
+                                       (multiple-value-list
+                                        (bounding-rectangle* record))))))))))
                     (:label
                      ;; This is a static label, it should not be
                      ;; mouse-sensitive, but not grayed out either.
@@ -197,7 +205,9 @@
    (hover-bbox :initform nil :accessor menu-pane-hover-bbox)
    ;; WINDOW-CLEAR 会把 medium 的前景重置成 pane 的黑色前景；悬停重画要用的墨色
    ;; 单独存一份，否则深色菜单一悬停文字就变黑。
-   (ink :initform nil :accessor menu-pane-ink))
+   (ink :initform nil :accessor menu-pane-ink)
+   ;; CG1.2：:DEFAULT-ITEM 的包围盒；没有指针悬停时用它画默认高亮。
+   (default-bbox :initform nil :accessor menu-pane-default-bbox))
   (:default-initargs :background +white+))
 
 (defun menu-background-dark-p (color)
@@ -221,9 +231,12 @@
                   background)))
 
 (defun draw-menu-body (pane &key highlight)
-  "清空并重画整个菜单；HIGHLIGHT 是 (X1 Y1 X2 Y2) 时先铺药丸再画字。"
+  "清空并重画整个菜单；HIGHLIGHT 是 (X1 Y1 X2 Y2) 时先铺药丸再画字。
+
+没有显式 HIGHLIGHT 时用 :DEFAULT-ITEM 的包围盒（指针移出后恢复默认高亮）。"
   (let ((drawer (menu-pane-drawer pane))
-        (type (menu-pane-presentation-type pane)))
+        (type (menu-pane-presentation-type pane))
+        (highlight (or highlight (menu-pane-default-bbox pane))))
     (when (and drawer type)
       (eikonal.clim:window-clear pane)
       (setf (stream-cursor-position pane)
@@ -552,7 +565,10 @@ maximum size according to `frame')."
         (menu-pane-presentation-type menu) presentation-type
         (menu-pane-hover-bbox menu) nil)
   (with-identity-transformation (menu)
-    (draw-menu-body menu))
+    (draw-menu-body menu)
+    ;; 第一遍画完才知道 :DEFAULT-ITEM 的包围盒；再画一遍把它高亮出来。
+    (when (menu-pane-default-bbox menu)
+      (draw-menu-body menu :highlight (menu-pane-default-bbox menu))))
   (adjust-menu-size-and-position menu :x-position x-position
                                       :y-position y-position)
   ;; The menu is enabled (make visible) after the size is adjusted.
