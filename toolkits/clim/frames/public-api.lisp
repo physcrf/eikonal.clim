@@ -13,3 +13,27 @@
 (cl:defun event-queue-empty-p (queue)
   "True when QUEUE has no pending events."
   (cl:or (cl:null queue) (cl:null (queue-head queue))))
+
+;;; CG1.2: function events and accepting-values restart helpers.
+;;;
+;;; The application needs to schedule a function into the frame event loop (for
+;;; the probe/test seam of ASK) and to submit/cancel an ACCEPTING-VALUES form
+;;; without naming the internals restart symbols.
+
+(cl:defun queue-function-event (sheet function)
+  "Queue FUNCTION to run in SHEET's event loop; returns the event."
+  (cl:let ((event (cl:make-instance 'eikonal.clim.internals::lambda-event
+                                 :sheet sheet
+                                 :thunk function)))
+    (queue-event sheet event)
+    event))
+
+(cl:defun submit-accept-values ()
+  "Invoke the SUBMIT restart of the active ACCEPTING-VALUES form, if any."
+  (when (cl:find-restart 'eikonal.clim.internals::submit)
+    (cl:invoke-restart 'eikonal.clim.internals::submit)))
+
+(cl:defun cancel-accept-values ()
+  "Invoke the CANCEL restart of the active ACCEPTING-VALUES form, if any."
+  (when (cl:find-restart 'eikonal.clim.internals::cancel)
+    (cl:invoke-restart 'eikonal.clim.internals::cancel)))
