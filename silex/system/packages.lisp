@@ -498,6 +498,7 @@
    #:children-overlapping-rectangle*    ;generic function
    #:children-overlapping-region        ;generic function
    #:class-presentation-type-name       ;function
+   #:clipping-slot-pane                ;class (CG1.6)
    #:clear-output-record                ;generic function
    #:client-setting                     ;setf method (through no reader)
    #:clim.stream-pane                   ;pane

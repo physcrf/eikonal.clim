@@ -1744,3 +1744,43 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
                     (pointer-event-delta-x event)
                     (pointer-event-delta-y event))
       (call-next-method)))
+
+;;; ---------------------------------------------------------------------------
+;;; Clipping slot pane (CG1.6 first piece)
+;;; ---------------------------------------------------------------------------
+;;;
+;;; A container that may be zero-width while its child keeps its natural width
+;;; (the child is clipped by the slot's region).  The editor used to define this
+;;; in `eikonal/gui-layout.lisp` with INTERNALS:: mixins; it is a general pane
+;;; mechanism, so it lives in CLIM and is exported from EIKONAL.CLIM.
+
+(defclass clipping-slot-pane (single-child-composite-pane
+                              layout-protocol-mixin
+                              standard-space-requirement-options-mixin)
+  ()
+  (:documentation "Clipping slot: can be 0 wide while the child keeps its natural width."))
+
+(defmethod compose-space ((pane clipping-slot-pane) &key width height)
+  (declare (ignore width height))
+  (let ((child (first (sheet-children pane))))
+    (if child
+        (let ((cs (compose-space child)))
+          ;; **min-width 必须是 0**：MERGE-USER-SPECIFIED-OPTIONS 会把用户宽度
+          ;; clamp 在算出来的 min/max 之间；照抄 child 的 min 就永远压不到 0。
+          (make-space-requirement
+           :width (space-requirement-width cs)
+           :min-width 0
+           :max-width +fill+
+           :height (space-requirement-height cs)
+           :min-height (space-requirement-min-height cs)
+           :max-height (space-requirement-max-height cs)))
+        (call-next-method))))
+
+(defmethod allocate-space ((pane clipping-slot-pane) width height)
+  (let ((child (first (sheet-children pane))))
+    (when child
+      (let* ((req (compose-space child))
+             (natural (space-requirement-width req)))
+        ;; 槽 0 宽：child 保持自然宽、不重排正文（裁剪掉）。
+        ;; 槽有宽度：正常 reflow（窄窗口也把正文排到槽宽，而不是切掉一截）。
+        (resize-sheet child (if (plusp width) width natural) height)))))
