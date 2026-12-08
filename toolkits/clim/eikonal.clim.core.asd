@@ -95,7 +95,9 @@
                  (:file "frame-managers")
                  (:file "define-application-frame")
                  (:file "window-stream")
-                 (:file "default-frame")))
+                 (:file "default-frame")
+                 ;; CG1.0：公共队列辅助（应用不再碰 internals）。
+                 (:file "public-api")))
    (:module "gadgets"
     :depends-on ("commands" "input-editor" "frames" "panes" "presentations")
     :serial t

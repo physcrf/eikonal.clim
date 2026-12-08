@@ -683,6 +683,7 @@
    #:event-timestamp                    ;generic function
    #:event-type                         ;generic function
    #:event-unread                       ;generic function
+   #:event-queue-empty-p              ;function (public facade)
    #:eventp                             ;predicate
    #:execute-frame-command              ;generic function
    #:expand-presentation-type-abbreviation ;function
@@ -746,6 +747,7 @@
    #:frame-pointer-documentation-output ;generic function
    #:frame-pretty-name                  ;generic function
    #:frame-properties                   ;generic function
+   #:frame-process                    ;accessor (public facade)
    #:frame-query-io                     ;generic function
    #:frame-replay                       ;generic function
    #:frame-standard-input               ;generic function
@@ -898,6 +900,7 @@
    #:make-gray-color                    ;function
    #:make-ihs-color                     ;function
    #:make-line                          ;function
+   #:make-named-color                 ;function (public facade)
    #:make-line*                         ;function
    #:make-line-style                    ;function
    #:make-medium                        ;generic function
@@ -1098,6 +1101,7 @@
    #:pane-needs-redisplay               ;generic function
    #:pane-scroller                      ;generic function
    #:pane-text-style                    ;generic function
+   #:pane-user-height                 ;accessor (public facade)
    #:pane-viewport                      ;generic function
    #:pane-viewport-region               ;generic function
    #:panep                              ;predicate
@@ -1197,6 +1201,7 @@
    #:push-button-pane                   ;class
    #:push-button-show-as-default        ;generic function
    #:queue-event                        ;generic function
+   #:queue-head                        ;accessor (public facade)
    #:queue-repaint                      ;generic function
    #:queue-rescan                       ;generic function
    #:radio-box                          ;class
