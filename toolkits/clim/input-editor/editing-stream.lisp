@@ -30,7 +30,12 @@
    (input-sensitizer :accessor stream-input-sensitizer
                      :initarg :input-sensitizer)
    (initial-contents :accessor stream-initial-contents
-                     :initarg :initial-contents))
+                     :initarg :initial-contents)
+   ;; CG1.1: M-p/M-n line history for accept (string): entries newest-first,
+   ;; index -1 = the user's draft, draft saves the text before browsing.
+   (input-history :accessor stream-input-history :initform nil)
+   (input-history-index :accessor stream-input-history-index :initform -1)
+   (input-history-draft :accessor stream-input-history-draft :initform nil))
   (:default-initargs :continuation #'identity
                      :input-sensitizer nil
                      :initial-contents nil
@@ -550,6 +555,73 @@
     (return-from stream-process-gesture nil))
   (handle-input-editor-event stream gesture))
 
+;;; ---------------------------------------------------------------------------
+;;; CG1.1: input history (M-p / M-n)
+;;; ---------------------------------------------------------------------------
+;;;
+;;; ACCEPT accepts a non-standard :HISTORY-ENTRIES list and installs it on the
+;;; editing stream.  M-p/M-n replace the editing buffer and then signal
+;;; INPUT-HISTORY-CHANGED; READ-TOKEN catches that and restarts the token read,
+;;; so the characters accumulated before M-p are discarded (otherwise a second
+;;; M-p appends to the previous token: "onetwo").  The scan pointer is reset so
+;;; the restarted READ-TOKEN rescans the recalled line.
+
+(define-condition input-history-changed (condition) ())
+
+(defun install-input-history (stream entries)
+  "Install ENTRIES (newest first) as STREAM's M-p/M-n history."
+  (setf (stream-input-history stream) (and entries (coerce entries 'vector))
+        (stream-input-history-index stream) -1
+        (stream-input-history-draft stream) nil)
+  stream)
+
+(defun stream-input-history-string (stream)
+  "The text currently in STREAM's editing buffer."
+  (let ((buffer (stream-input-buffer stream))
+        (fill (stream-fill-pointer stream)))
+    (with-output-to-string (out)
+      (loop for index below fill
+            do (let ((item (aref buffer index)))
+                 (when (characterp item)
+                   (write-char item out)))))))
+
+(defun %history-gesture-direction (gesture)
+  (cond ((event-matches-gesture-name-p gesture '(#\p :meta)) :previous)
+        ((event-matches-gesture-name-p gesture '(#\n :meta)) :next)
+        (t nil)))
+
+(defun %history-replace (stream string)
+  "Replace STREAM's input with STRING and make the next read rescan it."
+  ;; REPLACE-INPUT 的滑窗是 [buffer-start, scan-cursor]；先把 scan 推到行尾，
+  ;; 再复位到 0，下一次 READ-TOKEN 会从缓冲区头扫描回填的字符。
+  (setf (stream-scan-pointer stream) (stream-fill-pointer stream))
+  (replace-input stream string)
+  (setf (stream-scan-pointer stream) 0)
+  (redraw-input-buffer stream))
+
+(defun handle-input-history-gesture (stream direction)
+  "Move through STREAM's history in DIRECTION and replace the editing buffer."
+  (let* ((history (stream-input-history stream))
+         (length (length history))
+         (index (stream-input-history-index stream)))
+    (ecase direction
+      (:previous
+       (cond ((< (1+ index) length)
+              (when (= index -1)
+                (setf (stream-input-history-draft stream)
+                      (stream-input-history-string stream)))
+              (setf (stream-input-history-index stream) (1+ index))
+              (%history-replace stream (aref history (1+ index))))
+             (t (beep))))
+      (:next
+       (cond ((plusp index)
+              (setf (stream-input-history-index stream) (1- index))
+              (%history-replace stream (aref history (1- index))))
+             ((zerop index)
+              (setf (stream-input-history-index stream) -1)
+              (%history-replace stream (or (stream-input-history-draft stream) "")))
+             (t (beep)))))))
+
 (defmethod stream-read-gesture :around
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
   (multiple-value-bind (gesture reason)
@@ -601,6 +673,11 @@
                  ((or (null gesture)
                       (abort-gesture-p gesture))
                   (return-from stream-read-gesture (values nil unavailable-reason)))
+                 ;; CG1.1：历史手势在输入编辑层消费；READ-TOKEN 会捕获条件并重读。
+                 ((and (stream-input-history stream)
+                       (%history-gesture-direction gesture))
+                  (handle-input-history-gesture stream (%history-gesture-direction gesture))
+                  (signal 'input-history-changed))
                  ;; Activation gestures are not processed - we don't want for them
                  ;; to show in the input editing buffer.
                  ((activation-gesture-p gesture)

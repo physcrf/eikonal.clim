@@ -368,7 +368,18 @@ STREAM-READ-GESTURE."
     ;; The spec says that read-token ignores delimiter gestures if the
     ;; first character is #\", until it sees another.  OK... what about
     ;; other occurences of #\"?  Guess we'll just accumulate them.
-    (loop for first-char = t then nil
+    (handler-bind ((input-history-changed
+                     (lambda (condition)
+                       (declare (ignore condition))
+                       ;; CG1.1：M-p/M-n 已替换缓冲区；丢弃当前累积的 token 并
+                       ;; 重读（递归一层，历史按键次数很少）。
+                       (return-from read-token
+                         (read-token stream
+                                     :input-wait-handler input-wait-handler
+                                     :pointer-button-press-handler
+                                     pointer-button-press-handler
+                                     :click-only click-only)))))
+      (loop for first-char = t then nil
           for gesture = (read-gesture
                          :stream stream
                          :input-wait-handler input-wait-handler
@@ -397,4 +408,4 @@ STREAM-READ-GESTURE."
                       (unread-gesture gesture :stream stream))
                     ;; Return a simple string.  XXX Would returning an
                     ;; adjustable string be so bad?
-                    (return (subseq result 0))))))
+                    (return (subseq result 0)))))))

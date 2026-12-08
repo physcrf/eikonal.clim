@@ -68,6 +68,9 @@
                (default-type nil default-type-p)
                provide-default insert-default replace-input
                (history nil historyp)   ; true default supplied below
+               ;; CG1.1 extension: a plain LIST of strings for M-p/M-n, unlike
+               ;; :HISTORY which names a presentation type history.
+               (history-entries nil)
                active-p                 ; Don't think this will be used
                prompt prompt-mode display-default
                query-identifier
@@ -124,7 +127,8 @@
                  &key (view (stream-default-view stream))
                       (default nil defaultp) (default-type type) display-default
                       provide-default insert-default (replace-input t)
-                      history active-p prompt prompt-mode query-identifier
+                      history history-entries active-p prompt prompt-mode
+                      query-identifier
                       activation-gestures additional-activation-gestures
                       delimiter-gestures additional-delimiter-gestures)
   (declare (ignore args provide-default history active-p
@@ -146,6 +150,9 @@
                                  (present-to-string default))))))
     (nest
      (with-input-editing (stream :initial-contents initial-contents))
+     (progn
+       (when history-entries
+         (install-input-history stream history-entries)))
      (flet ((invoke-accept (stream)
               (multiple-value-bind (object object-type)
                   (if defaultp
