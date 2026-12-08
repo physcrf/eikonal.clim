@@ -1820,3 +1820,46 @@ it in a layout between two panes that are to be resizeable.  E.g.:
          (event-client event)
          (event-client-id event)
          (event-other-args event)))
+
+;;; ---------------------------------------------------------------------------
+;;;  Progress bar (CG1.6): a read-only value gadget drawing a filled fraction.
+;;; ---------------------------------------------------------------------------
+;;;
+;;; The editor's status/task bars draw progress by hand today.  This pane is the
+;;; reusable CLIM gadget: VALUE in [MIN-VALUE, MAX-VALUE], repaint fills the
+;;; fraction, COMPOSE-SPACE gives it a thin fixed height and fill width.
+(defclass progress-bar-pane (sheet-leaf-mixin value-gadget range-gadget-mixin)
+  ((bar-ink :initarg :bar-ink :initform nil :reader progress-bar-ink)
+   (track-ink :initarg :track-ink :initform nil :reader progress-bar-track-ink))
+  (:default-initargs
+   :value 0
+   :min-value 0
+   :max-value 1
+   :background *3d-normal-color*))
+
+(defmethod compose-space ((pane progress-bar-pane) &key width height)
+  (declare (ignore width height))
+  (make-space-requirement :width 80 :min-width 40 :max-width +fill+
+                          :height 8 :min-height 4 :max-height 16))
+
+(defun progress-bar-fraction (pane)
+  (let* ((min (gadget-min-value pane))
+         (max (gadget-max-value pane))
+         (value (or (gadget-value pane) min)))
+    (if (= min max)
+        0
+        (max 0 (min 1 (/ (- value min) (- max min)))))))
+
+(defmethod handle-repaint ((pane progress-bar-pane) region)
+  (declare (ignore region))
+  (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)
+    (let ((track (or (progress-bar-track-ink pane)
+                     (effective-gadget-background pane)))
+          (bar (or (progress-bar-ink pane)
+                   (effective-gadget-foreground pane)))
+          (fraction (progress-bar-fraction pane)))
+      (draw-rectangle* pane x1 y1 x2 y2 :filled t :ink track)
+      (when (plusp fraction)
+        (draw-rectangle* pane x1 y1
+                         (+ x1 (* fraction (- x2 x1))) y2
+                         :filled t :ink bar)))))
