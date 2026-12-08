@@ -28,6 +28,14 @@
     (queue-event sheet event)
     event))
 
+(cl:defun schedule-function-event (sheet function delay)
+  "Schedule FUNCTION to run in SHEET's event loop after DELAY seconds."
+  (cl:let ((event (cl:make-instance 'eikonal.clim.internals::lambda-event
+                                    :sheet sheet
+                                    :thunk function)))
+    (eikonal.clim.extensions:schedule-event sheet event delay)
+    event))
+
 (cl:defun submit-accept-values ()
   "Invoke the SUBMIT restart of the active ACCEPTING-VALUES form, if any."
   (when (cl:find-restart 'eikonal.clim.internals::submit)

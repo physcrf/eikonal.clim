@@ -690,6 +690,7 @@
    #:event-unread                       ;generic function
    #:event-queue-empty-p              ;function (public facade)
    #:queue-function-event            ;function (CG1.2)
+   #:schedule-function-event         ;function (CG1.2)
    #:submit-accept-values             ;function (CG1.2)
    #:cancel-accept-values             ;function (CG1.2)
    #:eventp                             ;predicate
