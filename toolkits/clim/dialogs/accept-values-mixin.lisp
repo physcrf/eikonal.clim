@@ -651,3 +651,13 @@
                                               (stream-default-view ,stream)
                                               ,prompt
                                               ,@args)))))
+
+;;; CG1.2: public accessor for an embedded ACCEPT-VALUES-PANE.
+;;;
+;;; The pane keeps one query per ACCEPT; the application reads their current
+;;; values when the form's OK button fires.  QUERIES/QUERY-CURRENT-VALUE are
+;;; internal accessors, so expose this small function instead.
+(defun eikonal.clim.extensions:accept-values-pane-values (stream)
+  "Return (presentation-type . current-value) for every query on STREAM."
+  (loop for query across (queries stream)
+        collect (cons (query-ptype query) (query-current-value query))))

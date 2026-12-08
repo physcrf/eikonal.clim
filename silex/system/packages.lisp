@@ -1991,6 +1991,7 @@
    ;; panes
    #:accept-values-pane
    #:accept-values-pane-displayer
+   #:accept-values-pane-values      ;function (CG1.2)
    #:border-pane #:bordering
    #:raised-pane #:raising
    #:lowered-pane #:lowering
