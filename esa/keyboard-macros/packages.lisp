@@ -4,7 +4,7 @@
   (:use #:common-lisp)
   (:local-nicknames (#:tbl #:eikonal.clim.esa.command-table-manipulation)
                     (#:cmd #:eikonal.clim.esa.command-processor)
-                    (#:utils #:eikonal.esclados.utils))
+                    (#:utils #:eikonal.clim.esa.utils))
   (:export #:keyboard-macro-table
            #:com-start-kbd-macro
            #:com-end-kbd-macro

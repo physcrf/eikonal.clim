@@ -1,4 +1,4 @@
-(cl:in-package #:eikonal.esclados.utils)
+(cl:in-package #:eikonal.clim.esa.utils)
 
 (defmacro define-menu-table (name (&rest command-tables) &body commands)
   `(eikonal.clim:make-command-table ',name

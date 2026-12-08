@@ -1,4 +1,4 @@
-(cl:in-package #:eikonal.esclados.utils)
+(cl:in-package #:eikonal.clim.esa.utils)
 
 ;;; This definition of gesture-name is not great.  It gives a strange
 ;;; result for gestures like (<char> :control).

@@ -1,4 +1,4 @@
-(cl:in-package #:eikonal.esclados.utils)
+(cl:in-package #:eikonal.clim.esa.utils)
 
 (defun build-menu (command-tables &rest commands)
   (labels ((get-command-name (command)

@@ -503,7 +503,7 @@ command that wants the prefix can read it without adding a required argument
 
 `UTILS:GESTURE-NAME` 从符号键名打印，字母是大写；回显照 Emacs 用小写。
 "
-  (let ((name (eikonal.esclados.utils:gesture-name gesture)))
+  (let ((name (eikonal.clim.esa.utils:gesture-name gesture)))
     (let ((dash (position #\- name :from-end t)))
       (if (and dash
                (= (1+ dash) (1- (length name)))
