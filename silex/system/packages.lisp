@@ -1375,6 +1375,7 @@
    #:space-requirement-min-width        ;generic function
    #:space-requirement-width            ;generic function
    #:spacing                            ;macro
+   #:overlay-pane                       ;pane
    #:spacing-pane                       ;pane
    #:standard-application-frame         ;class
    #:standard-bounding-rectangle        ;class

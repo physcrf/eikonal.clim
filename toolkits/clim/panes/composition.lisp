@@ -203,6 +203,18 @@
 
 ;;; SINGLE-CHILD-COMPOSITE PANE
 
+(defclass overlay-pane (sheet-multiple-child-mixin composite-pane)
+  ((contents :initarg :contents :initform nil))
+  (:documentation "A pane that accepts extra children for manual overlays.
+
+Its first child is laid out by the application (e.g. CHAT-COMPOSER-PANE's own
+COMPOSE-SPACE/ALLOCATE-SPACE); additional children are positioned with
+MOVE-SHEET and are not considered by any automatic layout."))
+
+(defmethod initialize-instance :after ((pane overlay-pane) &key contents &allow-other-keys)
+  (dolist (child contents)
+    (sheet-adopt-child pane child)))
+
 (defclass single-child-composite-pane (sheet-single-child-mixin composite-pane) ())
 
 
