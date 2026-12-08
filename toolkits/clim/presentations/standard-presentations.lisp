@@ -606,7 +606,12 @@
                                      (view textual-view)
                                      &key acceptably for-context-type)
   (declare (ignore acceptably for-context-type))
-  (if-let ((obj-pos (position object sequence :test test :key value-key)))
+  (if-let ((obj-pos (or (position object sequence :test test :key value-key)
+                        ;; EQL is the type default; string members (MEMBER
+                        ;; "a" "b") would otherwise not present their own
+                        ;; defaults.  An EQUAL fallback keeps symbols/numbers
+                        ;; working and accepts equal strings.
+                        (position object sequence :test #'equal :key value-key))))
     (princ (funcall name-key (elt sequence obj-pos)) stream)
     ;; Should define a condition type here.
     (error "~S is not of presentation type ~S" object type)))
