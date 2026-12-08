@@ -1211,6 +1211,7 @@
    #:draw-progress-bar                 ;function (CG1.6)
    #:thin-scroll-bar-pane               ;gadget (CG1.6)
    #:icon-button-pane                  ;gadget (CG1.6)
+   #:draw-icon-button                  ;function (CG1.6)
    #:push-button                        ;class
    #:push-button-pane                   ;class
    #:push-button-show-as-default        ;generic function
