@@ -69,7 +69,11 @@
                             ;; (frame-command-table *application-frame*)
                             (eikonal.clim:redisplay-frame-pane ,frame (eikonal.clim:frame-standard-input ,frame))
                             (setf (eikonal.clim:frame-command-table ,frame) command-table)
-                            (cmd:process-gestures-or-command ,frame))
+                            ;; CG1.5：presentation 点击走 translator；不碰 input-wait-test，
+                            ;; 键盘/迷你缓冲路径保持原样。
+                            (eikonal.clim:call-with-pointer-input-context
+                             (lambda ()
+                               (cmd:process-gestures-or-command ,frame))))
                         (cmd:unbound-gesture-sequence (c)
                           (mini:display-message
                            "~A is not bound"
