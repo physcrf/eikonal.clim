@@ -1,0 +1,3 @@
+ESA 框架的代码按子系统放在本目录下（frame、minibuffer、command-processing …），
+每个子系统有自己的 `.asd`。上游文档未随代码收进本仓；当前架构与用法见
+../documentation/architecture.md 与 ../documentation/extending.md。
