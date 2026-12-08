@@ -34,7 +34,7 @@
 (defgeneric menu-choose
     (items
      &key associated-window printer presentation-type default-item filter
-     text-style label cache unique-id id-test cache-value cache-test
+     text-style label description cache unique-id id-test cache-value cache-test
      max-width max-height n-rows n-columns x-spacing y-spacing row-wise
      cell-align-x cell-align-y scroll-bars pointer-documentation))
 
@@ -42,7 +42,7 @@
 (defgeneric frame-manager-menu-choose
     (frame-manager items
      &key associated-window printer presentation-type default-item filter
-     text-style label cache unique-id id-test cache-value cache-test
+     text-style label description cache unique-id id-test cache-value cache-test
      max-width max-height n-rows n-columns x-spacing y-spacing row-wise
      cell-align-x cell-align-y scroll-bars pointer-documentation))
 
@@ -131,10 +131,15 @@
 
 (defun draw-standard-menu
     (stream presentation-type items default-item
-     &key item-printer
+     &key item-printer description
      max-width max-height n-rows n-columns x-spacing y-spacing row-wise
      cell-align-x cell-align-y)
   (orf item-printer #'print-menu-item)
+  (when description
+    (with-text-style (stream '(:sans-serif :roman 14))
+      (write-string description stream)
+      (terpri stream)
+      (terpri stream)))
   (format-items items
                 :stream stream
                 :printer
@@ -429,7 +434,7 @@ item plist) and decides whether it is shown.
      &rest options
      &key associated-window printer presentation-type filter
      (default-item nil default-item-p)
-     text-style label cache unique-id id-test cache-value cache-test
+     text-style label description cache unique-id id-test cache-value cache-test
      max-width max-height n-rows (n-columns 1) x-spacing y-spacing row-wise
      cell-align-x cell-align-y (scroll-bars :vertical)
      ;; We provide pointer documentation by default.
@@ -440,6 +445,7 @@ item plist) and decides whether it is shown.
                                (if default-item-p
                                    default-item
                                    (first items))
+                               :description description
                                :item-printer
                                (cond
                                  (presentation-type
