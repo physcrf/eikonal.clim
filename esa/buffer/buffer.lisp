@@ -1,4 +1,4 @@
-(cl:in-package #:eikonal.esclados.buffer)
+(cl:in-package #:eikonal.clim.esa.buffer)
 
 (defgeneric frame-make-buffer-from-stream (application-frame stream))
 

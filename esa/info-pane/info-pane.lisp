@@ -1,4 +1,4 @@
-(cl:in-package #:eikonal.esclados.info-pane)
+(cl:in-package #:eikonal.clim.esa.info-pane)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
