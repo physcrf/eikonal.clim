@@ -1863,3 +1863,18 @@ it in a layout between two panes that are to be resizeable.  E.g.:
         (draw-rectangle* pane x1 y1
                          (+ x1 (* fraction (- x2 x1))) y2
                          :filled t :ink bar)))))
+
+;;; ---------------------------------------------------------------------------
+;;;  Thin scroll bar (CG1.6): a scroll-bar-pane with a 6px thickness.
+;;; ---------------------------------------------------------------------------
+(defclass thin-scroll-bar-pane (scroll-bar-pane)
+  ()
+  (:default-initargs :background *scrollbar-track-color*))
+
+(defmethod compose-space ((sb thin-scroll-bar-pane) &key width height)
+  (declare (ignore width height))
+  (if (eq (gadget-orientation sb) :vertical)
+      (make-space-requirement :min-width 6 :width 6 :max-width 6
+                              :min-height 18 :height 36)
+      (make-space-requirement :min-width 18 :width 36
+                              :min-height 6 :height 6 :max-height 6)))
