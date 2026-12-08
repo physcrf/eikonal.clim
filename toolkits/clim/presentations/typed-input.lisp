@@ -70,6 +70,34 @@
          (*input-wait-handler* #'input-context-wait-handler))
     (funcall form-cont)))
 
+(defun pointer-input-context-handler (stream event)
+  "Pointer handler for CALL-WITH-POINTER-INPUT-CONTEXT.
+
+If the press hits a presentation, run its translator; otherwise dispatch the
+event normally so application pointer handling still works."
+  (declare (ignore stream))
+  (let* ((sheet (event-sheet event))
+         (presentation
+           (find-innermost-applicable-presentation
+            *input-context* sheet
+            (pointer-event-x event) (pointer-event-y event)
+            :frame *application-frame* :event event)))
+    (if presentation
+        (throw-highlighted-presentation presentation *input-context* event)
+        (handle-event sheet event))))
+
+(defun call-with-pointer-input-context (thunk)
+  "Run THUNK with a presentation input context but WITHOUT touching
+*INPUT-WAIT-TEST*.  This is for command loops (ESA) whose keyboard/wait path
+must stay exactly as before; presentation clicks are handled by
+POINTER-INPUT-CONTEXT-HANDLER and non-presentation presses are dispatched."
+  (let ((*input-context*
+          (list (cons t (lambda (&rest args)
+                          (declare (ignore args))
+                          nil))))
+        (*pointer-button-press-handler* #'pointer-input-context-handler))
+    (funcall thunk)))
+
 (defmacro with-input-context
     ((type &rest args &key override)
      (&optional (object-var  (gensym "OBJECT"))
