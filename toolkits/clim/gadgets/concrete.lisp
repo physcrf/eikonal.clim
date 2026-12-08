@@ -1878,3 +1878,34 @@ it in a layout between two panes that are to be resizeable.  E.g.:
                               :min-height 18 :height 36)
       (make-space-requirement :min-width 18 :width 36
                               :min-height 6 :height 6 :max-height 6)))
+
+;;; ---------------------------------------------------------------------------
+;;;  Icon button (CG1.6): a push-button whose label is a painted icon.
+;;; ---------------------------------------------------------------------------
+;;;
+;;; The status/task bars currently draw their buttons by hand and hit-test
+;;; rectangles.  This subclass keeps push-button activation/arming and lets the
+;;; caller pass a painter (STREAM X1 Y1 X2 Y2); no text label is required.
+(defclass icon-button-pane (push-button-pane)
+  ((icon :initarg :icon :initform nil :reader icon-button-icon)
+   (icon-size :initarg :icon-size :initform 16 :reader icon-button-icon-size))
+  (:default-initargs :background *3d-normal-color*))
+
+(defmethod compose-space ((pane icon-button-pane) &key width height)
+  (declare (ignore width height))
+  (let ((size (icon-button-icon-size pane)))
+    (make-space-requirement :width size :min-width size :max-width size
+                            :height size :min-height size :max-height size)))
+
+(defmethod handle-repaint ((pane icon-button-pane) region)
+  (declare (ignore region))
+  (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)
+    (draw-rectangle* pane x1 y1 x2 y2 :ink (effective-gadget-background pane))
+    (draw-bordered-rectangle* pane x1 y1 x2 y2
+                              :border-width 1
+                              :style (if (and (slot-value pane 'pressedp)
+                                              (slot-value pane 'armed))
+                                         :inset :outset))
+    (let ((icon (icon-button-icon pane)))
+      (when icon
+        (funcall icon pane x1 y1 x2 y2)))))

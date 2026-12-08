@@ -1209,6 +1209,7 @@
    #:propagate-output-record-changes-p  ;generic function
    #:progress-bar-pane                 ;gadget (CG1.6)
    #:thin-scroll-bar-pane               ;gadget (CG1.6)
+   #:icon-button-pane                  ;gadget (CG1.6)
    #:push-button                        ;class
    #:push-button-pane                   ;class
    #:push-button-show-as-default        ;generic function
