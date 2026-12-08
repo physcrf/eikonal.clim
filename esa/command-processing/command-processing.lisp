@@ -1,4 +1,4 @@
-(cl:in-package #:eikonal.esclados.command-processor)
+(cl:in-package #:eikonal.clim.esa.command-processor)
 
 (defparameter *abort-gestures*
   `((:keyboard #\g ,(eikonal.clim:make-modifier-state :control))))

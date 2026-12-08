@@ -1,6 +1,6 @@
 (cl:in-package #:common-lisp-user)
 
-(defpackage #:eikonal.esclados.command-parser 
+(defpackage #:eikonal.clim.esa.command-parser 
   (:use #:common-lisp)
   (:export
    #:command-parser

@@ -1,4 +1,4 @@
-(cl:in-package #:eikonal.esclados.command-table-manipulation)
+(cl:in-package #:eikonal.clim.esa.command-table-manipulation)
 
 ;;; Helper to avoid calling find-keystroke-item at load time. In
 ;;; Classic CLIM that function doesn't work if not connected to a

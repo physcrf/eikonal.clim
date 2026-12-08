@@ -1,4 +1,4 @@
-(cl:in-package #:eikonal.esclados.standard-key-bindings)
+(cl:in-package #:eikonal.clim.esa.standard-key-bindings)
 
 (eikonal.clim:define-command-table global-table)
 

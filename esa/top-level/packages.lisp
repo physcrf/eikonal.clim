@@ -1,12 +1,12 @@
 (cl:in-package #:common-lisp-user)
 
-(defpackage #:eikonal.esclados.top-level 
+(defpackage #:eikonal.clim.esa.top-level 
   (:use #:common-lisp)
   (:local-nicknames (#:utils #:eikonal.esclados.utils)
-                    (#:cmd #:eikonal.esclados.command-processor)
+                    (#:cmd #:eikonal.clim.esa.command-processor)
                     (#:mini #:eikonal.esclados.minibuffer)
                     (#:frame #:eikonal.esclados.frame)
-                    (#:cmp #:eikonal.esclados.command-parser))
+                    (#:cmp #:eikonal.clim.esa.command-parser))
   (:export
    #:*extended-command-prompt*
    #:frame-standard-output-stream

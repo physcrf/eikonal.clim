@@ -1,9 +1,9 @@
 (cl:in-package #:common-lisp-user)
 
-(defpackage #:eikonal.esclados.keyboard-macros 
+(defpackage #:eikonal.clim.esa.keyboard-macros 
   (:use #:common-lisp)
-  (:local-nicknames (#:tbl #:eikonal.esclados.command-table-manipulation)
-                    (#:cmd #:eikonal.esclados.command-processor)
+  (:local-nicknames (#:tbl #:eikonal.clim.esa.command-table-manipulation)
+                    (#:cmd #:eikonal.clim.esa.command-processor)
                     (#:utils #:eikonal.esclados.utils))
   (:export #:keyboard-macro-table
            #:com-start-kbd-macro

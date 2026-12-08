@@ -1,4 +1,4 @@
-(cl:in-package #:eikonal.esclados.keyboard-macros)
+(cl:in-package #:eikonal.clim.esa.keyboard-macros)
 
 (eikonal.clim:define-command-table keyboard-macro-table)
 
