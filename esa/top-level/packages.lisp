@@ -5,7 +5,7 @@
   (:local-nicknames (#:utils #:eikonal.clim.esa.utils)
                     (#:cmd #:eikonal.clim.esa.command-processor)
                     (#:mini #:eikonal.clim.esa.minibuffer)
-                    (#:frame #:eikonal.esclados.frame)
+                    (#:frame #:eikonal.clim.esa.frame)
                     (#:cmp #:eikonal.clim.esa.command-parser))
   (:export
    #:*extended-command-prompt*

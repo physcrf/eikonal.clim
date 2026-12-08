@@ -1,6 +1,6 @@
 (cl:in-package #:common-lisp-user)
 
-(defpackage #:eikonal.esclados.frame 
+(defpackage #:eikonal.clim.esa.frame 
   (:use #:common-lisp)
   (:local-nicknames (#:cmd #:eikonal.clim.esa.command-processor)
                     (#:pane #:eikonal.clim.esa.pane))
