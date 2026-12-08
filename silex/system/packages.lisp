@@ -527,6 +527,7 @@
    #:command-name-from-symbol           ;function
    #:command-required-args              ;function (CG1 public wrapper)
    #:command-keyword-args               ;function (CG1 public wrapper)
+   #:command-parser-p                   ;function (CG1 public wrapper)
    #:ensure-complete-command            ;function (CG1 public wrapper)
    #:command-not-accessible             ;error
    #:command-not-present                ;error

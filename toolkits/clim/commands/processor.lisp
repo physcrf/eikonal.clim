@@ -382,6 +382,6 @@
   (let ((info (gethash command *command-parser-table*)))
     (and info (keyword-args info))))
 
-(defun eikonal.clim:ensure-complete-command (command command-table stream)
-  "Public wrapper around the internal partial-command completion."
-  (ensure-complete-command command command-table stream))
+(defun eikonal.clim:command-parser-p (command)
+  "True when DEFINE-COMMAND recorded COMMAND (even with no arguments)."
+  (not (null (gethash command *command-parser-table*))))
