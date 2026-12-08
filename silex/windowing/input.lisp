@@ -30,6 +30,19 @@
     :initarg :%event-queue-owner-p
     :initform t)))
 
+(defmethod sheet-event-queue :around ((sheet standard-sheet-input-mixin))
+  "All sheets in one top-level hierarchy share the top-level event queue.
+
+CLIM assumes a single queue for a frame hierarchy (see the KLUDGE above); the
+old per-sheet queue made INPUT-CONTEXT-WAIT-TEST inspect a different queue than
+the one events were dispatched to.  Delegating panes keep their own queue only
+when they are the top-level sheet.
+"
+  (let ((top (ignore-errors (get-top-level-sheet sheet))))
+    (if (and top (not (eq top sheet)))
+        (sheet-event-queue top)
+        (call-next-method))))
+
 (defmethod note-sheet-grafted-internal :after
     (port (sheet standard-sheet-input-mixin))
   (when (%sheet-event-queue-owner-p sheet)
