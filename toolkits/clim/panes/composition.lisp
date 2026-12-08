@@ -163,6 +163,19 @@
 ;; from one of its children, the normal behaviour is to change its
 ;; space-requirements. For the moment exception are restraining-pane
 ;; and viewport-pane. -- admich 2020-08-11
+;;; CG1.6: enabling/disabling a child changes the space it contributes, so the
+;;; parent's cached space requirement must be invalidated.  The default
+;;; NOTE-SHEET-ENABLED/DISABLED methods are no-ops, which left racks laying out
+;;; disabled children (and spacing for them) until something else dirtied the
+;;; cache.
+(defmethod note-sheet-enabled ((sheet pane))
+  (when-let ((parent (sheet-parent sheet)))
+    (note-space-requirements-changed parent sheet)))
+
+(defmethod note-sheet-disabled ((sheet pane))
+  (when-let ((parent (sheet-parent sheet)))
+    (note-space-requirements-changed parent sheet)))
+
 (defmethod note-space-requirements-changed ((pane composite-pane) client)
   (declare (ignore client))
   (change-space-requirements pane))
@@ -410,12 +423,17 @@ shrunk towards its min-height (often 1px) and the rack grows past the window."))
   (defgeneric xically-content-sr** (pane client))
 
   (defmethod xically-content-sr** ((pane box-layout-mixin) client)
-    (let (p
-          (sr (if-let ((pane (box-client-pane client)))
-                (compose-space pane)
-                (make-space-requirement :width 0 :min-width 0 :max-width 0
-                                        :height 0 :min-height 0 :max-height 0))))
-      (cond ((box-client-fillp client)
+    (let ((client-pane (box-client-pane client)))
+      (if (and client-pane (not (sheet-enabled-p client-pane)))
+          ;; CG1.6：disabled child 不占空间。
+          (make-space-requirement :width 0 :min-width 0 :max-width 0
+                                  :height 0 :min-height 0 :max-height 0)
+          (let (p
+                (sr (if client-pane
+                        (compose-space client-pane)
+                        (make-space-requirement :width 0 :min-width 0 :max-width 0
+                                                :height 0 :min-height 0 :max-height 0))))
+            (cond ((box-client-fillp client)
              (make-space-requirement
               :major     (space-requirement-major sr)
               :min-major (space-requirement-min-major sr)
@@ -432,17 +450,22 @@ shrunk towards its min-height (often 1px) and the rack grows past the window."))
               :min-minor (space-requirement-min-minor sr)
               :max-minor (space-requirement-max-minor sr)))
             (t
-             sr))))
+             sr))))))
 
   (defgeneric xically-content-sr*** (pane client major))
 
   (defmethod xically-content-sr*** ((pane box-layout-mixin) client major)
-    (let (p
-          (sr (if-let ((pane (box-client-pane client)))
-                (compose-space pane)
-                (make-space-requirement :width 0 :min-width 0 :max-width 0
-                                        :height 0 :min-height 0 :max-height 0))))
-      (cond ((box-client-fillp client)
+    (let ((client-pane (box-client-pane client)))
+      (if (and client-pane (not (sheet-enabled-p client-pane)))
+          ;; CG1.6：disabled child 不占空间。
+          (make-space-requirement :width 0 :min-width 0 :max-width 0
+                                  :height 0 :min-height 0 :max-height 0)
+          (let (p
+                (sr (if client-pane
+                        (compose-space client-pane)
+                        (make-space-requirement :width 0 :min-width 0 :max-width 0
+                                                :height 0 :min-height 0 :max-height 0))))
+            (cond ((box-client-fillp client)
              (make-space-requirement
               :major     (space-requirement-major sr)
               :min-major (space-requirement-min-major sr)
@@ -469,7 +492,7 @@ shrunk towards its min-height (often 1px) and the rack grows past the window."))
               :min-minor (space-requirement-min-minor sr)
               :max-minor (space-requirement-max-minor sr)))
             (t
-             sr))))
+             sr))))))
 
   (defgeneric box-layout-mixin/xically-compose-space (pane))
 
@@ -585,14 +608,15 @@ shrunk towards its min-height (often 1px) and the rack grows past the window."))
             for child in (box-layout-mixin-clients pane)
             for major in majors
             for minor in minors
-            do (when-let ((pane (box-client-pane child)))
-                 (layout-child pane align-x align-y
-                               ((lambda (major minor) height width) x 0)
-                               ((lambda (major minor) width height) x 0)
-                               ((lambda (major minor) height width) width real-width)
-                               ((lambda (major minor) height width) real-height height))
-                 (incf x spacing))
-               (incf x major))))
+            do (let ((child-pane (box-client-pane child)))
+                 (when (and child-pane (sheet-enabled-p child-pane))
+                   (layout-child child-pane align-x align-y
+                                 ((lambda (major minor) height width) x 0)
+                                 ((lambda (major minor) width height) x 0)
+                                 ((lambda (major minor) height width) width real-width)
+                                 ((lambda (major minor) height width) real-height height))
+                   (incf x spacing)
+                   (incf x major))))))
 
   (defmethod box-layout-mixin/xically-allocate-space ((pane rack-layout-mixin) real-width real-height)
     (multiple-value-bind (majors minors)
@@ -602,16 +626,17 @@ shrunk towards its min-height (often 1px) and the rack grows past the window."))
             for child in (box-layout-mixin-clients pane)
             for major in majors
             for minor in minors
-            do (when-let ((pane (box-client-pane child)))
-                 (layout-child pane
-                               :expand
-                               :expand
-                               ((lambda (major minor) height width) x 0)
-                               ((lambda (major minor) width height) x 0)
-                               ((lambda (major minor) height width) width real-width)
-                               ((lambda (major minor) height width) real-height height))
-                 (incf x spacing))
-               (incf x major)))))
+            do (let ((child-pane (box-client-pane child)))
+                 (when (and child-pane (sheet-enabled-p child-pane))
+                   (layout-child child-pane
+                                 :expand
+                                 :expand
+                                 ((lambda (major minor) height width) x 0)
+                                 ((lambda (major minor) width height) x 0)
+                                 ((lambda (major minor) height width) width real-width)
+                                 ((lambda (major minor) height width) real-height height))
+                   (incf x spacing)
+                   (incf x major)))))))
 
 (defmethod reorder-sheets :after ((pane box-layout-mixin) new-order)
   ;; Bring the order of the clients in sync with the new order of the
