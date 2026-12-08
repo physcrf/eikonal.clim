@@ -1821,6 +1821,18 @@ it in a layout between two panes that are to be resizeable.  E.g.:
          (event-client-id event)
          (event-other-args event)))
 
+(defun draw-progress-bar (stream x1 y1 x2 y2 fraction
+                          &key track-ink bar-ink)
+  "Draw a progress bar in (X1,Y1)-(X2,Y2); FRACTION is clamped to [0,1]."
+  (let* ((fraction (max 0 (min 1 (or fraction 0))))
+         (track (or track-ink (medium-background stream)))
+         (bar (or bar-ink (medium-foreground stream))))
+    (draw-rectangle* stream x1 y1 x2 y2 :filled t :ink track)
+    (when (plusp fraction)
+      (draw-rectangle* stream x1 y1
+                       (+ x1 (* fraction (- x2 x1))) y2
+                       :filled t :ink bar))))
+
 ;;; ---------------------------------------------------------------------------
 ;;;  Progress bar (CG1.6): a read-only value gadget drawing a filled fraction.
 ;;; ---------------------------------------------------------------------------
@@ -1853,16 +1865,11 @@ it in a layout between two panes that are to be resizeable.  E.g.:
 (defmethod handle-repaint ((pane progress-bar-pane) region)
   (declare (ignore region))
   (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)
-    (let ((track (or (progress-bar-track-ink pane)
-                     (effective-gadget-background pane)))
-          (bar (or (progress-bar-ink pane)
-                   (effective-gadget-foreground pane)))
-          (fraction (progress-bar-fraction pane)))
-      (draw-rectangle* pane x1 y1 x2 y2 :filled t :ink track)
-      (when (plusp fraction)
-        (draw-rectangle* pane x1 y1
-                         (+ x1 (* fraction (- x2 x1))) y2
-                         :filled t :ink bar)))))
+    (draw-progress-bar pane x1 y1 x2 y2 (progress-bar-fraction pane)
+                       :track-ink (or (progress-bar-track-ink pane)
+                                      (effective-gadget-background pane))
+                       :bar-ink (or (progress-bar-ink pane)
+                                    (effective-gadget-foreground pane)))))
 
 ;;; ---------------------------------------------------------------------------
 ;;;  Thin scroll bar (CG1.6): a scroll-bar-pane with a 6px thickness.
