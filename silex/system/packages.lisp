@@ -1088,6 +1088,7 @@
    #:output-record-p                    ;predicate
    #:output-record-parent               ;generic function
    #:output-record-position             ;generic function
+   #:standard-displayed-output-record    ;class (CG1.3)
    #:output-record-refined-position-test ;generic function
    #:output-record-start-cursor-position ;generic function
    #:output-record-unique-id            ;generic function
