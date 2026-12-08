@@ -525,6 +525,9 @@
    #:command-name                       ;presentation type
    #:command-name                       ;function
    #:command-name-from-symbol           ;function
+   #:command-required-args              ;function (CG1 public wrapper)
+   #:command-keyword-args               ;function (CG1 public wrapper)
+   #:ensure-complete-command            ;function (CG1 public wrapper)
    #:command-not-accessible             ;error
    #:command-not-present                ;error
    #:command-or-form                    ;presentation type

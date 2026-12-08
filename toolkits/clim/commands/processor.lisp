@@ -361,3 +361,27 @@
     (command-table
      &key associated-window default-style label
           cache unique-id id-test cache-value cache-test))
+
+;;; ---------------------------------------------------------------------------
+;;; CG1: public accessors for the command parser metadata.
+;;; ---------------------------------------------------------------------------
+;;;
+;;; DEFINE-COMMAND records each command's lambda list in
+;;; *COMMAND-PARSER-TABLE* (a hash table of parser structs).  The application
+;;; (M-x arguments, ESA command processing) needed the table and the
+;;; REQUIRED-ARGS/KEYWORD-ARGS accessors; these wrappers give it a public face
+;;; instead of CLIMI:: internals.
+
+(defun eikonal.clim:command-required-args (command)
+  "Required arguments of COMMAND as recorded by DEFINE-COMMAND, or NIL."
+  (let ((info (gethash command *command-parser-table*)))
+    (and info (required-args info))))
+
+(defun eikonal.clim:command-keyword-args (command)
+  "Keyword arguments of COMMAND as recorded by DEFINE-COMMAND, or NIL."
+  (let ((info (gethash command *command-parser-table*)))
+    (and info (keyword-args info))))
+
+(defun eikonal.clim:ensure-complete-command (command command-table stream)
+  "Public wrapper around the internal partial-command completion."
+  (ensure-complete-command command command-table stream))
