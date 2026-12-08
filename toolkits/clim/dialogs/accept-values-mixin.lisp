@@ -534,12 +534,10 @@
   (av-delete-query object))
 
 (define-av-accelerator (kbd-submit :keystroke av-submit) (av)
-  (declare (ignore av))
   (when (find-restart 'submit)
     (invoke-restart 'submit)))
 
 (define-av-accelerator (kbd-cancel :keystroke av-cancel) (av)
-  (declare (ignore av))
   (when (find-restart 'cancel)
     (invoke-restart 'cancel)))
 
