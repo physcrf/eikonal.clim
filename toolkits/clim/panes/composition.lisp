@@ -203,6 +203,20 @@
 
 ;;; SINGLE-CHILD-COMPOSITE PANE
 
+(defclass manual-hrack-pane (hrack-pane) ()
+  (:documentation "Like HRACK-PANE but ALLOCATE-SPACE is a no-op; placement is done manually."))
+
+(defmethod allocate-space ((pane manual-hrack-pane) width height)
+  (declare (ignore pane width height))
+  nil)
+
+(defclass manual-vrack-pane (vrack-pane) ()
+  (:documentation "Like VRACK-PANE but ALLOCATE-SPACE is a no-op; placement is done manually."))
+
+(defmethod allocate-space ((pane manual-vrack-pane) width height)
+  (declare (ignore pane width height))
+  nil)
+
 (defclass overlay-pane (sheet-multiple-child-mixin composite-pane)
   ((contents :initarg :contents :initform nil))
   (:documentation "A pane that accepts extra children for manual overlays.

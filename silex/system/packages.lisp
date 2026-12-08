@@ -1375,6 +1375,8 @@
    #:space-requirement-min-width        ;generic function
    #:space-requirement-width            ;generic function
    #:spacing                            ;macro
+   #:manual-hrack-pane                  ;pane
+   #:manual-vrack-pane                  ;pane
    #:overlay-pane                       ;pane
    #:spacing-pane                       ;pane
    #:standard-application-frame         ;class
