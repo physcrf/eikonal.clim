@@ -481,9 +481,10 @@ keep the per-pane behaviour.")
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
     (when (eq (frame-state frame) :disowned) ; Adopt frame into frame manager
-      (adopt-frame (or (frame-manager frame)
-                       (find-frame-manager :port port))
-                   frame))
+      (progn
+             (adopt-frame (or (frame-manager frame)
+                              (find-frame-manager :port port))
+                          frame)))
     (unless (or (eq (frame-state frame) :enabled)
                 (eq (frame-state frame) :shrunk))
       (enable-frame frame))
@@ -523,7 +524,6 @@ keep the per-pane behaviour.")
 
 (defgeneric default-frame-top-level/process-command (frame stream &key prompt)
   (:method :around ((frame application-frame) stream  &key prompt)
-    (declare (ignore stream prompt))
     (restart-case (call-next-method)
       (abort ()
         :report "Return to application command loop."
@@ -619,7 +619,6 @@ keep the per-pane behaviour.")
 
 (defmethod read-frame-command :around
     ((frame application-frame) &key (stream *standard-input*))
-  (declare (ignore stream))
   (or (queue-read-no-hang (frame-command-queue frame))
       (letf (((frame-reading-command-p frame) t))
         (call-next-method))))
@@ -639,6 +638,15 @@ keep the per-pane behaviour.")
             (object)
             (simple-event-loop frame)
           (t (ensure-complete-command object command-table nil))))))
+
+(define-event-class frame-wakeup-event (window-manager-event)
+  ((sheet :initarg :sheet :reader event-sheet)))
+
+(defmethod handle-event ((sheet sheet) (event frame-wakeup-event))
+  ;; 只用来把 frame 线程从 SDL_WAIT-EVENT 里叫醒；真正的命令事件在
+  ;; top-level sheet 的队列里，由 STREAM-INPUT-WAIT 的 drain 处理。
+  (declare (ignore sheet event))
+  nil)
 
 (define-event-class execute-command-event (window-manager-event)
   ((sheet :initarg :sheet :reader event-sheet)
@@ -690,7 +698,15 @@ keep the per-pane behaviour.")
         (queue-append queue (make-instance 'execute-command-event
                                            :sheet sheet
                                            :frame frame
-                                           :command command)))))
+                                           :command command))
+        ;; 跨线程排完命令后必须叫醒 frame 线程：eikonal 的 standard input 是
+        ;; minibuffer，frame 平时阻塞在 SDL_WAIT_EVENT，不会自己轮询 top-level
+        ;; sheet 的 CLIM 队列。见 STREAM-INPUT-WAIT 里的 drain。
+        (let* ((input (ignore-errors (frame-standard-input frame)))
+               (input-queue (and input (ignore-errors (sheet-event-queue input)))))
+          (when (and input-queue (not (eq input sheet)))
+            (queue-append input-queue
+                          (make-instance 'frame-wakeup-event :sheet input)))))))
 
 (defun schedule-command (frame command delay)
   (let* ((sheet (frame-top-level-sheet frame))

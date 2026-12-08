@@ -60,9 +60,38 @@
 
 ;;; The input buffer is expected to be filled from HANDLE-EVENT methods. All
 ;;; tests operate on the stream's input buffer. -- jd 2020-07-28
+(defun %drain-frame-command-events ()
+  "在 frame 线程的空闲输入等待里执行排队命令、处理顶层 sheet 事件。
+
+Eikonal 的 esclados top-level 直接 READ-GESTURE，不走 READ-FRAME-COMMAND，
+所以跨线程 EXECUTE-FRAME-COMMAND 排出的命令没有 SIMPLE-EVENT-LOOP 来取；
+而 frame 平时阻塞在 SDL_WAIT_EVENT。EXECUTE-FRAME-COMMAND 除了把命令排进顶层
+队列，还往 standard input（minibuffer）的队列塞一个 FRAME-WAKEUP-EVENT，
+把 frame 线程叫醒到这里。
+
+命令执行中途（FRAME-COMMAND-DEPTH > 0）不 drain：那时 HANDLE-EVENT 会把命令
+攒进 FRAME-COMMAND-QUEUE，避免 throw 进正在读 minibuffer 的输入上下文。下一次
+空闲等待会从队列里取出来执行。"
+  (let ((frame *application-frame*))
+    (when (and frame
+               (fboundp 'frame-command-depth)
+               (zerop (funcall 'frame-command-depth frame))
+               (fboundp 'frame-top-level-sheet))
+      (let ((sheet (funcall 'frame-top-level-sheet frame)))
+        ;; 非 frame 线程/命令中途攒下的命令：在 frame 线程直接执行，和
+        ;; READ-FRAME-COMMAND 在命令边界取队列等价。
+        (loop for command = (queue-read-no-hang (frame-command-queue frame))
+              while command
+              do (execute-frame-command frame command))
+        (when sheet
+          (loop for event = (queue-read-no-hang (sheet-event-queue sheet))
+                while event
+                do (handle-event (event-sheet event) event)))))))
+
 (defmethod stream-input-wait ((stream input-stream-kernel) &key timeout input-wait-test)
   (let ((wait-fun (and input-wait-test (curry input-wait-test stream))))
     (with-timeout-decay-loop (timeout timeout)
+      (%drain-frame-command-events)
       (when (stream-gesture-available-p stream)
         (return-from stream-input-wait t))
       (multiple-value-bind (available reason)
