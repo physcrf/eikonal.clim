@@ -2,7 +2,7 @@
 
 (defpackage #:eikonal.clim.esa.command-processor 
   (:use #:common-lisp)
-  (:local-nicknames (#:mini #:eikonal.esclados.minibuffer)
+  (:local-nicknames (#:mini #:eikonal.clim.esa.minibuffer)
                     (#:clime #:eikonal.clim.extensions))
   (:export
    #:command-processor

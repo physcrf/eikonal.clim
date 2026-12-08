@@ -4,7 +4,7 @@
   (:use #:common-lisp)
   (:local-nicknames (#:tbl #:eikonal.clim.esa.command-table-manipulation)
                     (#:frame #:eikonal.esclados.frame)
-                    (#:mini #:eikonal.esclados.minibuffer))
+                    (#:mini #:eikonal.clim.esa.minibuffer))
   (:export
    #:global-table
    #:com-quit

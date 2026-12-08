@@ -4,7 +4,7 @@
   (:use #:common-lisp)
   (:local-nicknames (#:utils #:eikonal.esclados.utils)
                     (#:cmd #:eikonal.clim.esa.command-processor)
-                    (#:mini #:eikonal.esclados.minibuffer)
+                    (#:mini #:eikonal.clim.esa.minibuffer)
                     (#:frame #:eikonal.esclados.frame)
                     (#:cmp #:eikonal.clim.esa.command-parser))
   (:export
