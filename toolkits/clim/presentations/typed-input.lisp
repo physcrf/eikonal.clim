@@ -70,6 +70,13 @@
          (*input-wait-handler* #'input-context-wait-handler))
     (funcall form-cont)))
 
+(defvar *presentation-click-event* nil
+  "The pointer event being translated by POINTER-INPUT-CONTEXT-HANDLER.")
+
+(defun current-presentation-click-event ()
+  "The event of the presentation click currently being translated, or NIL."
+  *presentation-click-event*)
+
 (defun pointer-input-context-handler (stream event)
   "Pointer handler for CALL-WITH-POINTER-INPUT-CONTEXT.
 
@@ -83,7 +90,8 @@ event normally so application pointer handling still works."
             (pointer-event-x event) (pointer-event-y event)
             :frame *application-frame* :event event)))
     (if presentation
-        (throw-highlighted-presentation presentation *input-context* event)
+        (let ((*presentation-click-event* event))
+          (throw-highlighted-presentation presentation *input-context* event))
         (handle-event sheet event))))
 
 (defun call-with-pointer-input-context (thunk)

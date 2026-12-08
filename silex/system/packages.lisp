@@ -1601,6 +1601,7 @@
    #:with-graft-locked                  ;macro
    #:with-identity-transformation       ;macro
    #:call-with-pointer-input-context   ;function
+   #:current-presentation-click-event  ;function
    #:with-input-context                 ;macro
    #:with-input-editing                 ;macro
    #:with-input-editor-typeout          ;macro
