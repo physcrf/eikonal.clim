@@ -1788,7 +1788,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 (defmethod compose-space ((pane clipping-slot-pane) &key width height)
   (declare (ignore width height))
   (let ((child (first (sheet-children pane))))
-    (if child
+    (if (and child (sheet-enabled-p child))
         (let ((cs (compose-space child)))
           ;; **min-width 必须是 0**：MERGE-USER-SPECIFIED-OPTIONS 会把用户宽度
           ;; clamp 在算出来的 min/max 之间；照抄 child 的 min 就永远压不到 0。
@@ -1803,7 +1803,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 
 (defmethod allocate-space ((pane clipping-slot-pane) width height)
   (let ((child (first (sheet-children pane))))
-    (when child
+    (when (and child (sheet-enabled-p child))
       (let* ((req (compose-space child))
              (natural (space-requirement-width req)))
         ;; 槽 0 宽：child 保持自然宽、不重排正文（裁剪掉）。
