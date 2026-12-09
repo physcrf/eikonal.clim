@@ -111,6 +111,11 @@ specialize this generic function.")
    (focused-sheet :initform nil :accessor port-focused-sheet
                   :reader port-keyboard-input-focus
                   :documentation "The sheet for the keyboard events, if any")
+   (keyboard-input-focus-lock :initform 0
+                              :accessor port-keyboard-input-focus-lock
+                              :documentation "CG2.1: nesting depth of
+WITH-INPUT-FOCUS.  While positive, pointer-driven focus changes are ignored
+so an ACCEPTing stream keeps the keyboard until it returns.")
    (pointer :initform nil :initarg :pointer :accessor port-pointer
             :documentation "The pointer of the port")
    (cursors :initform (make-hash-table) :reader port-cursors)
@@ -139,7 +144,8 @@ specialize this generic function.")
     ((top-sheet top-level-sheet-mixin) (port basic-port))
   (let ((new-sheet (or (focused-sheet top-sheet) top-sheet))
         (old-sheet (port-keyboard-input-focus port)))
-    (unless (eq new-sheet old-sheet)
+    (unless (or (eq new-sheet old-sheet)
+                (and (plusp (port-keyboard-input-focus-lock port)) old-sheet))
       (setf (port-focused-sheet port) new-sheet)
       (note-input-focus-changed old-sheet nil)
       (note-input-focus-changed new-sheet t))))
@@ -147,7 +153,8 @@ specialize this generic function.")
 (defmethod (setf port-keyboard-input-focus)
     ((new-sheet sheet) (port basic-port))
   (let ((old-sheet (port-keyboard-input-focus port)))
-    (unless (eq new-sheet old-sheet)
+    (unless (or (eq new-sheet old-sheet)
+                (and (plusp (port-keyboard-input-focus-lock port)) old-sheet))
       (setf (port-focused-sheet port) new-sheet)
       (when-let ((top-sheet (get-top-level-sheet new-sheet)))
         (setf (focused-sheet top-sheet) new-sheet))

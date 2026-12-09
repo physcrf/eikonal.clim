@@ -218,9 +218,20 @@ Eikonal 的 esclados top-level 直接 READ-GESTURE，不走 READ-FRAME-COMMAND�
 (defmacro with-input-focus ((stream) &body body)
   (when (eq stream t)
     (setq stream '*standard-input*))
-  (let ((old-stream (gensym "OLD-STREAM")))
-    `(let ((,old-stream (stream-set-input-focus ,stream)))
+  (let ((old-stream (gensym "OLD-STREAM"))
+        (port (gensym "PORT"))
+        (locked (gensym "LOCKED")))
+    `(let* ((,port (and (typep ,stream 'sheet) (port ,stream)))
+            ;; CG2.1：只在 input context 活动时锁焦点（ACCEPT / 菜单等）。
+            ;; 顶层循环的 WITH-INPUT-FOCUS 不在 input context 里，不能锁，
+            ;; 否则 ASK-PANE 这类需要主动抢焦点的窗格会永远拿不到键盘。
+            (,locked (and ,port *input-context*))
+            (,old-stream (stream-set-input-focus ,stream)))
+       (when ,locked
+         (incf (port-keyboard-input-focus-lock ,port)))
        (unwind-protect (locally ,@body)
+         (when ,locked
+           (decf (port-keyboard-input-focus-lock ,port)))
          ;; XXX Should we set the port-keyboard-input-focus to NIL
          ;; when there was no old-stream?
          (when ,old-stream
@@ -427,8 +438,8 @@ keys read."))
               ;; （accept 对没有专门方法的类型走 ACCEPT-USING-READ）。把当前的
               ;; pointer handler 传下去，presentation 点击才不会被丢掉。
               (stream-read-gesture estream
-                                   :input-wait-test nil
-                                   :input-wait-handler nil
+                                   :input-wait-test *input-wait-test*
+                                   :input-wait-handler *input-wait-handler*
                                    :pointer-button-press-handler
                                    *pointer-button-press-handler*)
             (cond
@@ -441,8 +452,8 @@ keys read."))
   (with-encapsulating-stream (estream stream)
     (loop for gesture = (stream-read-gesture estream
                                              :timeout 0
-                                             :input-wait-test nil
-                                             :input-wait-handler nil
+                                             :input-wait-test *input-wait-test*
+                                             :input-wait-handler *input-wait-handler*
                                              :pointer-button-press-handler
                                              *pointer-button-press-handler*)
           until (typep gesture '(or null character))
