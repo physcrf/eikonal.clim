@@ -100,7 +100,23 @@ Eikonal 的 esclados top-level 直接 READ-GESTURE，不走 READ-FRAME-COMMAND�
         (when (and (null available) (eq reason :timeout))
           (return-from stream-input-wait (values nil :timeout)))
         (when-let ((event (event-read-no-hang stream)))
-          (handle-event (event-sheet event) event))
+          ;; CG2.1：ACCEPT 正在等一个 presentation 时，点击可能落在别的
+          ;; output-recording sheet（document surface）上。先问 input context；
+          ;; 命中的 translator 会 throw 到 ACCEPT 的 continuation，非局部退出。
+          ;; pointer-only（T）与命令 context 保持原来的 handle-event 路径，
+          ;; 免得把命令 translator 的点击提前到这一层。
+          (let ((context-type (and *input-context*
+                                   (input-context-type (first *input-context*)))))
+            (if (and context-type
+                     (not (eq context-type t))
+                     (not (presentation-subtypep context-type 'command))
+                     (typep event '(or pointer-button-press-event
+                                      pointer-scroll-event)))
+                (let ((*presentation-click-event* event))
+                  (frame-input-context-button-press-handler
+                   *application-frame* (event-sheet event) event)
+                  (handle-event (event-sheet event) event))
+                (handle-event (event-sheet event) event))))
         (when (maybe-funcall input-wait-test stream)
           (return-from stream-input-wait
             (values nil :input-wait-test)))))))
@@ -407,10 +423,14 @@ keys read."))
 (defmethod stream-read-char ((stream standard-extended-input-stream))
   (with-encapsulating-stream (estream stream)
     (loop (multiple-value-bind (gesture reason)
+              ;; CG2.1：READ/READ-CHAR 也可能在 ACCEPT 的 input context 里跑
+              ;; （accept 对没有专门方法的类型走 ACCEPT-USING-READ）。把当前的
+              ;; pointer handler 传下去，presentation 点击才不会被丢掉。
               (stream-read-gesture estream
                                    :input-wait-test nil
                                    :input-wait-handler nil
-                                   :pointer-button-press-handler nil)
+                                   :pointer-button-press-handler
+                                   *pointer-button-press-handler*)
             (cond
               ((characterp gesture)
                (return-from stream-read-char gesture))
@@ -423,7 +443,8 @@ keys read."))
                                              :timeout 0
                                              :input-wait-test nil
                                              :input-wait-handler nil
-                                             :pointer-button-press-handler nil)
+                                             :pointer-button-press-handler
+                                             *pointer-button-press-handler*)
           until (typep gesture '(or null character))
           finally (return gesture))))
 
