@@ -49,6 +49,13 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 
 ## 2. 缺口与实现记录
 
+> **2026-12-11 现状核对**：图片 pattern 的旋转/剪切仍**不支持**（只保证轴对齐；
+> 导出层若需要任意图片变换，当前没有可用的仿射采样，需要另补）；device recording
+> 仍是「协议在、实现未做」，调用即显式报 `device-recording-unsupported`；拖拽
+> translator 仍未单独验证（点击/accept 由 `eikonal/dev/probes/check-surface-accept.lisp`
+> 10/0 覆盖，拖拽不在其中）。字体回退链已由 eikonal 侧迁移到多级列表（见 §2.4）。
+
+
 ### 2.1 文字/图片的仿射变换（WP1）
 
 WP1 之前有两条路径；`ugly` 已删除，`fast` 仍是平移文字走的路径：
