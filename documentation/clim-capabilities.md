@@ -107,14 +107,17 @@ ascent/descent（`text-style-ascent/descent` 不变）。测试 `fonts.fallback-
 DejaVu 主字体缺「中」，链 `[DejaVu, Noto CJK face 7]` 中第二个字体提供字形，
 且不改变主字体度量；只放 DejaVu 时形状与无回退相同。
 
-**应用配置尚未迁移**：`eikonal` 的 `code/gui/clim-esa/base/cjk-font.lisp` 仍只
-设置单变量（`*truetype-fallback-font-pathname*` / `*freetype-fallback-font-source*`），
-即链首；多级链目前只在 CLIM/测试层成立，要启用需把配置改到
-`*-pathnames*` / `*-sources*` 列表。
+**应用配置（2026-12-10，CG4.5 已迁移）**：`eikonal` 的
+`code/gui/clim-esa/base/cjk-font.lisp` 现在装的是多级链：zpb-ttf 主字体的
+`*truetype-fallback-font-pathnames*` 依次是 DejaVu Sans Mono → Noto Sans Symbols2
+→ Symbola；zpb 主字体的 FreeType 链依次是 Noto Sans CJK SC → Noto Sans Symbols2
+→ Symbola → emoji；emoji 安装只追加、不覆盖 CJK/符号级。旧单变量
+（`*truetype-fallback-font-pathname*` / `*freetype-fallback-font-source*`）仍是
+链首别名。手动探针 `eikonal/dev/probes/check-font-fallback.lisp` 9/0。
 
 ## 3. 测试
 
-- 现有：`eikonal.clim/test` 2101/2101、`eikonal.clim.raster-image/test` 81/81、
+- 现有：`eikonal.clim/test` 2193/2193、`eikonal.clim.raster-image/test` 81/81、
   `eikonal.clim.sdl2/test` 139/139（offscreen），全部 0 失败；两个已知红已在
   WP8 修掉（见 HX1 之后的提交）。
 - 手动审计：`eikonal/dev/probes/check-clim-capabilities.lisp`（20 项，0 失败）
