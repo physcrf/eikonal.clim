@@ -78,10 +78,11 @@ sbcl --non-interactive --eval '(asdf:test-system "eikonal.clim/test")'
 sbcl --non-interactive --eval '(asdf:test-system "eikonal.clim.raster-image/test")'
 ```
 
-All three suites pass: `eikonal.clim/test` 2101/2101,
+All three suites pass: `eikonal.clim/test` 2193/2193,
 `eikonal.clim.raster-image/test` 81/81, and `eikonal.clim.sdl2/test`
 139/139 (offscreen). The two former known failures (`TEXT-SELECTION.SMOKE`,
-`OUTPUT-DESTINATION.SMOKE`) were fixed in WP8 of CD1.
+`OUTPUT-DESTINATION.SMOKE`) were fixed in WP8 of CD1. The 2193 count is the
+2026-12-10 CG4.0 re-run; it grew from 2101 through CG1–CG3.
 
 The CD1 device capability audit lives in the sibling `eikonal` checkout; run it
 manually before changing the device or drawing layer:
