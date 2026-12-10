@@ -481,9 +481,12 @@ item plist) and decides whether it is shown.
         (let ((subitems (menu-item-option object :items 'menu-item-no-items)))
           (if (eq subitems 'menu-item-no-items)
               (values (menu-item-value object) object event)
-              (apply #'frame-manager-menu-choose
-                     frame-manager subitems
-                     options))))))))
+              ;; A submenu is a fresh menu: it must not inherit the parent's
+              ;; header, item filter or default item.
+              (with-keywords-removed (options (:description :filter :default-item))
+                (apply #'frame-manager-menu-choose
+                       frame-manager subitems
+                       options)))))))))
 
 (defun max-x-y (frame)
   "Return the maximum X and Y coordinate values for a menu for

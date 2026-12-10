@@ -259,6 +259,14 @@
       (accept-values-resynchronize av)
       (apply #'invoke-restart 'submit (av-display-values av)))))
 
+;;; CG2.1 fix: the keyboard accelerator and SUBMIT-ACCEPT-VALUES go through the
+;;; same verified/valued path as AV-MACRO-SUBMIT.  An invalid form stays open.
+(defmethod submit-accepting-values ((av accept-values) &key (verify t))
+  (when (find-restart 'submit)
+    (when (or (not verify) (av-verify av))
+      (accept-values-resynchronize av)
+      (apply #'invoke-restart 'submit (av-display-values av)))))
+
 (defun av-macro-cancel ()
   (when (find-restart 'cancel)
     (invoke-restart 'cancel)))

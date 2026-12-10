@@ -11,7 +11,10 @@
 (cl:in-package #:eikonal.clim)
 
 (cl:defun event-queue-empty-p (queue)
-  "True when QUEUE has no pending events."
+  "True when QUEUE has no pending events (including due scheduled ones)."
+  (cl:when queue
+    ;; Match EVENT-LISTEN: move due timer events into the queue before testing.
+    (eikonal.clim.internals::check-schedule queue))
   (cl:or (cl:null queue) (cl:null (queue-head queue))))
 
 ;;; CG1.2: function events and accepting-values restart helpers.
@@ -37,9 +40,16 @@
     event))
 
 (cl:defun submit-accept-values ()
-  "Invoke the SUBMIT restart of the active ACCEPTING-VALUES form, if any."
-  (when (cl:find-restart 'eikonal.clim.internals::submit)
-    (cl:invoke-restart 'eikonal.clim.internals::submit)))
+  "Submit the active ACCEPTING-VALUES form with its displayed values.
+
+This is the programmatic/auto-submit seam: it does not call AV-VERIFY, so a
+probe (or a timeout path) can submit the form even while a field is not yet
+valid.  The keyboard accelerator keeps the verifying path."
+  (cl:let ((av eikonal.clim.internals::*accepting-values-stream*))
+    (cl:if av
+           (eikonal.clim.internals::submit-accepting-values av :verify nil)
+           (cl:when (cl:find-restart 'eikonal.clim.internals::submit)
+             (cl:invoke-restart 'eikonal.clim.internals::submit)))))
 
 (cl:defun cancel-accept-values ()
   "Invoke the CANCEL restart of the active ACCEPTING-VALUES form, if any."

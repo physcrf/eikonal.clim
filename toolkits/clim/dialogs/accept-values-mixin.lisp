@@ -533,9 +533,23 @@
     (object)
   (av-delete-query object))
 
+;;; CG2.1 fix: the keyboard submit must behave like the mouse OK button, i.e.
+;;; verify the queries and pass the displayed values to the SUBMIT restart.
+;;; Invoking the restart with no values silently returns zero values from
+;;; ACCEPTING-VALUES.  The ACCEPT-VALUES frame adds a method which supplies the
+;;; values; the default method keeps the old behaviour for streams which have a
+;;; submit restart but no AV value vector.
+(defgeneric submit-accepting-values (av &key verify)
+  (:documentation "Submit AV via its SUBMIT restart, keeping its field values.
+VERIFY (default true) controls whether AV-VERIFY must accept the queries; the
+programmatic SUBMIT-ACCEPT-VALUES seam forces a submit.")
+  (:method ((av t) &key (verify t))
+    (declare (ignore verify))
+    (when (find-restart 'submit)
+      (invoke-restart 'submit))))
+
 (define-av-accelerator (kbd-submit :keystroke av-submit) (av)
-  (when (find-restart 'submit)
-    (invoke-restart 'submit)))
+  (submit-accepting-values av))
 
 (define-av-accelerator (kbd-cancel :keystroke av-cancel) (av)
   (when (find-restart 'cancel)

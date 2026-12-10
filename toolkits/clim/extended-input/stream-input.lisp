@@ -15,6 +15,11 @@
 
 (in-package #:eikonal.clim.internals)
 
+;; This file is compiled before PRESENTATIONS/TYPED-INPUT, where the variable
+;; is defined; the declaim keeps the LET below a *special* binding (without it
+;; the compiler silently creates a lexical variable and translators see NIL).
+(declaim (special *presentation-click-event*))
+
 (defvar *input-wait-test* nil)
 (defvar *input-wait-handler* nil)
 (defvar *pointer-button-press-handler* nil)
@@ -58,6 +63,28 @@
 
 ;;; Default input-stream-kernel methods.
 
+(defun handle-input-context-event (event)
+  "Dispatch EVENT, giving an active input context the first chance.
+
+A pointer press which hits a presentation runs the translator and is NOT
+handled by the sheet again (otherwise the same click is processed twice, e.g.
+a link opens twice).  Presses which do not match, and every non-pointer event,
+keep the normal HANDLE-EVENT path.  The click event is bound so translator
+commands can reuse the original coordinates."
+  (let ((context-type (and *application-frame*
+                           *input-context*
+                           (input-context-type (first *input-context*)))))
+    (if (and context-type
+             (not (eq context-type t))
+             (typep event '(or pointer-button-press-event
+                              pointer-scroll-event)))
+        (progn
+          (let ((*presentation-click-event* event))
+            (frame-input-context-button-press-handler
+             *application-frame* (event-sheet event) event))
+          (handle-event (event-sheet event) event))
+        (handle-event (event-sheet event) event))))
+
 ;;; The input buffer is expected to be filled from HANDLE-EVENT methods. All
 ;;; tests operate on the stream's input buffer. -- jd 2020-07-28
 (defun %drain-frame-command-events ()
@@ -86,7 +113,7 @@ Eikonal 的 esclados top-level 直接 READ-GESTURE，不走 READ-FRAME-COMMAND�
         (when sheet
           (loop for event = (queue-read-no-hang (sheet-event-queue sheet))
                 while event
-                do (handle-event (event-sheet event) event)))))))
+                do (handle-input-context-event event)))))))
 
 (defmethod stream-input-wait ((stream input-stream-kernel) &key timeout input-wait-test)
   (let ((wait-fun (and input-wait-test (curry input-wait-test stream))))
@@ -100,23 +127,7 @@ Eikonal 的 esclados top-level 直接 READ-GESTURE，不走 READ-FRAME-COMMAND�
         (when (and (null available) (eq reason :timeout))
           (return-from stream-input-wait (values nil :timeout)))
         (when-let ((event (event-read-no-hang stream)))
-          ;; CG2.1：ACCEPT 正在等一个 presentation 时，点击可能落在别的
-          ;; output-recording sheet（document surface）上。先问 input context；
-          ;; 命中的 translator 会 throw 到 ACCEPT 的 continuation，非局部退出。
-          ;; pointer-only（T）与命令 context 保持原来的 handle-event 路径，
-          ;; 免得把命令 translator 的点击提前到这一层。
-          (let ((context-type (and *input-context*
-                                   (input-context-type (first *input-context*)))))
-            (if (and context-type
-                     (not (eq context-type t))
-                     (not (presentation-subtypep context-type 'command))
-                     (typep event '(or pointer-button-press-event
-                                      pointer-scroll-event)))
-                (let ((*presentation-click-event* event))
-                  (frame-input-context-button-press-handler
-                   *application-frame* (event-sheet event) event)
-                  (handle-event (event-sheet event) event))
-                (handle-event (event-sheet event) event))))
+          (handle-input-context-event event))
         (when (maybe-funcall input-wait-test stream)
           (return-from stream-input-wait
             (values nil :input-wait-test)))))))
@@ -220,13 +231,25 @@ Eikonal 的 esclados top-level 直接 READ-GESTURE，不走 READ-FRAME-COMMAND�
     (setq stream '*standard-input*))
   (let ((old-stream (gensym "OLD-STREAM"))
         (port (gensym "PORT"))
-        (locked (gensym "LOCKED")))
+        (locked (gensym "LOCKED"))
+        (released (gensym "RELEASED"))
+        (restore-unlocked (gensym "RESTORE-UNLOCKED")))
     `(let* ((,port (and (typep ,stream 'sheet) (port ,stream)))
             ;; CG2.1：只在 input context 活动时锁焦点（ACCEPT / 菜单等）。
             ;; 顶层循环的 WITH-INPUT-FOCUS 不在 input context 里，不能锁，
             ;; 否则 ASK-PANE 这类需要主动抢焦点的窗格会永远拿不到键盘。
             (,locked (and ,port *input-context*))
-            (,old-stream (stream-set-input-focus ,stream)))
+            ;; 外层表单可能已经持有锁（嵌套 ACCEPT / ASK）；先临时放开，
+            ;; 否则内层表单永远拿不到键盘。
+            (,released (and ,locked
+                            (plusp (port-keyboard-input-focus-lock ,port))))
+            (,old-stream nil))
+       (when ,released
+         (decf (port-keyboard-input-focus-lock ,port)))
+       (unwind-protect
+            (setf ,old-stream (stream-set-input-focus ,stream))
+         (when ,released
+           (incf (port-keyboard-input-focus-lock ,port))))
        (when ,locked
          (incf (port-keyboard-input-focus-lock ,port)))
        (unwind-protect (locally ,@body)
@@ -234,8 +257,16 @@ Eikonal 的 esclados top-level 直接 READ-GESTURE，不走 READ-FRAME-COMMAND�
            (decf (port-keyboard-input-focus-lock ,port)))
          ;; XXX Should we set the port-keyboard-input-focus to NIL
          ;; when there was no old-stream?
+         ;; An outer form may still hold the lock; release it while restoring
+         ;; the outer stream, otherwise a nested ACCEPT leaves focus behind.
          (when ,old-stream
-           (stream-set-input-focus ,old-stream))))))
+           (let ((,restore-unlocked
+                   (and (plusp (port-keyboard-input-focus-lock ,port))
+                        (decf (port-keyboard-input-focus-lock ,port)))))
+             (unwind-protect
+                  (stream-set-input-focus ,old-stream)
+               (when ,restore-unlocked
+                 (incf (port-keyboard-input-focus-lock ,port))))))))))
 
 
 ;;; 22.1 Basic Input Streams

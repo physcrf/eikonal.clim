@@ -17,6 +17,13 @@
 ;;; to call to return a presentation to that input context.
 (defvar *input-context* nil)
 
+;; The pointer event which is currently being translated.  It is bound by the
+;; pointer handlers and read by translator bodies; DEFVAR must precede every
+;; use in this file (a special variable must be known as special at compile
+;; time, otherwise LET silently makes a lexical binding).
+(defvar *presentation-click-event* nil
+  "The pointer event being translated by the current input context.")
+
 (defun input-context-type (context-entry)
   (car context-entry))
 
@@ -57,9 +64,12 @@
 
 (defun input-context-button-press-handler (stream button-event)
   (declare (ignore stream))
-  (frame-input-context-button-press-handler *application-frame*
-                                            (event-sheet button-event)
-                                            button-event))
+  ;; Make the click visible to translator commands regardless of which entry
+  ;; point dispatched the presentation (STREAM-INPUT-WAIT, READ-GESTURE, ...).
+  (let ((*presentation-click-event* button-event))
+    (frame-input-context-button-press-handler *application-frame*
+                                              (event-sheet button-event)
+                                              button-event)))
 
 (defun invoke-with-input-context (form-cont case-cont ptype &key override)
   (let* ((*input-context*
@@ -69,9 +79,6 @@
          (*input-wait-test* #'input-context-wait-test)
          (*input-wait-handler* #'input-context-wait-handler))
     (funcall form-cont)))
-
-(defvar *presentation-click-event* nil
-  "The pointer event being translated by POINTER-INPUT-CONTEXT-HANDLER.")
 
 (defun current-presentation-click-event ()
   "The event of the presentation click currently being translated, or NIL."
@@ -97,8 +104,12 @@ event normally so application pointer handling still works."
 (defun call-with-pointer-input-context (thunk)
   "Run THUNK with a presentation input context but WITHOUT touching
 *INPUT-WAIT-TEST*.  This is for command loops (ESA) whose keyboard/wait path
-must stay exactly as before; presentation clicks are handled by
-POINTER-INPUT-CONTEXT-HANDLER and non-presentation presses are dispatched."
+must stay exactly as before.
+
+NOTE: the command loop's own WITH-INPUT-CONTEXT rebinds
+*POINTER-BUTTON-PRESS-HANDLER*, so the handler installed here is only a
+fallback.  Presses processed by STREAM-INPUT-WAIT are translated there (and
+*presentation-click-event* is bound around them)."
   (let ((*input-context*
           (list (cons t (lambda (&rest args)
                           (declare (ignore args))

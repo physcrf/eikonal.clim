@@ -571,15 +571,23 @@ shrunk towards its min-height (often 1px) and the rack grows past the window."))
                 major wanted excess allot))
 
       (let ((qvector (mapcar (lambda (c)
-                               (cond
-                                 ((box-client-fillp c)
-                                  (vector 1 0 0))
-                                 (t
-                                  (let ((sr (xically-content-sr*** box c major)))
-                                    (vector 0 0 (abs (- (if (> excess 0)
-                                                            (space-requirement-max-major sr)
-                                                            (space-requirement-min-major sr))
-                                                        (space-requirement-major sr))))))))
+                               (let ((client-pane (box-client-pane c)))
+                                 (cond
+                                   ;; A disabled child is skipped by the
+                                   ;; allocation loop below; giving it excess
+                                   ;; here would leave a hole in the layout.
+                                   ((and client-pane
+                                         (not (sheet-enabled-p client-pane)))
+                                    (vector 0 0 0))
+                                   ((box-client-fillp c)
+                                    (vector 1 0 0))
+                                   (t
+                                    (let ((sr (xically-content-sr*** box c major)))
+                                      (vector 0 0
+                                              (abs (- (if (> excess 0)
+                                                          (space-requirement-max-major sr)
+                                                          (space-requirement-min-major sr))
+                                                      (space-requirement-major sr)))))))))
                              clients)))
         ;;
         (when *dump-allocate-space*
@@ -1825,7 +1833,10 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
            :height (space-requirement-height cs)
            :min-height (space-requirement-min-height cs)
            :max-height (space-requirement-max-height cs)))
-        (call-next-method))))
+        ;; A disabled (or absent) child contributes no space; CALL-NEXT-METHOD
+        ;; would compose the disabled child through SINGLE-CHILD-COMPOSITE-PANE.
+        (make-space-requirement :width 0 :min-width 0 :max-width 0
+                                :height 0 :min-height 0 :max-height 0))))
 
 (defmethod allocate-space ((pane clipping-slot-pane) width height)
   (let ((child (first (sheet-children pane))))

@@ -1840,7 +1840,8 @@ it in a layout between two panes that are to be resizeable.  E.g.:
 ;;; The editor's status/task bars draw progress by hand today.  This pane is the
 ;;; reusable CLIM gadget: VALUE in [MIN-VALUE, MAX-VALUE], repaint fills the
 ;;; fraction, COMPOSE-SPACE gives it a thin fixed height and fill width.
-(defclass progress-bar-pane (sheet-leaf-mixin value-gadget range-gadget-mixin)
+(defclass progress-bar-pane (sheet-leaf-mixin value-gadget range-gadget-mixin
+                                              value-changed-repaint-mixin)
   ((bar-ink :initarg :bar-ink :initform nil :reader progress-bar-ink)
    (track-ink :initarg :track-ink :initform nil :reader progress-bar-track-ink))
   (:default-initargs
