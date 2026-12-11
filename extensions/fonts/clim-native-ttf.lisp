@@ -521,10 +521,15 @@ of resulting sequence are equal."
 (defclass cached-truetype-font (truetype-font)
   ;; FIXME cache pixarrays.
   (;(all-glyph-data :initform (make-hash-table :size ))
-   (ltr-glyph-info :initform (make-hash-table :size 512))
-   (rtl-glyph-info :initform (make-hash-table :size 512))
-   (ttb-glyph-info :initform (make-hash-table :size 512))
-   (btt-glyph-info :initform (make-hash-table :size 512))))
+   ;; Glyph facts are filled lazily during drawing.  A font object is shared by
+   ;; every medium that maps to it, and 2026-12-11 a live probe drawing from a
+   ;; worker thread corrupted the LINE-METRICS memo; the same class of thread
+   ;; would corrupt these tables.  Synchronize them: drawing still belongs on the
+   ;; frame thread, but a concurrent reader/writer must not take the process down.
+   (ltr-glyph-info :initform (make-hash-table :size 512 :synchronized t))
+   (rtl-glyph-info :initform (make-hash-table :size 512 :synchronized t))
+   (ttb-glyph-info :initform (make-hash-table :size 512 :synchronized t))
+   (btt-glyph-info :initform (make-hash-table :size 512 :synchronized t))))
 
 (defun font-glyph-info (font code direction)
   (ensure-gethash code (ecase direction
@@ -719,18 +724,22 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
   "The value of DPI used to overwrite the default font scaling.")
 
 (defclass ttf-port-mixin ()
-  ((back-memory-cache :initform (make-hash-table :test #'equal) :allocation :class)
+  ;; These caches are filled lazily while mapping text styles, i.e. during
+  ;; drawing.  A caller that draws off the frame thread must not corrupt them;
+  ;; see the 2026-12-11 LINE-METRICS crash note in TTF-MEDIUM-MIXIN.
+  ((back-memory-cache :initform (make-hash-table :test #'equal :synchronized t)
+                      :allocation :class)
    ;; source -> loader (the source may be a filename or a memory block)
-   (font-loader-cache :initform (make-hash-table :test #'equal))
-   (font-family-cache :initform (make-hash-table :test #'equal))
+   (font-loader-cache :initform (make-hash-table :test #'equal :synchronized t))
+   (font-family-cache :initform (make-hash-table :test #'equal :synchronized t))
    ;; Cache loader -> (face fonts) - fonts is a ht keyed wit hthe size.
-   (font-direct-cache :initform (make-hash-table))
+   (font-direct-cache :initform (make-hash-table :synchronized t))
    ;; Cache for the extended standard text styles (see the manual).
-   (text-style-cache  :initform (make-hash-table))
+   (text-style-cache  :initform (make-hash-table :synchronized t))
    ;; (FILE INDEX SIZE) -> FreeType font (see freetype-font.lisp).  Kept apart
    ;; from the zpb-ttf caches because those fonts come from another library and
    ;; are keyed differently.
-   (freetype-font-cache :initform (make-hash-table :test #'equal))
+   (freetype-font-cache :initform (make-hash-table :test #'equal :synchronized t))
    ;; All registered families. Populated by ensure-truetype-font.
    (font-families :initform '() :accessor font-families)
    ;; DPI (for font scaling)
@@ -815,7 +824,7 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
                                       (make-font face size))))))
           (let* ((family (ensure-gethash f1-name font-family-cache (make-family)))
                  (face   (make-face family))
-                 (fonts  (make-hash-table :test #'eql))
+                 (fonts  (make-hash-table :test #'eql :synchronized t))
                  (font   (make-font face size)))
             (setf (gethash filename font-loader-cache) loader
                   (gethash loader font-direct-cache) (list face fonts)
@@ -904,13 +913,18 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
 ;;; ttf-medium-mixin
 
 (defclass ttf-medium-mixin ()
-  ((naive-atlas :accessor naive-atlas :initform (make-hash-table :test #'equal))
+  ;; Same reasoning as the glyph tables: these are written while a line is
+  ;; measured/drawn, and 2026-12-11 a worker-thread probe crashed the process on
+  ;; the LINE-METRICS table ("Unsafe concurrent operations").  Sync both so the
+  ;; caches cannot be corrupted even when a caller ignores the frame-thread rule.
+  ((naive-atlas :accessor naive-atlas
+                :initform (make-hash-table :test #'equal :synchronized t))
    ;; Memo of the LINE-METRICS results, see the function of that name. Several
    ;; strings of the same line are measured in turn (the whole line, the space
    ;; that opens the text record, an empty slice), so a single entry would keep
    ;; evicting the others.
    (%line-metrics-cache
-    :initform (make-hash-table :test #'equal :size 16)
+    :initform (make-hash-table :test #'equal :size 16 :synchronized t)
     :reader %line-metrics-cache))
   (:documentation "Mixed in when the medium text-style-mapping returns
 a font implementing the protocol defined below."))
