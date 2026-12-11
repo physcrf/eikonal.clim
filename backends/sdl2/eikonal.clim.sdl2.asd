@@ -22,6 +22,7 @@
                (:file "pointer")        ; touch, mouse, cursors
                (:file "text-input")     ; keysyms, input methods
                (:file "keyboard")       ; keyboard
+               (:file "input-events")   ; synthetic SDL input (agent probes/tests)
                (:file "screen")         ; screen dimensions and root window
                (:file "window")         ; mirrors
                (:file "clipboard")      ; selections backed by the clipboard
