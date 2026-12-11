@@ -335,7 +335,24 @@
 (defmethod layout-frame ((frame application-frame) &optional width height)
   (when (alexandria:xor width height)
     (error "LAYOUT-FRAME must be called with both WIDTH and HEIGHT or neither"))
-  (%layout-sheet (frame-top-level-sheet frame) width height))
+  (let ((sheet (frame-top-level-sheet frame)))
+    (when (and (null width) (null height)
+               (sheet-grafted-p sheet))
+      ;; A grafted frame's size is its window's, not the layout's preference.
+      ;; Resizing the top-level sheet to its space requirement here (which is
+      ;; what NOTE-SPACE-REQUIREMENTS-CHANGED and CHANGING-SPACE-REQUIREMENTS
+      ;; reach when RESIZE-FRAME is true) makes the sheet larger than the
+      ;; window.  The SDL2 backend then scales the whole frame texture down to
+      ;; the window (COPY-TEXTURE-TO-OUTPUT): every 1px hairline - caret,
+      ;; block border, rounded corner - is resampled away.  The 2026-12-11
+      ;; "rounded corners broken / straight edges intact" report was this.
+      ;; Lay out at the window's current size instead; callers that really
+      ;; want to resize the window pass WIDTH and HEIGHT.
+      (multiple-value-bind (current-width current-height)
+          (bounding-rectangle-size sheet)
+        (setf width current-width
+              height current-height)))
+    (%layout-sheet sheet width height)))
 
 (defun find-pane-of-type (parent type)
   "Returns a pane of `type' in the forest growing from `parent'."

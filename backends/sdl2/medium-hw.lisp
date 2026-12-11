@@ -208,9 +208,34 @@ in the SDL2 thread, so this is used only when the staged frame can't be used
         ;; fall back to copying the frame without scaling.
         (eikonal.sdl2.ffi.functions:sdl-render-copy renderer texture nil nil))))
 
+(defvar *last-downscale-warning* nil
+  "Last (texture-width texture-height output-width output-height) warned about.
+
+A frame sheet larger than its window is a layout bug, not a display feature:
+COPY-TEXTURE-TO-OUTPUT scales the whole texture down and every 1px line
+(caret, block border, rounded corner) is resampled away.  HiDPI only ever
+scales *up* (output in device pixels), so a downscale is always unexpected.")
+
+(defun note-unexpected-downscale (mirror)
+  "Warn once per geometry when the frame texture is larger than the window."
+  (multiple-value-bind (width height)
+      (renderer-output-size (mirror-renderer mirror))
+    (let ((tw (mirror-texture-width mirror))
+          (th (mirror-texture-height mirror)))
+      (when (and width height tw th
+                 (plusp tw) (plusp th) (plusp width) (plusp height)
+                 (or (< width tw) (< height th))
+                 (not (equal (list tw th width height)
+                             *last-downscale-warning*)))
+        (setf *last-downscale-warning* (list tw th width height))
+        (log:warn "Frame sheet ~ax~a is larger than the window ~ax~a: scaling the whole frame down (1px lines will disappear). Fix the layout, not the display."
+                  tw th width height)))))
+
 (defun present-mirror-frame (mirror)
   (let ((renderer (mirror-renderer mirror))
         (texture (mirror-texture mirror)))
+    (when texture
+      (ignore-errors (note-unexpected-downscale mirror)))
     (eikonal.sdl2.ffi.functions:sdl-render-clear renderer)
     ;; When the mirror has no image yet (the window is shown before the sheet
     ;; geometry is allocated) then there is no texture to copy - presenting an
