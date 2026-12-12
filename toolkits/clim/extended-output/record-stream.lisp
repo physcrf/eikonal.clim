@@ -798,6 +798,18 @@ add output recording facilities. It is not instantiable."))
     (unless (region-equal region-1 +nowhere+)
       (stream-replay stream region-1))))
 
+;;; CG6.1: the damage queue's REPAINT-REGION defaults to replaying history for
+;;; recording streams.  REPAINT-SHEET-REGION must run with recording off so
+;;; the clip is installed on the drawing medium (see damage.lisp); the actual
+;;; clip/erase pass lives in SILEX and is shared with non-recording sheets.
+(defmethod repaint-region ((stream output-recording-stream) region)
+  (stream-replay stream region))
+
+(defmethod repaint-sheet-region
+    ((stream output-recording-stream) region &key (erase t))
+  (with-output-recording-options (stream :record nil :draw t)
+    (call-next-method stream region :erase erase)))
+
 (defmethod repaint-sheet :around ((stream output-recording-stream) region)
   (declare (ignore region))
   (unless (eq (output-history-lock-owner (stream-output-history stream))

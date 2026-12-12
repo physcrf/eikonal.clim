@@ -111,18 +111,9 @@
 
 (defclass standard-repainting-mixin () ())
 
-(defmethod queue-repaint
-    ((sheet standard-repainting-mixin) (region region))
-  (when-let ((msheet (sheet-mirrored-ancestor sheet)))
-    (error "Not implemented yet!")
-    ;; Only repaint when the sheet has a mirror. Repaint directly from the
-    ;; mirror to ensure, that transparent parts are rendered correctly.
-    #+ (or)
-    (if (eq msheet sheet)
-        (error "IMPLEMENTME")
-        (let* ((delta (sheet-delta-transformation sheet msheet))
-               (mregion (transform-region delta region)))
-          (error "IMPLEMENTME")))))
+;;; CG6.1: QUEUE-REPAINT for this mixin lives in damage.lisp.  It coalesces
+;;; the region into the one pane-level damage queue and wakes the frame
+;;; thread; it does not draw.  The old "Not implemented yet!" method is gone.
 
 (defmethod dispatch-repaint ((sheet standard-repainting-mixin) region)
   (queue-repaint sheet region))

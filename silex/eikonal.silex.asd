@@ -139,5 +139,7 @@ windowing abstraction Silica."
                  (:file "input"   :depends-on ("sheets" "ports"))
                  (:file "grafts"  :depends-on ("sheets" "ports"))
                  (:file "repaint" :depends-on ("sheets" "ports" "grafts" "events" "output"))
+                 ;; CG6.1: the pane-level damage queue (queued repaint).
+                 (:file "damage" :depends-on ("repaint" "sheets" "ports" "events" "output"))
                  (:file "selections" :depends-on ("sheets" "ports" "events"))
                  (:file "with-output-to-drawing-stream" :depends-on ("ports"))))))

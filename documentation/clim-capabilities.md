@@ -122,9 +122,38 @@ DejaVu 主字体缺「中」，链 `[DejaVu, Noto CJK face 7]` 中第二个字�
 （`*truetype-fallback-font-pathname*` / `*freetype-fallback-font-source*`）仍是
 链首别名。手动探针 `eikonal/dev/probes/check-font-fallback.lisp` 9/0。
 
+### 2.5 投影运行时（CG6，2026-12-12）
+
+不是设备能力，而是「一块 pane 怎么被重画/装饰/命中」的运行时；放在这里是因为它和
+medium/clip/port 直接相邻。
+
+- **damage 队列**（`silex/windowing/damage.lisp`）：`queue-repaint`（standard
+  mixin）、`damage-sheet`（pane 局部 region）、`repaint-sheet-region`（sheet 局部）、
+  `repaint-region`、`flush-damage`、per-sheet paint lock。worker 只入队；绘制只在
+  frame 线程；clip 在 `:record nil` 之后设置；擦底用 `medium-background`；1px 余量
+  保留。CLIM 自己的 `eikonal.clim/test` 有四个 CG6 用例；eikonal 侧
+  `check-clim-damage` 12/0、`check-clim-repaint-contract` 11/0。
+- **projection-pane**（`toolkits/clim/panes/projection.lisp`）：`projection-revision`/
+  `layout`/`content-region`/`caret-region`/`draw`/`hit-test`/`position-region`/
+  `ensure-visible`；`projection-pane-mixin` 只加 `handle-repaint :around`，不改
+  `redisplay`。fake list view `check-clim-projection` 18/0。
+- **decoration**（`toolkits/clim/extended-output/decoration.lisp`）：按 role 层序的
+  transient 记录；`note-decoration`/`clear-decoration`/`invalidate-decoration`/
+  `pane-decorations`；旧/新矩形都 damage，content 先画、decoration 后画；caret
+  decoration 自动触发 IME 锚点。`check-clim-decoration` 10/0。
+- **interaction target**（`toolkits/clim/extended-input/interaction.lisp`）：opaque
+  `interaction-target`；presentation 优先，其次 `dispatch-target-gesture`，最后
+  `:passthrough`。`check-clim-interaction` 11/0。
+- **focus routing**（`toolkits/clim/frames/public-api.lisp`）：
+  `activate-sheet-input-focus`/`deactivate-sheet-input-focus`/`current-input-focus`；
+  port lock 内 read/modify/write；不改 `*input-context*`。`check-clim-focus-api` 8/0。
+- **临时裁剪**：`with-drawing-clip`/`call-with-drawing-clip` 是应用画组合串/装饰层
+  时的公共入口；eikonal 已不再直接碰 `with-sheet-medium`/`medium-clipping-region`
+  （`check-clim-boundary.py` 计数 0）。
+
 ## 3. 测试
 
-- 现有：`eikonal.clim/test` 2193/2193、`eikonal.clim.raster-image/test` 81/81、
+- 现有：`eikonal.clim/test` 2211/2211（含 CG6 四个用例）、`eikonal.clim.raster-image/test` 81/81、
   `eikonal.clim.sdl2/test` 139/139（offscreen），全部 0 失败；两个已知红已在
   WP8 修掉（见 HX1 之后的提交）。
 - 手动审计：`eikonal/dev/probes/check-clim-capabilities.lisp`（20 项，0 失败）

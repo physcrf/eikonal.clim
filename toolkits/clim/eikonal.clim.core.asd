@@ -23,6 +23,8 @@
                  (:file "output-buffer"    :depends-on ("protocol" "utilities" "text-cursor" "output-record"))
                  (:file "record-stream"    :depends-on ("protocol" "output-record" "output-buffer"))
                  (:file "redisplay"        :depends-on ("protocol" "output-record" "record-stream"))
+                 ;; CG6.3: the pane-local decoration layer (caret/selection/preedit).
+                 (:file "decoration"       :depends-on ("redisplay" "record-stream"))
                  (:file "output-stream"    :depends-on ("protocol" "utilities" "views" "text-cursor" "record-stream"))
                  ;; Formatting:
                  (:file "text-formatting"  :depends-on ("protocol" "record-stream" "utilities"))
@@ -36,7 +38,9 @@
                  (:file "standard-gestures" :depends-on ("gestures"))
                  (:file "dead-keys")    ; dead-key merging
                  (:file "stream-input"      :depends-on ("dead-keys" "standard-gestures"))
-                 (:file "pointer-tracking"  :depends-on ("stream-input"))))))
+                 (:file "pointer-tracking"  :depends-on ("stream-input"))
+                 ;; CG6.4: transient positional interaction targets.
+                 (:file "interaction"       :depends-on ("stream-input"))))))
 
 ;;; TODO separate modules, move directories toplevel aftwards.
 (defsystem "eikonal.clim.core/frames"
@@ -85,7 +89,9 @@
                  (:file "construction")
                  (:file "layout-protocol")
                  (:file "composition")
-                 (:file "stream-panes")))
+                 (:file "stream-panes")
+                 ;; CG6.2: projection pane lifecycle (revision/layout/draw).
+                 (:file "projection" :depends-on ("stream-panes"))))
    (:module "frames"
     :depends-on ("commands" "presentations" "panes")
     :serial t

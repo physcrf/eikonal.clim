@@ -83,6 +83,8 @@ interface management system."
                 :serial t
                 :components ((:file "package")
                              (:file "utils")
+                             ;; CG6: damage/decoration/projection/interaction.
+                             (:file "clim-projection-runtime")
                              (:file "input-editing")
                              (:file "commands")
                              (:file "keyboard")

@@ -429,6 +429,7 @@
    #:activate-gadget                    ;generic function
    #:activation-gesture-p               ;function
    #:add-character-output-to-text-record ;generic function
+   #:activate-sheet-input-focus          ;function (CG6.5)
    #:add-command-to-command-table       ;function
    #:add-gesture-name                   ;function
    #:add-input-editor-command           ;function
@@ -529,6 +530,7 @@
    #:command-keyword-args               ;function (CG1 public wrapper)
    #:command-parser-p                   ;function (CG1 public wrapper)
    #:ensure-complete-command            ;function (CG1 public wrapper)
+   #:ensure-projection-layout          ;function (CG6.2)
    #:command-not-accessible             ;error
    #:command-not-present                ;error
    #:command-or-form                    ;presentation type
@@ -579,9 +581,21 @@
    #:cursorp                            ;predicate
    #:deactivate-gadget                  ;generic function
    #:deallocate-medium                  ;generic function
+   #:deactivate-sheet-input-focus         ;function (CG6.5)
    #:deallocate-pixmap                  ;generic function
    #:decache-child-output-record        ;generic function
    #:default-describe-presentation-type ;function
+   #:damage-sheet                       ;function (CG6.1)
+   #:clear-decoration                    ;function (CG6.3)
+   #:clear-pane-decorations              ;function (CG6.3)
+   #:decoration-drawer                   ;accessor (CG6.3)
+   #:decoration-object                   ;reader (CG6.3)
+   #:decoration-record                   ;class (CG6.3)
+   #:decoration-region                   ;accessor (CG6.3)
+   #:decoration-replay                   ;generic function (CG6.3)
+   #:decoration-revision                 ;accessor (CG6.3)
+   #:decoration-role                     ;accessor (CG6.3)
+   #:display-role-mixin                  ;class (CG6.3)
    #:default-frame-top-level            ;generic function
    #:define-application-frame           ;macro
    #:define-border-type                 ;macro
@@ -719,6 +733,7 @@
    #:find-presentation-translator       ;function
    #:find-presentation-translators      ;function
    #:find-presentation-type-class       ;function
+   #:flush-damage                       ;generic function (CG6.1)
    #:float                              ;presentation type
    #:form                               ;presentation type
    #:format-graph-from-roots            ;function
@@ -845,6 +860,20 @@
    #:integer                            ;presentation type
    #:interactive-stream-p               ;predicate
    #:interactor-pane                    ;pane
+   #:invalidate-decoration             ;function (CG6.3)
+   #:dispatch-interaction-target         ;function (CG6.4)
+   #:dispatch-target-gesture             ;generic function (CG6.4)
+   #:interaction-target                  ;structure (CG6.4)
+   #:interaction-target-at               ;function (CG6.4)
+   #:interaction-target-capabilities     ;accessor (CG6.4)
+   #:interaction-target-p                ;predicate (CG6.4)
+   #:interaction-target-presentation     ;accessor (CG6.4)
+   #:interaction-target-region           ;accessor (CG6.4)
+   #:interaction-target-region-in-sheet  ;function (CG6.4)
+   #:interaction-target-revision         ;accessor (CG6.4)
+   #:interaction-target-type             ;accessor (CG6.4)
+   #:interaction-target-value            ;accessor (CG6.4)
+   #:make-interaction-target              ;constructor (CG6.4)
    #:invalidate-cached-regions          ;generic function
    #:invalidate-cached-transformations  ;generic function
    #:invert-transformation              ;generic function
@@ -1052,6 +1081,7 @@
    #:nil                                ;presentation type
    #:note-command-disabled              ;generic function
    #:note-command-enabled               ;generic function
+   #:note-decoration                   ;function (CG6.3)
    #:note-frame-deiconified             ;generic function
    #:note-frame-disabled                ;generic function
    #:note-frame-enabled                 ;generic function
@@ -1106,8 +1136,10 @@
    #:pane                               ;protocol class
    #:pane-background                    ;generic function
    #:pane-foreground                    ;generic function
+   #:pane-decorations                  ;function (CG6.3)
    #:pane-frame                         ;generic function
    #:pane-name                          ;generic function
+   #:pane-paint-lock                    ;function (CG6.1)
    #:pane-needs-redisplay               ;generic function
    #:pane-scroller                      ;generic function
    #:pane-text-style                    ;generic function
@@ -1203,6 +1235,16 @@
    #:print-menu-item                    ;function
    #:printer                            ;presentation type option
    #:process-next-event                 ;generic function
+   #:projection-caret-region            ;generic function (CG6.2)
+   #:projection-content-region          ;generic function (CG6.2)
+   #:projection-draw                    ;generic function (CG6.2)
+   #:projection-ensure-visible          ;generic function (CG6.2)
+   #:projection-hit-test                ;generic function (CG6.2)
+   #:projection-layout                  ;generic function (CG6.2)
+   #:projection-pane-mixin              ;class (CG6.2)
+   #:projection-position-region         ;generic function (CG6.2)
+   #:projection-revision                ;generic function (CG6.2)
+   #:projection-refresh                 ;function (CG6.2)
    #:prompt-for-accept                  ;generic function
    #:prompt-for-accept-1                ;function
    #:propagate-output-record-changes    ;generic function
@@ -1278,7 +1320,10 @@
    #:remove-menu-item-from-command-table ;function
    #:remove-presentation-translator-from-command-table ;function
    #:reorder-sheets                     ;generic function
+   #:repaint-decoration-layer          ;generic function (CG6.3)
+   #:repaint-region                     ;generic function (CG6.1)
    #:repaint-sheet                      ;generic function
+   #:repaint-sheet-region               ;function (CG6.1)
    #:replace-input                      ;generic function
    #:replay                             ;function
    #:replay-output-record               ;generic function
@@ -1321,6 +1366,7 @@
    #:sheet-allocated-region             ;generic function
    #:sheet-ancestor-p                   ;generic function
    #:sheet-children                     ;generic function
+   #:sheet-damage-region                ;function (CG6.1)
    #:sheet-delta-transformation         ;generic function
    #:sheet-device-region                ;generic function
    #:sheet-device-transformation        ;generic function
@@ -1602,8 +1648,12 @@
    #:with-frame-manager                 ;macro
    #:with-graft-locked                  ;macro
    #:with-identity-transformation       ;macro
+   #:call-with-drawing-clip            ;function (CG6.6)
    #:call-with-pointer-input-context   ;function
+   #:current-damage-role               ;function (CG6.6)
+   #:current-input-focus                 ;function (CG6.5)
    #:current-presentation-click-event  ;function
+   #:with-drawing-clip                 ;macro (CG6.6)
    #:with-input-context                 ;macro
    #:with-input-editing                 ;macro
    #:with-input-editor-typeout          ;macro
@@ -1619,6 +1669,7 @@
    #:with-output-to-output-record       ;macro
    #:with-output-to-pixmap              ;macro
    #:with-output-to-postscript-stream   ;macro
+   #:with-pane-paint-lock               ;macro (CG6.1)
    #:with-port-locked                   ;macro
    #:with-presentation-type-decoded     ;macro
    #:with-presentation-type-options     ;macro
