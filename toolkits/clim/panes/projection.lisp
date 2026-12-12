@@ -134,8 +134,10 @@ The revision comparison is the only invalidation key CLIM owns."
         (call-next-method)
         (progn
           (ensure-projection-layout pane)
+          (repaint-decoration-layer pane region :layer :under)
           (projection-draw pane region)
-          (repaint-decoration-layer pane region)))))
+          (repaint-decoration-layer pane region :layer :over)
+          (repaint-overlay-layer pane region)))))
 
 (defmethod resize-sheet :after ((pane projection-pane-mixin) width height)
   (declare (ignore width height))

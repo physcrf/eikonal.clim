@@ -98,6 +98,28 @@
     (eikonal.clim:clear-pane-decorations sheet)
     (is (null (eikonal.clim:pane-decorations sheet)))))
 
+(test cg6-decoration-under-over-layers
+  "SET-PANE-DECORATIONS replaces the layer; selection is under, caret over."
+  (let* ((sheet (make-instance 'cg6-damage-sheet
+                               :region (eikonal.clim:make-bounding-rectangle 0 0 100 100)))
+         (selection (make-instance 'eikonal.clim:decoration-record
+                                   :role :selection
+                                   :region (eikonal.clim:make-bounding-rectangle 1 1 9 9)))
+         (caret (make-instance 'eikonal.clim:decoration-record
+                               :role :caret
+                               :region (eikonal.clim:make-bounding-rectangle 20 1 22 9))))
+    (eikonal.clim:set-pane-decorations sheet (list selection caret) :damage t)
+    (is (equal (mapcar #'eikonal.clim:decoration-role
+                       (eikonal.clim:pane-decorations sheet))
+               '(:selection :caret)))
+    (is (eq (eikonal.clim:decoration-layer selection) :under))
+    (is (eq (eikonal.clim:decoration-layer caret) :over))
+    (is (not (eikonal.clim:region-equal
+              (eikonal.clim:sheet-damage-region sheet)
+              eikonal.clim:+nowhere+)))
+    (eikonal.clim:set-pane-decorations sheet nil :damage nil)
+    (is (null (eikonal.clim:pane-decorations sheet)))))
+
 (test cg6-projection-layout-cache
   "ENSURE-PROJECTION-LAYOUT recomputes on revision or size change only."
   (let ((pane (make-instance 'cg6-projection-pane

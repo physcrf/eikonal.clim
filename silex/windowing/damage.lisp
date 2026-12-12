@@ -212,15 +212,15 @@ with a direct clipped draw."))
 (defmethod repaint-region ((sheet basic-sheet) region)
   (handle-repaint sheet region))
 
-(defgeneric repaint-decoration-layer (sheet region)
+(defgeneric repaint-decoration-layer (sheet region &key layer)
   (:documentation "Paint SHEET's transient decoration layer clipped to REGION.
 
 The damage queue calls this after REPAINT-REGION so content is restored before
 the decoration is composited on top.  CLIM's decoration module adds the method;
 the default is empty."))
 
-(defmethod repaint-decoration-layer ((sheet t) region)
-  (declare (ignore sheet region))
+(defmethod repaint-decoration-layer ((sheet t) region &key layer)
+  (declare (ignore sheet region layer))
   nil)
 
 (defun %repaint-with-medium (sheet region erase)
@@ -236,8 +236,10 @@ the default is empty."))
                    (when erase
                      (%damage-erase sheet medium region))
                    (with-output-buffered (medium)
+                     (repaint-decoration-layer sheet region :layer :under)
                      (repaint-region sheet region)
-                     (repaint-decoration-layer sheet region)))
+                     (repaint-decoration-layer sheet region :layer :over)
+                     (repaint-overlay-layer sheet region)))
               (setf (medium-clipping-region medium) old-clip)))))))
 
 (defgeneric repaint-sheet-region (sheet region &key erase)

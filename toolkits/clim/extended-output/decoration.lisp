@@ -48,6 +48,14 @@ record can be replayed).  The layer never enters the content history."))
 (defparameter +decoration-role-order+
   '(:selection :hover :preedit :caret :preview-caret :caret-inactive))
 
+(defun decoration-layer (decoration)
+  "Which side of the content DECORATION belongs to.
+
+:SELECTION is background (under the text); caret/preedit/hover are foreground.
+The damage queue paints the under layer after erase and before the content, and
+the over layer after the content."
+  (if (eq (decoration-role decoration) :selection) :under :over))
+
 (defun decoration-role-rank (role)
   (or (position role +decoration-role-order+ :test #'eq)
       most-positive-fixnum))
@@ -102,21 +110,26 @@ and the new rectangle is damaged (a caret that only erases leaves a hole)."
         (setf (gethash pane *pane-decorations*)
               (cons decoration list))))
     (%damage-decoration pane decoration old-region)
-    ;; A caret decoration is the IME anchor.  The pane may implement
-    ;; PROJECTION-CARET-REGION to override the decoration's own region.
-    (when (eq (decoration-role decoration) :caret)
-      (let ((region (or (ignore-errors (projection-caret-region pane))
-                        (decoration-region decoration)))
-            (port (ignore-errors (port pane))))
-        (when (and port region)
-          (multiple-value-bind (x1 y1 x2 y2)
-              (bounding-rectangle* region)
-            (ignore-errors
-              (note-text-input-position port pane
-                                        (round x1) (round y1)
-                                        (round (- x2 x1))
-                                        (round (- y2 y1))))))))
+    (%note-decoration-ime pane decoration)
     decoration))
+
+(defun %note-decoration-ime (pane decoration)
+  "A caret decoration is the IME anchor.
+
+The pane may implement PROJECTION-CARET-REGION to override the decoration's
+own region.  Only the active caret reports; inactive/preview do not."
+  (when (eq (decoration-role decoration) :caret)
+    (let ((region (or (ignore-errors (projection-caret-region pane))
+                      (decoration-region decoration)))
+          (port (ignore-errors (port pane))))
+      (when (and port region)
+        (multiple-value-bind (x1 y1 x2 y2)
+            (bounding-rectangle* region)
+          (ignore-errors
+            (note-text-input-position port pane
+                                      (round x1) (round y1)
+                                      (round (- x2 x1))
+                                      (round (- y2 y1)))))))))
 
 (defun clear-decoration (pane decoration)
   "Remove DECORATION from PANE's layer and damage the rectangle it occupied."
@@ -126,6 +139,30 @@ and the new rectangle is damaged (a caret that only erases leaves a hole)."
             (remove decoration (gethash pane *pane-decorations*))))
     (%damage-decoration pane decoration old-region)
     t))
+
+(defun set-pane-decorations (pane decorations &key (damage t))
+  "Replace PANE's whole decoration layer with DECORATIONS.
+
+Unlike NOTE-DECORATION this is for a view that recomputes its whole transient
+layer in one go (selection rects + one caret).  With DAMAGE true the union of
+the old and new regions is queued once; with DAMAGE false the caller is
+already repainting that area."
+  (let ((old (pane-decorations pane))
+        (new (remove nil decorations)))
+    (eikonal.clim.sys:with-lock-held (*pane-decorations-lock*)
+      (setf (gethash pane *pane-decorations*) (copy-list new)))
+    (when damage
+      (let ((region +nowhere+))
+        (dolist (decoration old)
+          (setf region (region-union region (decoration-region decoration))))
+        (dolist (decoration new)
+          (setf region (region-union region (decoration-region decoration))))
+        (unless (region-equal region +nowhere+)
+          (damage-sheet pane region :source :decorations))))
+    (let ((caret (find :caret new :key #'decoration-role :test #'eq)))
+      (when caret
+        (%note-decoration-ime pane caret)))
+    new))
 
 (defun invalidate-decoration (pane decoration &key (region nil region-p))
   "Recompute DECORATION's damage; optionally move it to a new REGION."
@@ -141,26 +178,51 @@ and the new rectangle is damaged (a caret that only erases leaves a hole)."
 ;;; REPAINT-DECORATION-LAYER is declared in the damage module (SILEX) so the
 ;;; damage queue can call it without depending on this file; this module only
 ;;; provides the real method.
-(defmethod repaint-decoration-layer ((pane sheet) region)
-  (dolist (decoration (pane-decorations pane))
-    (let ((dregion (decoration-region decoration)))
-      (unless (region-equal (region-intersection dregion region) +nowhere+)
-        (decoration-replay pane decoration)))))
+(defmethod repaint-decoration-layer ((pane sheet) region &key (layer :over))
+  (labels ((paint ()
+             (dolist (decoration (pane-decorations pane))
+               (when (eq (decoration-layer decoration) layer)
+                 (let ((dregion (decoration-region decoration)))
+                   (unless (region-equal
+                            (region-intersection dregion region) +nowhere+)
+                     (decoration-replay pane decoration)))))))
+    ;; Decorations are transient: never let a direct-display caller record
+    ;; them into the content history.  The damage path already runs with
+    ;; recording off; nesting is harmless.
+    (if (typep pane 'output-recording-stream)
+        (with-output-recording-options (pane :record nil :draw t)
+          (paint))
+        (paint))))
 
-(defun clear-pane-decorations (pane)
-  "Drop all decorations of PANE and damage their union."
+(defgeneric repaint-overlay-layer (pane region)
+  (:documentation "Paint PANE's viewport-level overlay after decorations.
+
+The damage queue calls this after the over-decoration layer; the application
+owns the overlay content (question box, scrollbar, ...).  Default is empty."))
+
+(defmethod repaint-overlay-layer ((pane t) region)
+  (declare (ignore pane region))
+  nil)
+
+(defun clear-pane-decorations (pane &key (damage t))
+  "Drop all decorations of PANE; damage their union unless DAMAGE is NIL."
   (let ((decorations (pane-decorations pane)))
     (when decorations
       (eikonal.clim.sys:with-lock-held (*pane-decorations-lock*)
         (remhash pane *pane-decorations*))
-      (dolist (decoration decorations)
-        (%damage-decoration pane decoration))
+      (when damage
+        (dolist (decoration decorations)
+          (%damage-decoration pane decoration)))
       t)))
 
 ;;; An expose/replay of a pane must paint its decorations on top of the content
 ;;; too.  The primary HANDLE-REPAINT methods replay history; this :after method
 ;;; adds the transient layer.  A projection pane's :around method calls
 ;;; REPAINT-DECORATION-LAYER explicitly (see projection.lisp).
+(defmethod handle-repaint :before ((pane sheet) region)
+  (when (pane-decorations pane)
+    (repaint-decoration-layer pane region :layer :under)))
+
 (defmethod handle-repaint :after ((pane sheet) region)
   (when (pane-decorations pane)
-    (repaint-decoration-layer pane region)))
+    (repaint-decoration-layer pane region :layer :over)))

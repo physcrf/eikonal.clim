@@ -589,6 +589,7 @@
    #:clear-decoration                    ;function (CG6.3)
    #:clear-pane-decorations              ;function (CG6.3)
    #:decoration-drawer                   ;accessor (CG6.3)
+   #:decoration-layer                  ;function (CG6.3)
    #:decoration-object                   ;reader (CG6.3)
    #:decoration-record                   ;class (CG6.3)
    #:decoration-region                   ;accessor (CG6.3)
@@ -1321,6 +1322,7 @@
    #:remove-presentation-translator-from-command-table ;function
    #:reorder-sheets                     ;generic function
    #:repaint-decoration-layer          ;generic function (CG6.3)
+   #:repaint-overlay-layer             ;generic function (CG6.3)
    #:repaint-region                     ;generic function (CG6.1)
    #:repaint-sheet                      ;generic function
    #:repaint-sheet-region               ;function (CG6.1)
@@ -1361,6 +1363,7 @@
    #:sequence                           ;presentation type
    #:sequence-enumerated                ;presentation type
    #:set-highlighted-presentation       ;function
+   #:set-pane-decorations               ;function (CG6.3)
    #:sheet                              ;protocol class
    #:sheet-adopt-child                  ;generic function
    #:sheet-allocated-region             ;generic function

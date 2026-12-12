@@ -139,8 +139,10 @@ medium/clip/port 直接相邻。
   `redisplay`。fake list view `check-clim-projection` 18/0。
 - **decoration**（`toolkits/clim/extended-output/decoration.lisp`）：按 role 层序的
   transient 记录；`note-decoration`/`clear-decoration`/`invalidate-decoration`/
-  `pane-decorations`；旧/新矩形都 damage，content 先画、decoration 后画；caret
-  decoration 自动触发 IME 锚点。`check-clim-decoration` 10/0。
+  `set-pane-decorations`/`pane-decorations`；旧/新矩形都 damage；selection 是
+  under 层（正文前）、caret/preedit 是 over 层（正文后）；caret decoration 自动
+  触发 IME 锚点；`repaint-overlay-layer` 在 decoration 之后画视口浮层。
+  `check-clim-decoration` 10/0，eikonal `check-caret-records` 16/0。
 - **interaction target**（`toolkits/clim/extended-input/interaction.lisp`）：opaque
   `interaction-target`；presentation 优先，其次 `dispatch-target-gesture`，最后
   `:passthrough`。`check-clim-interaction` 11/0。
@@ -150,10 +152,13 @@ medium/clip/port 直接相邻。
 - **临时裁剪**：`with-drawing-clip`/`call-with-drawing-clip` 是应用画组合串/装饰层
   时的公共入口；eikonal 已不再直接碰 `with-sheet-medium`/`medium-clipping-region`
   （`check-clim-boundary.py` 计数 0）。
+- **eikonal 对接**（2026-12-12）：caret/selection 已迁 decoration；`records` 报告
+  同时列 history highlights 与 decoration；`projection-hit-test` 返回 interaction
+  target，指针按下走 `dispatch-interaction-target`（presentation 优先）。
 
 ## 3. 测试
 
-- 现有：`eikonal.clim/test` 2211/2211（含 CG6 四个用例）、`eikonal.clim.raster-image/test` 81/81、
+- 现有：`eikonal.clim/test` 2216/2216（含 CG6 五个用例）、`eikonal.clim.raster-image/test` 81/81、
   `eikonal.clim.sdl2/test` 139/139（offscreen），全部 0 失败；两个已知红已在
   WP8 修掉（见 HX1 之后的提交）。
 - 手动审计：`eikonal/dev/probes/check-clim-capabilities.lisp`（20 项，0 失败）
