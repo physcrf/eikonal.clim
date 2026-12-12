@@ -1977,6 +1977,7 @@
    #:delete-pulse-event
    #:timer-event-qualifier
    #:window-manager-focus-event
+   #:window-manager-focus-lost-event
    #:pointer-scroll-event
    #:pointer-event-delta-x
    #:pointer-event-delta-y
@@ -2197,6 +2198,7 @@
    #:synthesize-pointer-motion-event
    ;; Events
    #:window-manager-focus-event
+   #:window-manager-focus-lost-event
    #:window-manager-iconify-event
    #:window-manager-deiconify-event
    #:window-map-event
