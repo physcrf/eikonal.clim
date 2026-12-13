@@ -731,6 +731,11 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
                       :allocation :class)
    ;; source -> loader (the source may be a filename or a memory block)
    (font-loader-cache :initform (make-hash-table :test #'equal :synchronized t))
+   ;; Loaders closed by the previous INVALIDATE-PORT-FONT-CACHE.  They stay open
+   ;; for one generation because a font resolved just before the invalidation may
+   ;; still be drawing in another thread (2026-12-13: chat time label read a
+   ;; closed DejaVuSans stream).  DESTROY-PORT closes them immediately.
+   (retired-font-loaders :initform '())
    (font-family-cache :initform (make-hash-table :test #'equal :synchronized t))
    ;; Cache loader -> (face fonts) - fonts is a ht keyed wit hthe size.
    (font-direct-cache :initform (make-hash-table :synchronized t))
@@ -757,10 +762,27 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
       (warn "~s: DPI ~s is suspiciously small." (class-name class) dpi))
     (setf (slot-value port 'font-dpi) dpi)))
 
-(defun invalidate-port-font-cache (port)
+(defun invalidate-port-font-cache (port &key (close-all nil))
+  "Drop the port's font caches.  Loaders are closed one generation late.
+
+Immediate close is a use-after-free for an in-flight paint: TEXT-STYLE-MAPPING
+opens/resolves a font, then the frame thread reads glyphs from that font's
+loader; if another thread invalidates the cache in between, the loader's stream
+is closed under it (2026-12-13: the chat time label read a closed
+DejaVuSans.ttf).  The current generation therefore stays open until the next
+invalidation; DESTROY-PORT passes :CLOSE-ALL T."
   (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache
-               freetype-font-cache) port
-    (maphash-values (lambda (val) (zpb-ttf:close-font-loader val)) font-loader-cache)
+               freetype-font-cache retired-font-loaders) port
+    (dolist (loader retired-font-loaders)
+      (ignore-errors (zpb-ttf:close-font-loader loader)))
+    (let ((current (loop for loader being the hash-values of font-loader-cache
+                         collect loader)))
+      (if close-all
+          (progn
+            (dolist (loader current)
+              (ignore-errors (zpb-ttf:close-font-loader loader)))
+            (setf retired-font-loaders nil))
+          (setf retired-font-loaders current)))
     (clrhash font-loader-cache)
     (clrhash font-family-cache)
     (clrhash font-direct-cache)
@@ -770,7 +792,7 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
   (setf (font-families port) nil))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))
-  (invalidate-port-font-cache port))
+  (invalidate-port-font-cache port :close-all t))
 
 (defmethod port-all-font-families ((port ttf-port-mixin) &key invalidate-cache preload)
   (when (or (null (font-families port)) invalidate-cache)
