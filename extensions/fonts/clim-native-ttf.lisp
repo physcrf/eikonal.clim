@@ -770,7 +770,14 @@ opens/resolves a font, then the frame thread reads glyphs from that font's
 loader; if another thread invalidates the cache in between, the loader's stream
 is closed under it (2026-12-13: the chat time label read a closed
 DejaVuSans.ttf).  The current generation therefore stays open until the next
-invalidation; DESTROY-PORT passes :CLOSE-ALL T."
+invalidation; DESTROY-PORT passes :CLOSE-ALL T.
+
+TEXT-STYLE-MAPPING's :AROUND cache (PORT-TEXT-STYLE-MAPPINGS) is part of the
+font cache too: it keys the interned text-style object straight to a font and
+bypasses the tables below.  It has to be cleared here as well, or the next draw
+with that style keeps the pre-invalidation font, whose loader is retired and
+then closed (2026-12-13: the same DejaVuSans.ttf closed-stream error came back
+through chat-presentation-paint / document-surface-paint)."
   (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache
                freetype-font-cache retired-font-loaders) port
     (dolist (loader retired-font-loaders)
@@ -788,7 +795,11 @@ invalidation; DESTROY-PORT passes :CLOSE-ALL T."
     (clrhash font-direct-cache)
     (clrhash text-style-cache)
     (maphash-values (lambda (font) (freetype-font-close font)) freetype-font-cache)
-    (clrhash freetype-font-cache))
+    (clrhash freetype-font-cache)
+    ;; Drop the mappings last: a thread resolving between the clrhash calls
+    ;; above may re-add an entry that still points at the old generation, and
+    ;; this clear makes the next lookup re-resolve through the fresh caches.
+    (clrhash (climi::port-text-style-mappings port)))
   (setf (font-families port) nil))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))

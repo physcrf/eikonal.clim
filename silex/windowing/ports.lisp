@@ -106,7 +106,11 @@ specialize this generic function.")
    (lock
     :initform (make-recursive-lock "port lock")
     :accessor port-lock)
-   (text-style-mappings :initform (make-hash-table :test #'eq)
+   ;; TEXT-STYLE-MAPPING caches the resolved font here (an interned text-style
+   ;; object is the key, so entries outlive any single draw).  Drawing may run
+   ;; on a worker thread while the frame thread invalidates the font cache and
+   ;; clears this table, hence :SYNCHRONIZED.
+   (text-style-mappings :initform (make-hash-table :test #'eq :synchronized t)
                         :reader port-text-style-mappings)
    (focused-sheet :initform nil :accessor port-focused-sheet
                   :reader port-keyboard-input-focus
