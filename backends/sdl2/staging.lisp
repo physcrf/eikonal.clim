@@ -183,9 +183,13 @@ Returns T when the presenter has a frame to present."
            ;; the sheet geometry is allocated, so there may be no frame at all.
            (setf (mirror-staging-region mirror) nil
                  (mirror-staging-frame-size mirror) nil)
+           (eikonal.clim.render:note-mirror-paint
+            :present mirror nil :staged nil)
            t)
           ((and (region-equal dirty +nowhere+) (not fresh))
            ;; The presenter holds the frame already.
+           (eikonal.clim.render:note-mirror-paint
+            :present mirror nil :staged nil)
            nil)
           (t
            ;; When the presenter holds no valid frame, then the whole window
@@ -193,5 +197,12 @@ Returns T when the presenter has a frame to present."
            ;; The dirty region is cleared only after the frame has been
            ;; staged: when staging fails (i.e the buffer can't be allocated)
            ;; then the region must be preserved so the frame is repainted.
-           (prog1 (%stage-frame mirror image (if fresh +everywhere+ dirty))
+           ;; 返回值必须是 %STAGE-FRAME 的 T：调用方
+           ;; （MEDIUM-FINISH-OUTPUT / PORT-FORCE-OUTPUT）靠它决定要不要真的
+           ;; 上传+present。记录器只是旁路，不能改变这个值 —— 否则窗口永远
+           ;; 不 present，屏幕停在旧表面（2026-12-14「打开之后蓝屏/青屏」）。
+           (prog1 (prog1 (%stage-frame mirror image (if fresh +everywhere+ dirty))
+                    (eikonal.clim.render:note-mirror-paint
+                     :present mirror (mirror-staging-region mirror)
+                     :fresh fresh :staged t))
              (setf (eikonal.clim.render:image-dirty-region mirror) +nowhere+))))))))

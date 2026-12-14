@@ -62,6 +62,7 @@ allocates O(N^2). Reducing the region to its bounding rectangle keeps the
 further unions small; uploading a larger area than needed is always safe.")
 
 (defun %notify-image-updated (mirror region)
+  (note-mirror-paint :notify mirror region)
   (let ((dirty (image-dirty-region mirror)))
     (setf (image-dirty-region mirror)
           (if (eq dirty +nowhere+)
@@ -116,3 +117,104 @@ further unions small; uploading a larger area than needed is always safe.")
              (region (aa-stroke-paths medium image ink paths line-style
                                       state transformation region)))
         (%notify-image-updated mirror region)))))
+
+;;; ---------------------------------------------------------------------------
+;;; Paint recorder (GE1.1, 2026-12-14)
+;;; ---------------------------------------------------------------------------
+;;;
+;;; Ghost-class bugs live in the gap between two sets of rectangles: the regions
+;;; the renderer was told changed (NOTIFY) and the region the staging step
+;;; actually copied for the window (PRESENT).  During the 2026-12-14 ghost hunt
+;;; every hypothesis needed hand-wrapping `%NOTIFY-IMAGE-UPDATED' and
+;;; `CAPTURE-MIRROR-FRAME' and hand-diffing their logs.  This recorder keeps
+;;; both sides in one bounded ring, off by default, so a single call can answer
+;;; "what was painted but never presented".
+;;;
+;;; The recorder never changes the paint path: when `*PAINT-RECORDER-ENABLED-P*'
+;;; is NIL the only cost is one global read.  Entries hold the mirror itself for
+;;; aggregation; the eikonal report strips it before rendering.
+
+(defparameter *paint-recorder-limit* 512
+  "Maximum retained recorder entries.  Older entries are dropped first.")
+
+(defvar *paint-recorder-enabled-p* nil
+  "Recording is off unless a caller opts in (see PAINT-RECORDER-START).")
+
+(defvar *paint-recorder-entries* nil
+  "Newest-first entries, each a plist.  Bounded by *PAINT-RECORDER-LIMIT*.")
+
+(defvar *paint-recorder-lock*
+  (eikonal.clim.sys:make-lock "eikonal paint recorder")
+  "Leaf lock: the recorder is never acquired before an image/staging lock.")
+
+(defun paint-recorder-enabled-p ()
+  "Is the paint recorder on?"
+  *paint-recorder-enabled-p*)
+
+(defun paint-recorder-start (&key (limit *paint-recorder-limit*))
+  "Turn the paint recorder on, dropping old entries."
+  (setf *paint-recorder-limit* (max 1 (or limit 512))
+        *paint-recorder-enabled-p* t)
+  (paint-recorder-clear)
+  t)
+
+(defun paint-recorder-stop ()
+  "Turn the paint recorder off; retained entries stay until CLEAR."
+  (setf *paint-recorder-enabled-p* nil)
+  nil)
+
+(defun paint-recorder-clear ()
+  "Drop recorded entries."
+  (eikonal.clim.sys:with-lock-held (*paint-recorder-lock*)
+    (setf *paint-recorder-entries* nil))
+  nil)
+
+(defun %paint-recorder-region (region)
+  "Region -> :everywhere or a rounded (x1 y1 x2 y2) bounding rectangle."
+  (cond ((null region) nil)
+        ((or (eq region eikonal.clim:+everywhere+)
+             (eq region :everywhere))
+         :everywhere)
+        (t
+         (multiple-value-bind (x1 y1 x2 y2)
+             (ignore-errors (eikonal.clim:bounding-rectangle* region))
+           (when (and x1 y1 x2 y2)
+             (list (round x1) (round y1) (round x2) (round y2)))))))
+
+(defun note-mirror-paint (kind mirror region &key fresh staged)
+  "Record one paint decision for MIRROR.
+
+KIND is :NOTIFY (the renderer was told REGION changed) or :PRESENT (the staging
+step copied/staged REGION for the window).  FRESH means the presenter had no
+valid frame; STAGED NIL means nothing was copied (the presenter already held a
+frame, or there was no image)."
+  (when *paint-recorder-enabled-p*
+    (let ((entry (list :kind kind
+                       :mirror mirror
+                       :region (%paint-recorder-region region)
+                       :fresh (and fresh t)
+                       :staged (and staged t)
+                       :at (get-internal-real-time)
+                       :thread (or (ignore-errors
+                                     (sb-thread:thread-name
+                                      sb-thread:*current-thread*))
+                                   "?"))))
+      (eikonal.clim.sys:with-lock-held (*paint-recorder-lock*)
+        (push entry *paint-recorder-entries*)
+        (when (> (length *paint-recorder-entries*) *paint-recorder-limit*)
+          (setf *paint-recorder-entries*
+                (nbutlast *paint-recorder-entries*
+                          (- (length *paint-recorder-entries*)
+                             *paint-recorder-limit*)))))))
+  nil)
+
+(defun paint-recorder-entries (&key mirror kind (limit 256))
+  "Newest-first recorded entries, filtered by MIRROR and/or KIND."
+  (eikonal.clim.sys:with-lock-held (*paint-recorder-lock*)
+    (let ((out '()))
+      (dolist (entry *paint-recorder-entries*)
+        (when (and (or (null mirror) (eq (getf entry :mirror) mirror))
+                   (or (null kind) (eq (getf entry :kind) kind))
+                   (< (length out) limit))
+          (push entry out)))
+      out)))

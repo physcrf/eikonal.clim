@@ -35,6 +35,13 @@
    ;; notification, which is the separate one-argument NOTE-SHEET-REGION-CHANGED;
    ;; see the comment at this function's definition in backend/port.lisp)
    #:note-sheet-region-painted
+   ;; GE1.1 paint recorder: what was notified vs what was staged for the window
+   #:note-mirror-paint
+   #:paint-recorder-start
+   #:paint-recorder-stop
+   #:paint-recorder-clear
+   #:paint-recorder-enabled-p
+   #:paint-recorder-entries
    ;; image
    #:draw-image*
    ;; image ops
