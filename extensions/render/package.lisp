@@ -31,8 +31,10 @@
    ;; image-mirror-mixin
    #:image-mirror-image
    #:image-dirty-region
-   ;; announcing painted-but-unreported pixels
-   #:note-sheet-region-changed
+   ;; announcing painted-but-unreported pixels (not the CLIM geometry
+   ;; notification, which is the separate one-argument NOTE-SHEET-REGION-CHANGED;
+   ;; see the comment at this function's definition in backend/port.lisp)
+   #:note-sheet-region-painted
    ;; image
    #:draw-image*
    ;; image ops

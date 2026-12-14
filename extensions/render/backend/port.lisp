@@ -49,8 +49,15 @@
 ;;;
 ;;; Applications that paint that way announce the painted rectangle with this
 ;;; function.  REGION is in SHEET coordinates.
+;;;
+;;; 名字不能叫 NOTE-SHEET-REGION-CHANGED：本包 USE 了 EIKONAL.CLIM，那个名字在
+;;; EIKONAL.CLIM 里已经是一元 generic（Silex 的几何通知，`(setf sheet-region)` 的
+;;; :after 方法就用一元调用它）。在这里 DEFUN 同名会把那个 generic 覆盖成这个二元
+;;; 函数，随后 `(setf sheet-region)` 一跑就是 "invalid number of arguments: 1"，
+;;; 启动造聊天窗格时整个编辑器退出（2026-12-14）。语义也不同：那边是「几何变了」，
+;;; 这边是「像素画上去了、但没上报」，所以另起一个名字。
 
-(defun note-sheet-region-changed (sheet region)
+(defun note-sheet-region-painted (sheet region)
   "Announce that REGION of SHEET (sheet coordinates) holds new pixels.
 
 Use it after painting through a path that does not report to the image (i.e a
