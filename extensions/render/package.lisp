@@ -31,6 +31,8 @@
    ;; image-mirror-mixin
    #:image-mirror-image
    #:image-dirty-region
+   ;; announcing painted-but-unreported pixels
+   #:note-sheet-region-changed
    ;; image
    #:draw-image*
    ;; image ops
