@@ -200,7 +200,7 @@ returned or error is signaled depending on the argument ERRORP.")
                       :reader pane-frame)
    ;; Drawing defaults
    (pane-foreground   :initarg :foreground
-                      :reader pane-foreground)
+                      :accessor pane-foreground)
    (pane-background   :initarg :background
                       :accessor pane-background)
    (pane-text-style   :initarg :text-style
@@ -251,3 +251,20 @@ here makes every (SETF PANE-TEXT-STYLE) behave like the engraft path."
   (letf (((medium-background sheet) (pane-background sheet))
          ((medium-foreground sheet) (pane-foreground sheet)))
     (call-next-method)))
+
+;; A pane's colors can change after its sheet medium was grafted (theme load,
+;; application switches).  The stream-level color accessors keep a separate
+;; copy for recording/encapsulation, so update the real sheet medium too:
+;; otherwise the damage queue erases with the old (usually white) background
+;; and leaves a white rectangle behind an overlay (GM2.0).
+(defun sheet-real-medium (pane)
+  (and (typep pane 'sheet-with-medium-mixin)
+       (ignore-errors (%sheet-medium pane))))
+
+(defmethod (setf pane-background) :after (value (pane basic-pane))
+  (let ((medium (sheet-real-medium pane)))
+    (when medium (setf (medium-background medium) value))))
+
+(defmethod (setf pane-foreground) :after (value (pane basic-pane))
+  (let ((medium (sheet-real-medium pane)))
+    (when medium (setf (medium-foreground medium) value))))
