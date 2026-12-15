@@ -171,7 +171,8 @@
                                (when (and defaultp record)
                                  (setf (menu-pane-default-bbox stream)
                                        (multiple-value-list
-                                        (bounding-rectangle* record))))))))))
+                                        (bounding-rectangle* record)))
+                                 (setf *menu-default-record* record))))))))
                     (:label
                      ;; This is a static label, it should not be
                      ;; mouse-sensitive, but not grayed out either.
@@ -212,7 +213,9 @@
    ;; 单独存一份，否则深色菜单一悬停文字就变黑。
    (ink :initform nil :accessor menu-pane-ink)
    ;; CG1.2：:DEFAULT-ITEM 的包围盒；没有指针悬停时用它画默认高亮。
-   (default-bbox :initform nil :accessor menu-pane-default-bbox))
+   (default-bbox :initform nil :accessor menu-pane-default-bbox)
+   ;; GM2.4：标题直接画进菜单卡片 header（不再用 label-pane 的 groove 边框）。
+   (label :initform nil :accessor menu-pane-label))
   (:default-initargs :background +white+))
 
 (defun menu-background-dark-p (color)
@@ -235,10 +238,67 @@
                                (if (menu-background-dark-p background) 0.42 0.20)))
                   background)))
 
+(defparameter +menu-label-gap+ 6
+  "菜单卡片 header 标题与第一行条目的间距（像素）。")
+(defparameter +menu-shadow-offset+ 3
+  "GM2.4：菜单卡片的右下伪阴影偏移。")
+
+(defvar *menu-default-record* nil
+  "DRAW-MENU-BODY 绘制期间记下 :DEFAULT-ITEM 的 presentation record。
+
+菜单条目嵌在 item-list / cell 输出记录里，`with-output-as-presentation` 当时的
+包围盒是相对父记录的变化坐标；等 drawer 完成后要用父链累加才得到菜单坐标里的
+绝对位置。
+")
+
+(defun menu-record-absolute-bbox (record)
+  "RECORD 在 drawer 布局完成后的菜单坐标包围盒。
+
+item-list/cell 的格式化会在插入 stream 时整体平移记录树；等 DRAWER 返回后
+presentation record 已被移到最终位置，直接读它的包围盒即可。此前在
+WITH-OUTPUT-AS-PRESENTATION 返回时立刻读到的只是布局前的局部坐标（GM2.4 抓到
+高亮药丸落在菜单左上角）。
+"
+  (bounding-rectangle* record))
+
+(defun menu-label-text-style ()
+  "菜单标题所用的粗体字样式；与条目同字号，避免标题比菜单本身还大。"
+  (list :sans-serif :bold *menu-item-font-size*))
+
+(defun menu-shadow-ink (pane)
+  "GM2.4：按菜单背景生成预混合伪阴影（对应主题 overlay-shadow 的语义）。
+
+MENU-CHOOSE 在 eikonal.clim 里，不直接依赖 eikonal.theme；这里用同一套
+「黑色半透明预混到底色」的做法，深浅主题都成立。
+"
+  (let ((background (or (ignore-errors (pane-background pane))
+                        (medium-background pane))))
+    (compose-over (compose-in +black+
+                              (make-opacity
+                               (if (menu-background-dark-p background) 0.65 0.16)))
+                  background)))
+
+(defun menu-draw-label (pane)
+  "把 MENU-PANE 的标题画进卡片 header；返回标题下沿/下一行 y。"
+  (let ((label (menu-pane-label pane)))
+    (when (and label (plusp (length label)))
+      (let* ((style (menu-label-text-style))
+             (ink (or (menu-pane-ink pane) (medium-foreground pane))))
+        (multiple-value-bind (label-width label-height)
+            (text-size pane label :text-style style)
+          (declare (ignore label-width))
+          (eikonal.clim:with-drawing-options (pane :ink ink)
+            (eikonal.clim:draw-text* pane label +menu-padding+ +menu-padding+
+                                     :text-style style :align-y :top))
+          (+ +menu-padding+ label-height +menu-label-gap+))))))
+
 (defun draw-menu-body (pane &key highlight)
   "清空并重画整个菜单；HIGHLIGHT 是 (X1 Y1 X2 Y2) 时先铺药丸再画字。
 
-没有显式 HIGHLIGHT 时用 :DEFAULT-ITEM 的包围盒（指针移出后恢复默认高亮）。"
+没有显式 HIGHLIGHT 时用 :DEFAULT-ITEM 的包围盒（指针移出后恢复默认高亮）。
+GM2.4：标题画在卡片 header 内，不再经过 label-pane 的 groove 边框；卡片右下
+画 3px 预混合伪阴影。
+"
   (let ((drawer (menu-pane-drawer pane))
         (type (menu-pane-presentation-type pane))
         (highlight (or highlight (menu-pane-default-bbox pane))))
@@ -246,6 +306,10 @@
       (eikonal.clim:window-clear pane)
       (setf (stream-cursor-position pane)
             (values +menu-padding+ +menu-padding+))
+      (let ((label-bottom (menu-draw-label pane)))
+        (when label-bottom
+          (setf (stream-cursor-position pane)
+                (values +menu-padding+ label-bottom))))
       (when highlight
         (destructuring-bind (x1 y1 x2 y2) highlight
           (let ((radius (max 1 (min 6 (floor (min (- x2 x1) (- y2 y1)) 2)))))
@@ -253,9 +317,16 @@
              pane x1 y1 x2 y2
              :radius radius :filled t
              :ink (menu-highlight-ink pane)))))
-      (let ((ink (or (menu-pane-ink pane) (medium-foreground pane))))
+      (let ((ink (or (menu-pane-ink pane) (medium-foreground pane)))
+            (*menu-default-record* nil))
         (eikonal.clim:with-drawing-options (pane :ink ink)
-          (funcall drawer pane type)))
+          (funcall drawer pane type))
+        ;; drawer 完成后 item-list/cell 的位置才定；用父链累计默认项的绝对包围盒，
+        ;; 否则高亮药丸会画在 (1,0) 附近的菜单左上角（GM2.4 抓到）。
+        (when *menu-default-record*
+          (setf (menu-pane-default-bbox pane)
+                (multiple-value-list
+                 (menu-record-absolute-bbox *menu-default-record*)))))
       ;; 圆角外框：内容包围盒加上四边留白。
       (multiple-value-bind (x1 y1 x2 y2)
           (bounding-rectangle* (stream-output-history pane))
@@ -271,7 +342,21 @@
                             (medium-background pane)))))
           (eikonal.clim.extensions:draw-rounded-rectangle*
            pane 0 0 width height
-           :radius radius :filled nil :ink border :line-thickness 1)))
+           :radius radius :filled nil :ink border :line-thickness 1)
+          ;; 伪阴影：只画卡片矩形之外的那一截，不覆盖标题/条目。
+          (let* ((shadow-left +menu-shadow-offset+)
+                 (shadow-top +menu-shadow-offset+)
+                 (shadow-right (+ width +menu-shadow-offset+))
+                 (shadow-bottom (+ height +menu-shadow-offset+))
+                 (clip (region-difference
+                        (make-rectangle* shadow-left shadow-top
+                                         shadow-right shadow-bottom)
+                        (make-rectangle* 0 0 width height))))
+            (unless (region-equal clip +nowhere+)
+              (eikonal.clim:with-drawing-options (pane :clipping-region clip)
+                (eikonal.clim.extensions:draw-rounded-rectangle*
+                 pane shadow-left shadow-top shadow-right shadow-bottom
+                 :radius radius :filled t :ink (menu-shadow-ink pane)))))))
       (finish-output pane))))
 
 (defun menu-hover-at (pane x y)
@@ -363,17 +448,13 @@ CLIM 的 SET-HIGHLIGHTED-PRESENTATION 在菜单的 WITH-INPUT-FOCUS 下不会触
       (let* ((menu-stream (make-pane-1 fm associated-frame 'menu-pane))
              (container (scrolling (:scroll-bar scroll-bars)
                           menu-stream))
-             (frame (make-menu-frame
+             (frame (make-menu-frame container
                      ;; 不再用 RAISING 的 3D 斜面：卡片由 MENU-PANE 自己的留白 +
-                     ;; 圆角描边表达（见 MENU-CHOOSE-FROM-DRAWER）。
-                     (if label
-                         (labelling (:label label
-                                     :name 'label
-                                     :label-alignment :top)
-                           container)
-                         container)
+                     ;; 圆角描边表达；GM2.4 起 label 也画进同一张卡片，不再用
+                     ;; label-pane 的 groove 边框包一层。
                      :left nil
                      :top nil)))
+        (setf (menu-pane-label menu-stream) label)
         (adopt-frame fm frame)
         (setf (slot-value menu-stream 'menu-frame) frame)
         ;; 菜单跟随打开它的窗口的底色/前景/字号：深色主题下不再是白底黑字的一块，
