@@ -30,6 +30,7 @@
    #:color->octets
    ;; image-mirror-mixin
    #:image-mirror-image
+   #:mirror-image-scale
    #:image-dirty-region
    ;; announcing painted-but-unreported pixels (not the CLIM geometry
    ;; notification, which is the separate one-argument NOTE-SHEET-REGION-CHANGED;

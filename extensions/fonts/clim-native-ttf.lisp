@@ -539,6 +539,17 @@ of resulting sequence are equal."
                          (:bottom-to-top (slot-value font 'btt-glyph-info)))
     (font-generate-glyph (font-port font) font code direction)))
 
+(defgeneric font-at-scale (font scale)
+  (:documentation
+   "Return FONT rasterized at SCALE times its normal pixel size.
+
+The result is used for drawing at a scaled device resolution and therefore
+reports metrics in device pixels; the unscaled FONT must still be used for
+layout.  Backends that can rasterize at high resolution implement this.")
+  (:method (font scale)
+    (declare (ignore scale))
+    font))
+
 (defgeneric font-glyph-outline (font character)
   (:documentation
    "CHARACTER's vector outline from FONT, or NIL.
@@ -741,6 +752,8 @@ FT-Outline-Decompose, so SVG can emit <path> for both."))
    (font-direct-cache :initform (make-hash-table :synchronized t))
    ;; Cache for the extended standard text styles (see the manual).
    (text-style-cache  :initform (make-hash-table :synchronized t))
+   ;; Fonts rasterized for a scaled device image, keyed by (FONT SCALE).
+   (scaled-font-cache :initform (make-hash-table :test #'equal :synchronized t))
    ;; (FILE INDEX SIZE) -> FreeType font (see freetype-font.lisp).  Kept apart
    ;; from the zpb-ttf caches because those fonts come from another library and
    ;; are keyed differently.
@@ -779,7 +792,7 @@ with that style keeps the pre-invalidation font, whose loader is retired and
 then closed (2026-12-13: the same DejaVuSans.ttf closed-stream error came back
 through chat-presentation-paint / document-surface-paint)."
   (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache
-               freetype-font-cache retired-font-loaders) port
+               scaled-font-cache freetype-font-cache retired-font-loaders) port
     (dolist (loader retired-font-loaders)
       (ignore-errors (zpb-ttf:close-font-loader loader)))
     (let ((current (loop for loader being the hash-values of font-loader-cache
@@ -794,6 +807,7 @@ through chat-presentation-paint / document-surface-paint)."
     (clrhash font-family-cache)
     (clrhash font-direct-cache)
     (clrhash text-style-cache)
+    (clrhash scaled-font-cache)
     (maphash-values (lambda (font) (freetype-font-close font)) freetype-font-cache)
     (clrhash freetype-font-cache)
     ;; Drop the mappings last: a thread resolving between the clrhash calls
@@ -801,6 +815,22 @@ through chat-presentation-paint / document-surface-paint)."
     ;; this clear makes the next lookup re-resolve through the fresh caches.
     (clrhash (climi::port-text-style-mappings port)))
   (setf (font-families port) nil))
+
+(defmethod font-at-scale ((font cached-truetype-font) scale)
+  (if (<= (float scale 1.0) 1.000001)
+      font
+      (let* ((port (font-port font))
+             (cache (slot-value port 'scaled-font-cache))
+             (key (list font scale)))
+        (or (gethash key cache)
+            (setf (gethash key cache)
+                  (make-instance 'cached-truetype-font
+                                 :face (font-face font)
+                                 :size (font-size font)
+                                 :dpi (* (float (font-dpi port) 1.0) scale)
+                                 :kerning (font-kerning-p font)
+                                 :fixed (font-fixed-width font)
+                                 :fallback-sources (font-fallback-sources font)))))))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))
   (invalidate-port-font-cache port :close-all t))

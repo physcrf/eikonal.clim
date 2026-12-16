@@ -10,8 +10,10 @@
 ;;;
 ;;; This backend uses the SDL3 2D rendering API (SDL_Renderer) to present the
 ;;; image maintained by CLIM-RENDER. The image is uploaded to a streaming
-;;; texture as a dirty region and then copied (and possibly scaled) to the
-;;; window. Unlike the software renderer we do not touch the window surface,
+;;; texture as a dirty region and then copied to the window. At native
+;;; high-DPI the texture is allocated at the same pixel size as the renderer
+;;; output; scaling remains a fallback for a mismatching output. Unlike the
+;;; software renderer we do not touch the window surface,
 ;;; because the 2D rendering API and the window surface are mutually exclusive
 ;;; (SDL3 refuses to create a renderer for a window with an associated
 ;;; surface). That's why ENABLE-MIRROR for this port does not call
@@ -104,7 +106,8 @@
             (mirror-staging-buffer-size mirror) 0
             (mirror-staging-region mirror) nil
             (mirror-staging-frame-size mirror) nil
-            (mirror-staging-pitch mirror) 0)
+            (mirror-staging-pitch mirror) 0
+            (mirror-staging-present-pending mirror) nil)
       (when texture
         (eikonal.clim.sdl3.ffi.functions:sdl-destroy-texture texture)
         (autowrap:invalidate texture))
@@ -182,9 +185,9 @@ in the SDL3 thread, so this is used only when the staged frame can't be used
 
 ;;; https://wiki.libsdl.org/sdl3/SDL_GetRenderOutputSize
 ;;;
-;;; The output size is expressed in device pixels while the texture holds a
-;;; frame in window coordinates, so on a display with a scaling factor (i.e a
-;;; HiDPI screen) the frame must be scaled to cover the whole output.
+;;; The output size and the texture are both expressed in device pixels. At
+;;; native high-DPI their sizes match; scaling is a fallback for a mismatching
+;;; output (e.g. a forced test scale).
 (defun renderer-output-size (renderer)
   (plus-c:c-with ((w :int) (h :int))
     (when (eikonal.clim.sdl3.bindings:sdl-true-p
@@ -193,7 +196,7 @@ in the SDL3 thread, so this is used only when the staged frame can't be used
       (values w h))))
 
 (defun copy-texture-to-output (renderer texture)
-  "Copy TEXTURE to the whole output of RENDERER, scaling it if necessary."
+  "Copy TEXTURE to the whole output of RENDERER, scaling only if sizes differ."
   (multiple-value-bind (width height) (renderer-output-size renderer)
     (if (and width height (plusp width) (plusp height))
         (plus-c:c-with ((dst eikonal.clim.sdl3.ffi:sdl-f-rect))
@@ -209,7 +212,7 @@ in the SDL3 thread, so this is used only when the staged frame can't be used
          renderer texture nil nil))))
 
 (defvar *last-downscale-warning* nil
-  "Last (texture-width texture-height output-width output-height) warned about.
+  "Last (frame-width frame-height window-width window-height) warned about.
 
 A frame sheet larger than its window is a layout bug, not a display feature:
 COPY-TEXTURE-TO-OUTPUT scales the whole texture down and every 1px line
@@ -217,19 +220,24 @@ COPY-TEXTURE-TO-OUTPUT scales the whole texture down and every 1px line
 scales *up* (output in device pixels), so a downscale is always unexpected.")
 
 (defun note-unexpected-downscale (mirror)
-  "Warn once per geometry when the frame texture is larger than the window."
-  (multiple-value-bind (width height)
-      (renderer-output-size (mirror-renderer mirror))
-    (let ((tw (mirror-texture-width mirror))
-          (th (mirror-texture-height mirror)))
-      (when (and width height tw th
-                 (plusp tw) (plusp th) (plusp width) (plusp height)
-                 (or (< width tw) (< height th))
-                 (not (equal (list tw th width height)
-                             *last-downscale-warning*)))
-        (setf *last-downscale-warning* (list tw th width height))
-        (log:warn "Frame sheet ~ax~a is larger than the window ~ax~a: scaling the whole frame down (1px lines will disappear). Fix the layout, not the display."
-                  tw th width height)))))
+  "Warn once per geometry when the frame texture is larger than the window.
+
+Compare logical sizes, so a high-density back buffer (where both the texture
+and the window are scaled) is not reported as a downscale."
+  (let ((tw (mirror-texture-width mirror))
+        (th (mirror-texture-height mirror))
+        (scale (or (eikonal.clim.render:mirror-image-scale mirror) 1.0)))
+    (when (and tw th (plusp tw) (plusp th) (plusp scale))
+      (multiple-value-bind (width height) (get-window-size mirror)
+        (when (and width height (plusp width) (plusp height))
+          (let ((fw (ceiling (/ tw scale)))
+                (fh (ceiling (/ th scale))))
+            (when (and (or (< width fw) (< height fh))
+                       (not (equal (list fw fh width height)
+                                   *last-downscale-warning*)))
+              (setf *last-downscale-warning* (list fw fh width height))
+              (log:warn "Frame sheet ~ax~a is larger than the window ~ax~a: scaling the whole frame down (1px lines will disappear). Fix the layout, not the display."
+                        fw fh width height))))))))
 
 (defun present-mirror-frame (mirror)
   (let ((renderer (mirror-renderer mirror))
@@ -279,7 +287,16 @@ uploaded by the caller (outside of the staging lock)."
     ;; thread which holds the image lock may take the staging lock.
     (when (eq :upload-image
               (eikonal.clim.sys:with-lock-held ((mirror-staging-lock mirror))
-                (upload-staged-frame-to-texture mirror)))
+                ;; The staged region has been handed to this request, so any
+                ;; damage which arrives from now on must enqueue a new request.
+                ;; Clear the flag even when the upload signals
+                ;; (unwind-protect), otherwise a transient failure would
+                ;; swallow later presents.
+                (let ((result :present))
+                  (unwind-protect
+                       (setf result (upload-staged-frame-to-texture mirror))
+                    (setf (mirror-staging-present-pending mirror) nil))
+                  result)))
       ;; The texture has been recreated after the frame was captured, so the
       ;; staged buffer may hold only a part of the frame - upload the image.
       (eikonal.clim.render:with-image-locked (mirror)
@@ -294,7 +311,8 @@ uploaded by the caller (outside of the staging lock)."
 (defmethod port-force-output ((port sdl3.hw.port))
   (flet ((sync (id resource)
            (declare (ignore id))
-           (when (typep resource 'sdl3.hw.mirror)
+           (when (and (typep resource 'sdl3.hw.mirror)
+                      (not (sdl3-resource-deallocated-p resource)))
              (when (capture-mirror-frame resource)
                (%hw-mirror-force-output resource)))))
     (map-sdl3-resources #'sync port)))

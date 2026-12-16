@@ -12,6 +12,57 @@
     :initform (make-hash-table :test #'eq)
     :reader %affine-glyph-cache)))
 
+(defun medium-image-scale (medium)
+  "Physical pixels per logical unit for the image MEDIUM draws into."
+  (let* ((sheet (medium-sheet medium))
+         (mirror (and sheet (sheet-mirror sheet))))
+    (or (and mirror (mirror-image-scale mirror)) 1.0)))
+
+(defun medium-image-scale-1-p (scale)
+  (<= (abs (- (float scale 1.0) 1.0)) 1.0e-6))
+
+(defmethod medium-device-transformation ((medium render-medium-mixin))
+  (let ((transformation (call-next-method))
+        (scale (medium-image-scale medium)))
+    (if (medium-image-scale-1-p scale)
+        transformation
+        (compose-transformations
+         (make-scaling-transformation scale scale)
+         transformation))))
+
+(defmethod medium-native-transformation ((medium render-medium-mixin))
+  (let ((transformation (call-next-method))
+        (scale (medium-image-scale medium)))
+    (if (medium-image-scale-1-p scale)
+        transformation
+        (compose-transformations
+         (make-scaling-transformation scale scale)
+         transformation))))
+
+(defmethod medium-device-region ((medium render-medium-mixin))
+  (let ((sheet (medium-sheet medium))
+        (scale (medium-image-scale medium)))
+    (if (medium-image-scale-1-p scale)
+        (call-next-method)
+        (let* ((own (transform-region
+                     (compose-transformations
+                      (medium-device-transformation medium)
+                      (medium-transformation medium))
+                     (medium-clipping-region medium))))
+          (if sheet
+              (region-intersection
+               (transform-region (make-scaling-transformation scale scale)
+                                 (sheet-device-region sheet))
+               own)
+              own)))))
+
+(defmethod medium-native-region ((medium render-medium-mixin))
+  (let ((scale (medium-image-scale medium)))
+    (if (medium-image-scale-1-p scale)
+        (call-next-method)
+        (transform-region (make-scaling-transformation scale scale)
+                          (call-next-method)))))
+
 (defun glyph-codes-buffer (medium length)
   (let ((buffer (render-medium-%buffer% medium)))
     (when (< (length (the (simple-array eikonal.clim.truetype::glyph-code)
@@ -159,9 +210,10 @@
 (define-modify-macro roundf () climi::round-coordinate)
 
 (defun soft-render-composite-glyphs
-    (target x y ink clip direction font glyph-codes length region)
+    (target x y ink clip direction font glyph-codes length)
   ;; The image lock and the dirty region update happen once per string instead
-  ;; of once per glyph; REGION is the bounding rectangle of the whole string.
+  ;; of once per glyph; the region is the union of the rendered glyph boxes in
+  ;; image pixels.
   (with-image-locked (target)
     (let ((image (image-mirror-image target)))
       (when image
@@ -171,7 +223,8 @@
               ;; in the prologue of WITH-BRUSHES.
               (ink (loop for i = ink then (indirect-ink-ink i)
                          while (indirect-ink-p i)
-                         finally (return i))))
+                         finally (return i)))
+              (xmin nil) (ymin nil) (xmax nil) (ymax nil))
           (loop
             for id fixnum from 0 below length
             for code = (aref glyph-codes id)
@@ -193,12 +246,17 @@
                  ;; dispatch the design for nothing.
                  (when (and (plusp (- x2 x1)) (plusp (- y2 y1)))
                    (fill-image-mask array ink x1 y1 x2 y2 clip
-                                    glyf (- 0 x1) (- 0 y1)))))))
-        (%notify-image-updated target region))))
+                                    glyf (- 0 x1) (- 0 y1))
+                   (setf xmin (if xmin (min xmin x1) x1)
+                         ymin (if ymin (min ymin y1) y1)
+                         xmax (if xmax (max xmax x2) x2)
+                         ymax (if ymax (max ymax y2) y2)))))
+          (when xmin
+            (%notify-image-updated target
+                                   (make-rectangle* xmin ymin xmax ymax))))))))
 
 (defun draw-glyphs/fast (font glyph-codes length
-                         medium x y transformation direction
-                         xmin ymin xmax ymax)
+                         medium x y transformation direction)
   (declare (optimize (speed 3))
            (type index length))
   (when-let ((mirror (medium-drawable medium)))
@@ -208,8 +266,7 @@
         (roundf x)
         (roundf y)
         (soft-render-composite-glyphs
-         mirror x y ink clip direction font glyph-codes length
-         (make-rectangle* xmin ymin xmax ymax))))))
+         mirror x y ink clip direction font glyph-codes length)))))
 
 ;;; CD1 WP1: affine glyphs (per-glyph transformed masks, cached by matrix).
 
@@ -329,23 +386,32 @@
   (let* ((port (port medium))
          (text-style (medium-text-style medium))
          (font (text-style-mapping port text-style))
+         (scale (medium-image-scale medium))
+         (draw-font (font-at-scale font scale))
          (glyph-ids (glyph-codes-buffer medium (- end start)))
          (direction (medium-line-direction medium))
          (transformation
            (if transform-glyphs
-               (compose-transformations
-                (medium-transformation medium)
-                (eikonal.clim.truetype:text-local-transformation
-                 x y toward-x toward-y direction))
+               (let ((transformation
+                       (compose-transformations
+                        (medium-transformation medium)
+                        (eikonal.clim.truetype:text-local-transformation
+                         x y toward-x toward-y direction))))
+                 (if (medium-image-scale-1-p scale)
+                     transformation
+                     (compose-transformations
+                      (make-scaling-transformation scale scale)
+                      transformation)))
                (eikonal.clim.truetype:text-transformation
-                medium x y toward-x toward-y direction nil))))
+                 medium x y toward-x toward-y direction nil))))
     (fill-glyph-indexes medium font string start end glyph-ids)
-    (multiple-value-bind (x y xmin ymin xmax ymax)
+    (multiple-value-bind (x y)
         (font-prepare-glyphs medium font string start end align-x align-y)
       (with-identity-transformation (medium)
-        (if (translation-transformation-p transformation)
-            (draw-glyphs/fast font glyph-ids (- end start)
-                              medium x y transformation direction
-                              xmin ymin xmax ymax)
+        (if (or (translation-transformation-p transformation)
+                (and (null transform-glyphs)
+                     (even-scaling-transformation-p transformation)))
+            (draw-glyphs/fast draw-font glyph-ids (- end start)
+                              medium x y transformation direction)
             (draw-glyphs/affine font glyph-ids (- end start)
                                 medium transformation direction))))))

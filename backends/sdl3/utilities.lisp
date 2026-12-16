@@ -78,6 +78,45 @@
   eikonal.clim.sdl3.ffi:+sdl-window-transparent+
   eikonal.clim.sdl3.ffi:+sdl-window-not-focusable+)
 
+(defvar *sdl3-hidpi-scale-override* nil
+  "Testing/debugging override for the SDL3 image pixel scale.
+
+When bound to a positive number, SDL3 mirrors allocate and draw their frame at
+that scale even when SDL reports a 1x Display.  The environment variable
+EIKONAL_HIDPI_SCALE has the same effect.")
+
+(defun sdl3-hidpi-scale-override ()
+  (or *sdl3-hidpi-scale-override*
+      (let ((value (uiop:getenv "EIKONAL_HIDPI_SCALE")))
+        (when value
+          (let ((*read-eval* nil))
+            (let ((number (ignore-errors (read-from-string value))))
+              (when (and (realp number) (plusp number))
+                (coerce number 'single-float))))))))
+
+(defun sdl3-highdpi-requested-p ()
+  "Does the caller ask for a high-density SDL3 back buffer?
+
+EIKONAL_HIDPI=1 opt-in keeps the previous behavior; EIKONAL_HIDPI_SCALE > 1
+also implies it so a 1x desktop can simulate a scaled device in tests."
+  (or (string= (or (uiop:getenv "EIKONAL_HIDPI") "") "1")
+      (let ((scale (sdl3-hidpi-scale-override)))
+        (and scale (> scale 1.0)))))
+
+(defun sdl3-compute-window-pixel-scale (window)
+  "Return the pixel scale for WINDOW.  Must be called on the SDL3 thread.
+
+The override wins (for tests and for a 1x machine simulating a 2x screen);
+otherwise the SDL3 window pixel density is used when high-DPI is requested.
+Unknown or unusable values fall back to 1.0."
+  (or (sdl3-hidpi-scale-override)
+      (when (sdl3-highdpi-requested-p)
+        (let ((density (eikonal.clim.sdl3.ffi.functions:sdl-get-window-pixel-density
+                        window)))
+          (when (and (realp density) (> density 0))
+            (coerce density 'single-float))))
+      1.0))
+
 ;;; https://wiki.libsdl.org/SDL_Event - describes the event data structure.
 ;;; CL-SDL3 provides an abstraction that allows referring to SDL3 constants as
 ;;; keywords (via autowrap) - for example SDL_QuitEvent becomes :QUIT. Event

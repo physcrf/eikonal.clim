@@ -9,6 +9,7 @@
 
 (defsystem "eikonal.clim.sdl3/base"
   :depends-on ("eikonal.clim.core"
+               "eikonal.clim.render"
                "eikonal.clim.null"
                "eikonal.clim.sdl3.ffi"
                "log4cl"

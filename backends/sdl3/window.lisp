@@ -108,15 +108,6 @@
 
 
 ;;; Requests
-(defun sdl3-highdpi-requested-p ()
-  "T3b: opt-in high-DPI framebuffer (EIKONAL_HIDPI=1), default off.
-
-The window keeps logical coordinates; SDL_WINDOW_HIGH_PIXEL_DENSITY makes the
-drawable larger on a scaled display.  Native rendering (frame/texture at
-framebuffer size) is a later slice; on a 1x desktop this flag changes nothing."
-  (let ((value (uiop:getenv "EIKONAL_HIDPI")))
-    (and value (string= value "1"))))
-
 (defun sdl3-top-level-window-flags ()
   (if (sdl3-highdpi-requested-p)
       '(:hidden :resizable :high-pixel-density)
@@ -244,6 +235,27 @@ framebuffer size) is a later slice; on a 1x desktop this flag changes nothing."
                    :region (make-bounding-rectangle
                             x y (+ x width) (+ y height)))))
 
+(defclass sdl3-scale-change-event (window-configuration-event) ())
+
+(defun note-sdl3-window-pixel-scale (sheet label)
+  "Refresh the mirror scale after a window event and return a configuration
+event when it changed.  Runs on the SDL3 thread."
+  (let* ((mirror (sheet-mirror sheet))
+         (old (and mirror (sdl3-mirror-pixel-scale mirror))))
+    (when mirror
+      (let ((new (handler-case
+                     (sdl3-compute-window-pixel-scale (sdl3-mirror-window mirror))
+                   (error (condition)
+                     (log:debug "Can't query the pixel scale after ~a: ~a"
+                                label condition)
+                     nil))))
+        (when new
+          (setf (sdl3-mirror-pixel-scale mirror) new)
+          (when (and old (/= old new))
+            (log:info "~a: image pixel scale ~a -> ~a" label old new)
+            (change-class (make-window-configuration-event sheet mirror)
+                          'sdl3-scale-change-event)))))))
+
 
 ;;; Window SDL3 event handlers.
 
@@ -333,6 +345,15 @@ framebuffer size) is a later slice; on a 1x desktop this flag changes nothing."
         ;; computation).
         (climi::update-mirror-geometry sheet)))))
 
+(defmethod handle-event :after ((sheet mirrored-sheet-mixin)
+                                (event sdl3-scale-change-event))
+  ;; The default WINDOW-CONFIGURATION-EVENT method above has already
+  ;; reallocated the image at the new pixel scale.  A scale change does not
+  ;; necessarily change the sheet transformation, so ask for the whole frame
+  ;; to be painted again.
+  (when (typep (ignore-errors (port sheet)) 'sdl3.port)
+    (dispatch-repaint sheet +everywhere+)))
+
 ;;; The window manager is not required to deliver a configuration event when
 ;;; the window is created, so the native transformation and the native region
 ;;; are set thanks to this event. The whole geometry is queried from the
@@ -341,7 +362,11 @@ framebuffer size) is a later slice; on a 1x desktop this flag changes nothing."
   (declare (ignore stamp d1 d2))
   (log:info "Window shown")
   (alx:when-let ((mirror (sheet-mirror sheet)))
-    (make-window-configuration-event sheet mirror)))
+    ;; The pixel density may only be known after the window is mapped, so
+    ;; refresh it before the first frame is allocated. A changed scale is
+    ;; reported through the specialized configuration event.
+    (or (note-sdl3-window-pixel-scale sheet "Window shown")
+        (make-window-configuration-event sheet mirror))))
 
 (defmethod handle-sdl3-window-event ((key (eql :hidden)) sheet stamp d1 d2)
   (declare (ignore stamp d1 d2))
@@ -376,12 +401,13 @@ framebuffer size) is a later slice; on a 1x desktop this flag changes nothing."
     (make-window-configuration-event sheet mirror :width d1 :height d2)))
 
 (defmethod handle-sdl3-window-event ((key (eql :pixel-size-changed)) sheet stamp d1 d2)
-  (declare (ignore sheet stamp))
-  (log:debug "Window pixel size changed to ~s ~s" d1 d2))
+  (declare (ignore stamp))
+  (log:debug "Window pixel size changed to ~s ~s" d1 d2)
+  (note-sdl3-window-pixel-scale sheet "Window pixel size changed"))
 
 (defmethod handle-sdl3-window-event ((key (eql :display-scale-changed)) sheet stamp d1 d2)
-  (declare (ignore sheet stamp d1 d2))
-  (log:debug "Window display scale changed"))
+  (declare (ignore stamp d1 d2))
+  (note-sdl3-window-pixel-scale sheet "Window display scale changed"))
 
 (defmethod handle-sdl3-window-event ((key (eql :safe-area-changed)) sheet stamp d1 d2)
   (declare (ignore sheet stamp d1 d2))
@@ -396,8 +422,9 @@ framebuffer size) is a later slice; on a 1x desktop this flag changes nothing."
   (log:debug "Window icc profile changed (ignoring)"))
 
 (defmethod handle-sdl3-window-event ((key (eql :display-changed)) sheet stamp d1 d2)
-  (declare (ignore sheet stamp d1 d2))
-  (log:debug "Window display changed (ignoring)"))
+  (declare (ignore stamp d1 d2))
+  (or (note-sdl3-window-pixel-scale sheet "Window display changed")
+      (log:debug "Window display changed (pixel scale unchanged)")))
 
 ;;; The position is reported by the event, the size is queried from the window
 ;;; system (see MAKE-WINDOW-CONFIGURATION-EVENT).

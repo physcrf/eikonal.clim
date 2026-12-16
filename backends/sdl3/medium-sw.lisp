@@ -12,9 +12,10 @@
   ((uploaded-size :initform nil :accessor mirror-uploaded-size)))
 
 (defmethod mirror-frame-valid-p ((mirror sdl3.sw.mirror) image)
-  ;; The window surface is allocated in device pixels while the frame is in
-  ;; window coordinates, so on a display with a scaling factor their sizes
-  ;; differ and the whole frame must be scaled when it is uploaded. The window
+  ;; On a native high-DPI display the frame image and the window surface are
+  ;; allocated at the same pixel size. They can still differ when a test scale
+  ;; override is active or when the driver reports a different surface size;
+  ;; in that case the whole frame is scaled when it is uploaded. The window
   ;; surface is also re-allocated when the window is resized - then its content
   ;; is undefined.
   (let ((size (mirror-uploaded-size mirror)))
@@ -115,11 +116,11 @@
            nil)
       (eikonal.clim.sdl3.ffi.functions:sdl-unlock-surface surface))))
 
-;;; The window surface is allocated in device pixels while the pattern holds a
-;;; frame in window coordinates. On a display with a scaling factor (i.e a
-;;; HiDPI screen) these two sizes are different and the frame must be scaled -
-;;; we use the SDL3 2D blit for that. The masks below describe the ARGB8888
-;;; layout of the pattern array.
+;;; The window surface is allocated in device pixels. The frame image is also
+;;; allocated at the mirror's pixel scale, so at native high-DPI the two sizes
+;;; match. The SDL3 2D blit remains as a fallback for a mismatching surface
+;;; (a forced test scale, or a driver that reports another drawable size).
+;;; The masks below describe the ARGB8888 layout of the pattern array.
 (defun copy-pattern-to-buffer (array buffer width height)
   (declare (type (simple-array (unsigned-byte 32) (* *)) array)
            (type cffi:foreign-pointer buffer)
@@ -273,8 +274,8 @@ whole image must be uploaded by the caller (outside of the staging lock)."
       ((or (/= (eikonal.clim.sdl3.bindings:surface-width surface) (car size))
            (/= (eikonal.clim.sdl3.bindings:surface-height surface) (cdr size)))
        (if (staged-whole-frame-p mirror)
-           ;; The frame must be scaled to cover the surface (i.e the display
-           ;; has a scaling factor).
+           ;; The frame must be scaled to cover the surface (a mismatching
+           ;; surface, e.g. a forced test scale).
            (progn
              (scale-staged-frame-to-surface mirror surface)
              (setf (mirror-uploaded-size mirror) (uploaded-size surface))
@@ -323,7 +324,15 @@ whole image must be uploaded by the caller (outside of the staging lock)."
   ;; which holds the image lock may take the staging lock.
   (when (eq :upload-image
             (eikonal.clim.sys:with-lock-held ((mirror-staging-lock mirror))
-              (upload-staged-frame-to-surface mirror)))
+              ;; The staged region has been handed to this request, so any
+              ;; damage which arrives from now on must enqueue a new request.
+              ;; Clear the flag even when the upload signals (unwind-protect),
+              ;; otherwise a transient failure would swallow later presents.
+              (let ((result :present))
+                (unwind-protect
+                     (setf result (upload-staged-frame-to-surface mirror))
+                  (setf (mirror-staging-present-pending mirror) nil))
+                result)))
     (let* ((window (sdl3-mirror-window mirror))
            (surface (eikonal.clim.sdl3.bindings:get-window-surface window)))
       (upload-surface-from-image mirror surface)
@@ -332,7 +341,8 @@ whole image must be uploaded by the caller (outside of the staging lock)."
 (defmethod port-force-output ((port sdl3.sw.port))
   (flet ((sync (id resource)
            (declare (ignore id))
-           (when (typep resource 'sdl3.sw.mirror)
+           (when (and (typep resource 'sdl3.sw.mirror)
+                      (not (sdl3-resource-deallocated-p resource)))
              (when (capture-mirror-frame resource)
                (%mirror-force-output resource)))))
     (map-sdl3-resources #'sync port)))
@@ -371,4 +381,5 @@ whole image must be uploaded by the caller (outside of the staging lock)."
           (mirror-staging-buffer-size object) 0
           (mirror-staging-region object) nil
           (mirror-staging-frame-size object) nil
-          (mirror-staging-pitch object) 0)))
+          (mirror-staging-pitch object) 0
+          (mirror-staging-present-pending object) nil)))

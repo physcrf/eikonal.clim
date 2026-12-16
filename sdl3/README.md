@@ -57,6 +57,16 @@ Loading `eikonal.clim.sdl3` does not load `eikonal.sdl2` or `libSDL2`. Since
 (eikonal.clim:find-port :server-path '(:sdl3-hw))
 ```
 
+## High-DPI
+
+`EIKONAL_HIDPI=1` enables native high-DPI frames: the mirror image is allocated
+at the window's pixel density, drawing transforms and glyph rasterization use
+the physical pixel grid, and sheet/input coordinates remain logical.
+`EIKONAL_HIDPI_SCALE=<n>` forces a pixel scale for tests on 1x displays;
+window display-scale and pixel-size events reallocate and repaint the frame.
+The transformed-glyph (affine) text path still uses the logical 1x masks scaled
+by its matrix; see [`hidpi.md`](../../eikonal/documentation/hidpi.md).
+
 ## Tests
 
 ```sh
@@ -67,8 +77,9 @@ SDL_VIDEODRIVER=offscreen sbcl --non-interactive \
   --eval '(asdf:test-system "eikonal.clim.sdl3/test")'
 ```
 
-The binding suite passes 44/44 checks and the backend suite passes 139/139
-checks offscreen; the backend suite also passes 139/139 on X11 and Wayland.
+The binding suite passes 44/44 checks and the backend suite passes 179/179
+checks offscreen (including forced 2x HiDPI and scale/pixel-size event tests);
+the backend suite also passes 179/179 on X11 and Wayland.
 
 ## SDL3-specific notes
 

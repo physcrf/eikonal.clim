@@ -96,7 +96,7 @@ WP1 之前文字矩阵还缺一步：`medium-draw-text* :around ((medium transfo
 
 窗口对比已完成：SDL2/SDL3 测试 `test-device-comparison` 把同一场景画在 soft/hw
 窗口与 raster 设备上，104 个采样点 mean diff 0.00；SDL3 后端的同一测试
-也通过（2026-12-16，139/139，offscreen/X11/Wayland）。1×/2× 一致性见
+也通过（2026-12-16，179/179，offscreen/X11/Wayland）。1×/2× 一致性见
 `device.scale-1x-2x`（mean 7.04/255，AA 容差内）。设备目前不带窗口后端的录制。
 
 ### 2.3 设备协议（WP6）
@@ -163,7 +163,8 @@ medium/clip/port 直接相邻。
   `eikonal.clim.sdl2/test` 139/139（offscreen），全部 0 失败；两个已知红已在
   WP8 修掉（见 HX1 之后的提交）。
 - SDL3 新增（2026-12-16）：`eikonal.clim.sdl3.ffi/test` 44/44、
-  `eikonal.clim.sdl3/test` 139/139（offscreen/X11/Wayland），全部 0 失败；
+  `eikonal.clim.sdl3/test` 179/179（offscreen/X11/Wayland，含强制 2x HiDPI
+  与 scale/pixel-size 事件测试），全部 0 失败；
   SDL3 是默认后端，SDL2 保留为显式回退。
 - 手动审计：`eikonal/dev/probes/check-clim-capabilities.lisp`（20 项，0 失败）
   覆盖离屏设备、dash/cap/join、嵌套裁剪、1×/2×、旋转/缩放/剪切文字；图片

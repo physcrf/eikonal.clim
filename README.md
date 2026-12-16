@@ -19,6 +19,12 @@ The SDL3 bindings are vendored in [`sdl3/`](sdl3) as the
 `eikonal.clim.sdl3.ffi` system; the backend lives in
 [`backends/sdl3/`](backends/sdl3) as `eikonal.clim.sdl3`.
 
+SDL3 also renders high-DPI frames natively. With `EIKONAL_HIDPI=1` the image,
+glyph rasterization and vector drawing use the window's pixel density while
+sheet and input coordinates stay logical. `EIKONAL_HIDPI_SCALE=<n>` is a
+test/debug override for 1x displays. The SDL2 backend keeps the older
+logical-frame scaled-presentation path.
+
 The input editor (Edward, system `eikonal.clim.core/streams`) is built on
 `eikonal.clim.line-buffer`, a small in-tree line buffer
 (`toolkits/clim/system/line-buffer.lisp`). It no longer needs the sibling checkout that used to provide it.
@@ -110,8 +116,9 @@ The default suites pass: `eikonal.clim/test` 2236/2236,
 2026-12-15 run after CM4.4 repeat coalescing and CL2.4 copy-image tests; it
 grew from 2193 (2026-12-10 CG4.0 re-run).
 The SDL3 suites added on 2026-12-16 pass: `eikonal.clim.sdl3.ffi/test`
-44/44 and `eikonal.clim.sdl3/test` 139/139 offscreen; the SDL3 backend suite
-also passes 139/139 on X11 and Wayland. SDL3 is now the default backend; the
+44/44 and `eikonal.clim.sdl3/test` 179/179 offscreen (including forced 2x
+HiDPI and scale/pixel-size event checks); the SDL3 backend suite also passes
+179/179 on X11 and Wayland. SDL3 is now the default backend; the
 SDL2 suites still pass as the explicit fallback.
 
 The CD1 device capability audit lives in the sibling `eikonal` checkout; run it

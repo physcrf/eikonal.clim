@@ -43,6 +43,12 @@
    (staging-buffer-size
     :initform 0
     :accessor mirror-staging-buffer-size)
+   (staging-present-pending
+    ;; Set while a present request for this mirror has been enqueued and not
+    ;; processed yet. While it is set CAPTURE-MIRROR-FRAME merges new damage
+    ;; into the staged region instead of enqueueing another request.
+    :initform nil
+    :accessor mirror-staging-present-pending)
    ;; The staging buffer is filled in by the drawing thread and it is read by
    ;; the SDL3 thread.
    (staging-lock
@@ -171,12 +177,15 @@ presenter has been reallocated and the frame must be uploaded in full)."
 the thread which draws the frame (i.e the CLIM thread) when the output is
 forced - the frame is complete at that moment.
 
-Returns T when the presenter has a frame to present."
+Returns T when the caller must enqueue a new present request. When a request
+is already pending, the new damage is merged into the pending staged region
+and NIL is returned - the pending request will upload the merged region."
   (eikonal.clim.sys:with-lock-held ((mirror-staging-lock mirror))
     (eikonal.clim.render:with-image-locked (mirror)
       (let* ((image (eikonal.clim.render:image-mirror-image mirror))
              (dirty (eikonal.clim.render:image-dirty-region mirror))
-             (fresh (and image (not (mirror-frame-valid-p mirror image)))))
+             (fresh (and image (not (mirror-frame-valid-p mirror image))))
+             (pending (mirror-staging-present-pending mirror)))
         (cond
           ((null image)
            ;; The window is shown (and repainted by the window manager) before
@@ -185,7 +194,9 @@ Returns T when the presenter has a frame to present."
                  (mirror-staging-frame-size mirror) nil)
            (eikonal.clim.render:note-mirror-paint
             :present mirror nil :staged nil)
-           t)
+           (unless pending
+             (setf (mirror-staging-present-pending mirror) t))
+           (not pending))
           ((and (region-equal dirty +nowhere+) (not fresh))
            ;; The presenter holds the frame already.
            (eikonal.clim.render:note-mirror-paint
@@ -193,16 +204,39 @@ Returns T when the presenter has a frame to present."
            nil)
           (t
            ;; When the presenter holds no valid frame, then the whole window
-           ;; must be repainted, so the whole frame is captured.
+           ;; must be repainted, so the whole frame is captured. The same
+           ;; applies when a pending request belongs to a frame of another
+           ;; size - its staged region cannot be merged with the new frame.
            ;; The dirty region is cleared only after the frame has been
            ;; staged: when staging fails (i.e the buffer can't be allocated)
            ;; then the region must be preserved so the frame is repainted.
-           ;; 返回值必须是 %STAGE-FRAME 的 T：调用方
+           ;; 返回值必须是 T 当且仅当调用方需要入队 present：调用方
            ;; （MEDIUM-FINISH-OUTPUT / PORT-FORCE-OUTPUT）靠它决定要不要真的
-           ;; 上传+present。记录器只是旁路，不能改变这个值 —— 否则窗口永远
-           ;; 不 present，屏幕停在旧表面（2026-12-14「打开之后蓝屏/青屏」）。
-           (prog1 (prog1 (%stage-frame mirror image (if fresh +everywhere+ dirty))
-                    (eikonal.clim.render:note-mirror-paint
-                     :present mirror (mirror-staging-region mirror)
-                     :fresh fresh :staged t))
-             (setf (eikonal.clim.render:image-dirty-region mirror) +nowhere+))))))))
+           ;; 入队。已有 pending 请求时，本次脏区并入它，返回 NIL，避免重复
+           ;; present；记录器只是旁路，不能改变这个值 —— 否则窗口永远不
+           ;; present，屏幕停在旧表面（2026-12-14「打开之后蓝屏/青屏」）。
+           (let* ((size (cons (pattern-width image) (pattern-height image)))
+                  (whole (or fresh
+                             (not (equal (mirror-staging-frame-size mirror) size))))
+                  (region
+                    (cond
+                      (whole +everywhere+)
+                      ((and pending
+                            (regionp (mirror-staging-region mirror))
+                            (not (region-equal (mirror-staging-region mirror)
+                                               +nowhere+)))
+                       ;; An earlier request is waiting for the SDL3 thread.
+                       ;; Its staged buffer holds only the earlier region; the
+                       ;; image still has both regions, so stage their union
+                       ;; and let the pending request upload it.
+                       (region-union (mirror-staging-region mirror) dirty))
+                      (t dirty))))
+             (prog1 (prog1 (%stage-frame mirror image region)
+                      (eikonal.clim.render:note-mirror-paint
+                       :present mirror (mirror-staging-region mirror)
+                       :fresh fresh :staged t))
+               (unless pending
+                 (setf (mirror-staging-present-pending mirror) t))
+               (setf (eikonal.clim.render:image-dirty-region mirror)
+                     +nowhere+))
+             (not pending))))))))

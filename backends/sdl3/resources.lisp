@@ -76,8 +76,19 @@
           (values object real-manager)))))
 
 (defun map-sdl3-resources (fun manager)
-  (with-resource-lock (manager)
-    (maphash fun (slot-value manager 'sdl3->resource))))
+  "Call FUN with the id and the resource for every window resource of MANAGER.
+
+FUN runs without the resource lock held: presenting a frame is expensive and
+holding the lock during the pixel copy blocks the SDL3 loop on every event
+which looks up a window (FIND-SDL3-RESOURCE). The snapshot may contain a
+resource which is deregistered before FUN runs, so callers must tolerate that."
+  (let ((resources '()))
+    (with-resource-lock (manager)
+      (maphash (lambda (id resource)
+                 (push (cons id resource) resources))
+               (slot-value manager 'sdl3->resource)))
+    (dolist (entry (nreverse resources))
+      (funcall fun (car entry) (cdr entry)))))
 
 (defun free-resources (manager)
   (log:info "Freeing resources of ~s." manager)
@@ -121,7 +132,13 @@
 ;;; Mirror stands for a connection between the SDL3 window and CLIM sheet.
 (defclass sdl3.mirror (sdl3.resource)
   ((window :initarg :window :reader sdl3-mirror-window)
-   (clim-object :reader sdl3-mirror-sheet)))
+   (clim-object :reader sdl3-mirror-sheet)
+   ;; Physical pixels per logical window coordinate. 1.0 unless the window is
+   ;; high-density (EIKONAL_HIDPI=1) or a scale override is active.
+   (pixel-scale :initform 1.0 :accessor sdl3-mirror-pixel-scale)))
+
+(defmethod eikonal.clim.render:mirror-image-scale ((mirror sdl3.mirror))
+  (or (sdl3-mirror-pixel-scale mirror) 1.0))
 
 (defun make-sdl3-mirror (class &key window-id window sheet)
   (make-instance class :resource-id window-id
@@ -141,7 +158,10 @@
       (eikonal.clim.sdl3.ffi.functions:sdl-set-window-position
        window (floor x) (floor y)))
     (let ((id (eikonal.clim.sdl3.ffi.functions:sdl-get-window-id window)))
-      (make-sdl3-mirror class :window-id id :window window :sheet sheet))))
+      (let ((mirror (make-sdl3-mirror class :window-id id :window window :sheet sheet)))
+        (setf (sdl3-mirror-pixel-scale mirror)
+              (sdl3-compute-window-pixel-scale window))
+        mirror))))
 
 (defmethod free-sdl3-resource ((object sdl3.mirror))
   (let ((window (sdl3-mirror-window object)))

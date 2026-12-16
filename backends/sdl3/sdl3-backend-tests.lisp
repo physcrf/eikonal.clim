@@ -874,6 +874,84 @@ the window has the requested size and return the observed dimensions."
       (destroy-mirror port sheet))))
 
 ;;; ---------------------------------------------------------------------------
+;;; A present request is asynchronous. When the drawing thread forces output
+;;; twice before the SDL3 loop consumes the first request, the second capture
+;;; must be folded into the pending request instead of overwriting the staged
+;;; buffer and queueing a duplicate present. Otherwise the first region is
+;;; never uploaded (and the duplicate request uploads the second region twice).
+(define-sdl3-request %tests-hold-loop (started release)
+  (setf (car started) t)
+  (loop until (car release) do (sleep 0.005)))
+
+(defun test-pending-present (port reader label &key require-renderer)
+  (let* ((sheet (make-instance 'test-sheet
+                               :region (make-rectangle* 0 0 200 120)))
+         (graft (find-graft :port port))
+         (mirror nil))
+    (unwind-protect
+         (progn
+           (sheet-adopt-child graft sheet)
+           (enable-mirror port sheet)
+           (setf mirror (sheet-direct-mirror sheet))
+           (when (and require-renderer (null (mirror-renderer mirror)))
+             (format *test-output* "~&[SKIP] ~a: no renderer is available.~%" label)
+             (return-from test-pending-present nil))
+           (set-mirror-geometry port sheet (make-rectangle* 0 0 200 120))
+           (climi::update-mirror-geometry sheet)
+           (dispatch-repaint sheet +everywhere+)
+           (port-force-output port)
+           (sdl3-ping :synchronize 2)
+           ;; The test-sheet paints only rows 10..90, so these two points stay
+           ;; background white until we fill them.
+           (flet ((pixel (x y)
+                    (third (find-if (lambda (p)
+                                      (and (= (first p) x) (= (second p) y)))
+                                    (funcall reader mirror
+                                             `((,x . ,y)) :synchronize t))))
+                  (enqueue ()
+                    (etypecase mirror
+                      (sdl3.sw.mirror (%mirror-force-output mirror))
+                      (sdl3.hw.mirror (%hw-mirror-force-output mirror)))))
+             (let ((started (list nil))
+                   (release (list nil)))
+               (%tests-hold-loop started release)
+               (loop repeat 500 until (car started) do (sleep 0.01))
+               (unwind-protect
+                    (if (not (car started))
+                        (test-check
+                         (format nil "~a: the loop reaches the hold request" label)
+                         t nil)
+                        (progn
+                          (eikonal.clim.render::%fill-image
+                           mirror 20 95 40 115 +red+ +everywhere+)
+                          (let ((request-p (capture-mirror-frame mirror)))
+                            (test-check
+                             (format nil "~a: the first capture requests a present"
+                                     label)
+                             t request-p)
+                            (when request-p (enqueue)))
+                          (eikonal.clim.render::%fill-image
+                           mirror 120 95 140 115 +blue+ +everywhere+)
+                          (let ((request-p (capture-mirror-frame mirror)))
+                            (test-check
+                             (format nil "~a: a pending present absorbs new damage"
+                                     label)
+                             nil request-p)
+                            (when request-p (enqueue)))
+                          (test-check
+                           (format nil "~a: the pending request remains pending"
+                                   label)
+                           t (mirror-staging-present-pending mirror))))
+                 (setf (car release) t)))
+             (test-check (format nil "~a: the first region is presented" label)
+                         "FFFF0000" (pixel 30 105))
+             (test-check (format nil "~a: the second region is presented" label)
+                         "FF0000FF" (pixel 130 105))
+             (test-check (format nil "~a: the pending flag is cleared" label)
+                         nil (mirror-staging-present-pending mirror))))
+      (destroy-mirror port sheet))))
+
+;;; ---------------------------------------------------------------------------
 ;;; The frame image may be freed while a request which uploads the frame is
 ;;; still in the queue (i.e the mirror is being destroyed). The request is
 ;;; handled by the SDL3 loop, so an error signaled there aborts the loop and
@@ -1140,6 +1218,181 @@ the window has the requested size and return the observed dimensions."
           (ldb (byte 8 8) value)
           (ldb (byte 8 0) value))))
 
+(defun test-hidpi-scaling (port label &key (require-renderer nil))
+  "Exercise native image scaling and scale-change events on a 1x test display.
+
+The image pixel scale is forced for this mirror only, then the image is
+reallocated and painted.  This checks the geometry path without needing a 2x
+monitor; the data path itself is the same as on a real high-density window.
+The image is sampled directly, because the test display's window surface is
+still 1x and the presentation path would downscale it."
+  (let* ((sheet (make-instance 'comparison-sheet
+                               :region (make-rectangle* 0 0 200 120)))
+         (graft (find-graft :port port))
+         (old-override *sdl3-hidpi-scale-override*))
+    (unwind-protect
+         (let ((mirror nil))
+           (sheet-adopt-child graft sheet)
+           (enable-mirror port sheet)
+           (setf mirror (sheet-direct-mirror sheet))
+           (if (and require-renderer (null (mirror-renderer mirror)))
+               (format *test-output* "~&[SKIP] ~a: no renderer is available.~%" label)
+               (progn
+                 (set-mirror-geometry port sheet (make-rectangle* 0 0 200 120))
+                 (climi::update-mirror-geometry sheet)
+                 (sleep 0.05)
+                 (sdl3-ping :synchronize 2)
+                 ;; Make the mirror allocate a 2x frame and draw into it.
+                 (setf (sdl3-mirror-pixel-scale mirror) 2.0)
+                 (climi::update-mirror-geometry sheet)
+                 (dispatch-repaint sheet +everywhere+)
+                 (port-force-output port)
+                 (sleep 0.1)
+                 (sdl3-ping :synchronize 2)
+                 (eikonal.clim.render:with-image-locked (mirror)
+                   (let* ((image (eikonal.clim.render:image-mirror-image mirror))
+                          (array (eikonal.clim.extensions:pattern-array image)))
+                     (test-check (format nil "~a: HiDPI image width" label)
+                                 400 (pattern-width image))
+                     (test-check (format nil "~a: HiDPI image height" label)
+                                 240 (pattern-height image))
+                     (test-check (format nil "~a: mirror pixel scale" label)
+                                 2.0 (sdl3-mirror-pixel-scale mirror))
+                     (flet ((pixel (x y)
+                              (format nil "~8,'0x" (aref array y x))))
+                       (test-check (format nil "~a: red at 2x position" label)
+                                   "FFFF0000" (pixel 100 60))
+                       (test-check (format nil "~a: blue at 2x position" label)
+                                   "FF0000FF" (pixel 200 60))
+                       (test-check (format nil "~a: background at 2x position" label)
+                                   "FFFFFFFF" (pixel 10 10)))
+                     (let ((text-ink
+                             (loop for y from 168 below 240
+                                   sum (loop for x from 260 below 400
+                                             count (not (= (aref array y x)
+                                                           #xFFFFFFFF))))))
+                       (test-check (format nil "~a: text ink at 2x position" label)
+                                   t (plusp text-ink)))))
+                 ;; Now drive the same path through a real SDL window event.
+                 (setf (sdl3-mirror-pixel-scale mirror) 1.0)
+                 (climi::update-mirror-geometry sheet)
+                 (setf *sdl3-hidpi-scale-override* 2.0)
+                 (push-sdl-bare-event
+                  mirror :window-display-scale-changed
+                  (eikonal.clim.sdl3.bindings::get-event-code
+                   :window-display-scale-changed))
+                 (loop repeat 100
+                       do (sleep 0.02)
+                          (when (eikonal.clim.render:with-image-locked (mirror)
+                                  (let ((image (eikonal.clim.render:image-mirror-image mirror)))
+                                    (and image (= (pattern-width image) 400))))
+                            (return)))
+                 (sdl3-ping :synchronize 2)
+                 (test-check (format nil "~a: scale-change event updates the mirror" label)
+                             2.0 (sdl3-mirror-pixel-scale mirror))
+                 (test-check (format nil "~a: scale-change event resizes the image" label)
+                             400
+                             (eikonal.clim.render:with-image-locked (mirror)
+                               (let ((image (eikonal.clim.render:image-mirror-image mirror)))
+                                 (and image (pattern-width image)))))
+                 (test-check (format nil "~a: scale-change event repaints at 2x" label)
+                             "FFFF0000"
+                             (eikonal.clim.render:with-image-locked (mirror)
+                               (let* ((image (eikonal.clim.render:image-mirror-image mirror))
+                                      (array (eikonal.clim.extensions:pattern-array image)))
+                                 (format nil "~8,'0x" (aref array 60 100)))))
+                 ;; The pixel-size event shares the same pixel-scale refresh path.
+                 (setf *sdl3-hidpi-scale-override* 2.5)
+                 (push-sdl-bare-event
+                  mirror :window-pixel-size-changed
+                  (eikonal.clim.sdl3.bindings::get-event-code
+                   :window-pixel-size-changed))
+                 (loop repeat 100
+                       do (sleep 0.02)
+                          (when (eikonal.clim.render:with-image-locked (mirror)
+                                  (let ((image (eikonal.clim.render:image-mirror-image mirror)))
+                                    (and image (= (pattern-width image) 500))))
+                            (return)))
+                 (sdl3-ping :synchronize 2)
+                 (test-check (format nil "~a: pixel-size event updates the mirror" label)
+                             2.5 (sdl3-mirror-pixel-scale mirror))
+                 (test-check (format nil "~a: pixel-size event resizes the image" label)
+                             500
+                             (eikonal.clim.render:with-image-locked (mirror)
+                               (let ((image (eikonal.clim.render:image-mirror-image mirror)))
+                                 (and image (pattern-width image))))))))
+      (setf *sdl3-hidpi-scale-override* old-override)
+      (ignore-errors (destroy-mirror port sheet)))))
+
+(defclass text-metrics-sheet (comparison-sheet) ())
+
+(defmethod handle-repaint ((sheet text-metrics-sheet) region)
+  (declare (ignore region))
+  (let ((medium sheet))
+    (with-bounding-rectangle* (x1 y1 x2 y2) medium
+      (medium-clear-area medium x1 y1 x2 y2)
+      (draw-text* medium "Ag" 20 80
+                  :ink +black+
+                  :text-style (make-text-style :sans-serif :roman 16)))
+    (medium-finish-output sheet)))
+
+(defun test-hidpi-text (port label &key (require-renderer nil))
+  "Measure a glyph box at 1x and 2x to prove that the scaled font is used.
+
+If the image only used the normal glyph raster but was drawn at doubled
+coordinates, the text would have to be scaled by a transform and its pixel
+bounding box would not roughly double - the exact-size font path is what makes
+the frame native at 2x."
+  (let* ((sheet (make-instance 'text-metrics-sheet
+                               :region (make-rectangle* 0 0 200 120)))
+         (graft (find-graft :port port)))
+    (labels ((ink-bbox (mirror)
+               (eikonal.clim.render:with-image-locked (mirror)
+                 (let* ((image (eikonal.clim.render:image-mirror-image mirror))
+                        (array (eikonal.clim.extensions:pattern-array image))
+                        (minx nil) (miny nil) (maxx nil) (maxy nil))
+                   (dotimes (y (pattern-height image))
+                     (dotimes (x (pattern-width image))
+                       (unless (= (aref array y x) #xFFFFFFFF)
+                         (setf minx (if minx (min x minx) x)
+                               miny (if miny (min y miny) y)
+                               maxx (if maxx (max x maxx) x)
+                               maxy (if maxy (max y maxy) y)))))
+                   (values minx miny maxx maxy)))))
+      (unwind-protect
+           (let ((mirror nil))
+             (sheet-adopt-child graft sheet)
+             (enable-mirror port sheet)
+             (setf mirror (sheet-direct-mirror sheet))
+             (if (and require-renderer (null (mirror-renderer mirror)))
+                 (format *test-output* "~&[SKIP] ~a: no renderer is available.~%" label)
+                 (progn
+                   (set-mirror-geometry port sheet (make-rectangle* 0 0 200 120))
+                   (climi::update-mirror-geometry sheet)
+                   (sleep 0.05)
+                   (sdl3-ping :synchronize 2)
+                   (dispatch-repaint sheet +everywhere+)
+                   (port-force-output port)
+                   (sleep 0.1)
+                   (sdl3-ping :synchronize 2)
+                   (multiple-value-bind (x1 y1 x2 y2) (ink-bbox mirror)
+                     (let ((w1 (- x2 x1))
+                           (h1 (- y2 y1)))
+                       (setf (sdl3-mirror-pixel-scale mirror) 2.0)
+                       (climi::update-mirror-geometry sheet)
+                       (dispatch-repaint sheet +everywhere+)
+                       (port-force-output port)
+                       (sleep 0.1)
+                       (sdl3-ping :synchronize 2)
+                       (multiple-value-bind (sx1 sy1 sx2 sy2) (ink-bbox mirror)
+                         (let ((w2 (- sx2 sx1))
+                               (h2 (- sy2 sy1)))
+                           (test-check (format nil "~a: glyph width scales with the image" label)
+                                       t (and (plusp w1) (> w2 (* 1.5 w1))))
+                           (test-check (format nil "~a: glyph height scales with the image" label)
+                                       t (and (plusp h1) (> h2 (* 1.5 h1)))))))))))
+        (ignore-errors (destroy-mirror port sheet))))))
+
 (defun test-device-comparison (port label &key (reader #'%tests-surface-pixels))
   (let* ((sheet (make-instance 'comparison-sheet
                                :region (make-rectangle* 0 0 200 120)))
@@ -1219,9 +1472,12 @@ the window has the requested size and return the observed dimensions."
       (test-window-geometry soft-port "soft")
       (test-window-placement soft-port "soft")
       (test-force-output-without-image soft-port "soft")
+      (test-pending-present soft-port #'%tests-surface-pixels "soft")
       (test-scaled-frame soft-port "soft")
       (test-scaled-presentation soft-port "soft")
       (test-rendering soft-port #'%tests-surface-pixels "soft")
+      (test-hidpi-scaling soft-port "soft")
+      (test-hidpi-text soft-port "soft")
       (test-device-comparison soft-port "soft"))
     (with-test-port (hw-port '(:sdl3-hw))
       (format *test-output* "~2&=== Hardware renderer ===~%")
@@ -1231,6 +1487,10 @@ the window has the requested size and return the observed dimensions."
       (test-display-dpi hw-port "hard")
       (test-rendering hw-port #'%tests-renderer-pixels "hard"
                       :require-renderer t)
+      (test-pending-present hw-port #'%tests-renderer-pixels "hard"
+                            :require-renderer t)
+      (test-hidpi-scaling hw-port "hard" :require-renderer t)
+      (test-hidpi-text hw-port "hard" :require-renderer t)
       (let ((mirror (find-graft :port hw-port)))
         (declare (ignore mirror))
         (test-device-comparison hw-port "hard"

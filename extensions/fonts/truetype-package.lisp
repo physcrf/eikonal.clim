@@ -48,6 +48,7 @@
            #:font-glyph-info*
            #:font-glyph-outline
            #:font-generate-glyph
+           #:font-at-scale
            #:string-glyph-codes
            #:char-glyph-code
            #:glyph-code-char)

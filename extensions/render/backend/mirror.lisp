@@ -19,6 +19,17 @@
    (image-lock
     :initform (eikonal.clim.sys:make-lock "image"))))
 
+(defgeneric mirror-image-scale (mirror)
+  (:documentation
+   "The ratio between physical image pixels and logical sheet coordinates.
+
+The default is 1.0.  Backends which render natively at a device pixel ratio
+override this; image allocation, clipping and drawing then happen in physical
+pixels while the sheet keeps its logical coordinates.")
+  (:method (mirror)
+    (declare (ignore mirror))
+    1.0))
+
 (defmethod image-mirror-image ((sheet sheet))
   (when-let ((mirror (sheet-mirror sheet)))
     (image-mirror-image mirror)))
@@ -36,8 +47,9 @@
 (defun %set-image-region (mirror region)
   (let ((image (image-mirror-image mirror)))
     (with-bounding-rectangle* (:width w :height h) region
-      (setf w (ceiling w))
-      (setf h (ceiling h))
+      (let ((scale (or (mirror-image-scale mirror) 1.0)))
+        (setf w (ceiling (* w scale))
+              h (ceiling (* h scale))))
       (if (or (null image)
               (/= w (pattern-width image))
               (/= h (pattern-height image)))

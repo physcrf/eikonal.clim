@@ -266,6 +266,15 @@ and return a FREETYPE-FONT.  Cached on PORT by (PATH INDEX SIZE)."
                   (setf (gethash key (slot-value port 'freetype-font-cache)) font)
                   font))))))))
 
+(defmethod font-at-scale ((font freetype-font) scale)
+  (if (<= (float scale 1.0) 1.000001)
+      font
+      (ensure-freetype-font (font-port font)
+                            (freetype-font-path font)
+                            (* (float (font-size font) 1.0) scale)
+                            :index (freetype-font-index font)
+                            :fallback (font-fallback-sources font))))
+
 ;;; ---------------------------------------------------------------------------
 ;;; Glyph rendering
 ;;; ---------------------------------------------------------------------------
