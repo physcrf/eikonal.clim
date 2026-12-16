@@ -189,6 +189,13 @@ character (with shift applied, i.e #\> for Shift+Period) or a gesture on
   (with-sdl3-window (mirror port) window-id
     (let ((sheet (sdl3-resource-clim-object mirror))
           (pointer (port-pointer port)))
+      ;; SDLK_UNKNOWN (0) is not a gesture.  An X11 keycode missing from the
+      ;; keymap (for example a stuck KEY_UNKNOWN key) arrives as a key-down
+      ;; with scancode and key both 0, and auto-repeats without a repeat flag.
+      ;; Letting it through makes the command loop report "<unknown> is not
+      ;; bound" for every repeat, so drop it before it becomes a CLIM event.
+      (when (zerop key-code)
+        (return-from process-keyboard-event nil))
       (multiple-value-bind (x y)
           (climi::sheet-pointer-position sheet pointer)
         (multiple-value-bind (mod-state key-name)

@@ -1055,7 +1055,20 @@ the window has the requested size and return the observed dimensions."
                (test-check (format nil "~a: the modifier state is reported" label)
                            '(0 0)
                            (list (and typed (climi::event-modifier-state typed))
-                                 (and released (climi::event-modifier-state released)))))))
+                                 (and released (climi::event-modifier-state released))))))
+           ;; An X11 keycode missing from the keymap is delivered by SDL3 as
+           ;; key-down with scancode and key 0.  It is not a gesture; letting
+           ;; it through makes the command loop report "<unknown> is not
+           ;; bound" on every auto-repeat of a stuck key.
+           (push-sdl-key-event mirror :key-down 0 0 0)
+           (push-sdl-key-event mirror :key-up 0 0 0)
+           (sleep 0.2)
+           (test-check (format nil "~a: a key without a keycode is ignored"
+                               label)
+                       nil
+                       (find :unknown
+                             (sheet-events-received sheet :class 'keyboard-event)
+                             :key #'keyboard-event-key-name)))
       (destroy-mirror port sheet))))
 
 ;;; The text input is not the only source of the characters, but for the keys
