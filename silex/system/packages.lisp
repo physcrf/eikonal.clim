@@ -888,6 +888,8 @@
    #:item-list-output-record            ;protocol class
    #:item-list-output-record-p          ;predicate
    #:key-press-event                    ;class
+   #:key-press-event-auto-repeat-p      ;accessor (CM4.4)
+   #:key-press-event-repeat-count       ;accessor (CM4.4)
    #:key-release-event                  ;class
    #:keyboard-event                     ;class
    #:keyboard-event-character           ;generic function

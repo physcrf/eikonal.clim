@@ -182,7 +182,16 @@
             (keyboard-event-character event))))
 
 (define-event-class key-press-event (keyboard-event)
-  ())
+  ((repeat-count :initarg :repeat-count :initform 1
+                 :accessor key-press-event-repeat-count
+                 :documentation "同一键连续按键的次数；repeat keydown 在队列里合并。")
+   (auto-repeat-p :initarg :auto-repeat-p :initform nil
+                  :reader key-press-event-auto-repeat-p
+                  :documentation "T 表示这个事件只来自自动重复，没有原始 keydown。"))
+  (:documentation
+   "A key press.  SDL auto-repeat events are coalesced in the event queue:
+REPEAT-COUNT is the total number of presses represented by the event and
+AUTO-REPEAT-P tells whether it contains no initial (non-repeat) keydown."))
 
 (define-event-class key-release-event (keyboard-event)
   ())

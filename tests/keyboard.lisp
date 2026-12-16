@@ -199,3 +199,39 @@
       ;; Meta+Shift+. carries #\>, so the shift is already in the character.
       (is (string= "M->" (eikonal.clim:single-key-description
                           (event :|.| #\> (logior meta shift))))))))
+
+(test keyboard.repeat-coalescing
+  (flet ((event (class &rest args)
+           (apply #'make-instance class
+                  :sheet nil :x 0 :y 0
+                  :key-name :down :modifier-state 0
+                  args))
+         (queue ()
+           (make-instance 'eikonal.clim.internals::simple-queue))
+         (presses (queue)
+           (remove-if-not (lambda (event)
+                            (typep event 'eikonal.clim:key-press-event))
+                          (eikonal.clim:queue-head queue))))
+    (let ((queue (queue)))
+      (eikonal.clim.internals::queue-append
+       queue (event 'eikonal.clim:key-press-event :auto-repeat-p t))
+      (eikonal.clim.internals::queue-append
+       queue (event 'eikonal.clim:key-press-event :auto-repeat-p t))
+      (let ((press (first (presses queue))))
+        (is (= 1 (length (presses queue))))
+        (is (= 2 (eikonal.clim:key-press-event-repeat-count press)))
+        (is (eq t (eikonal.clim:key-press-event-auto-repeat-p press))))
+      (eikonal.clim.internals::queue-append
+       queue (event 'eikonal.clim:key-release-event))
+      (is (null (presses queue))))
+    (let ((queue (queue)))
+      (eikonal.clim.internals::queue-append
+       queue (event 'eikonal.clim:key-press-event :auto-repeat-p nil))
+      (eikonal.clim.internals::queue-append
+       queue (event 'eikonal.clim:key-press-event :auto-repeat-p t))
+      (eikonal.clim.internals::queue-append
+       queue (event 'eikonal.clim:key-release-event))
+      (let ((press (first (presses queue))))
+        (is (= 1 (length (presses queue))))
+        (is (= 1 (eikonal.clim:key-press-event-repeat-count press)))
+        (is (null (eikonal.clim:key-press-event-auto-repeat-p press)))))))

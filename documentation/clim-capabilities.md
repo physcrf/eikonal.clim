@@ -1,6 +1,6 @@
 # CLIM 设备能力矩阵（CD1）
 
-> 状态：current（2026-11-27 完成）。记录 `eikonal.clim` 当前**已有**的设备能力、
+> 状态：current（2026-11-27 完成；SDL3 测试与默认切换 2026-12-16）。记录 `eikonal.clim` 当前**已有**的设备能力、
 > 缺口与对应的测试。CD1 的 WP1–WP8 已合并（`ca6f264`），后续修复见 `ebe5dc5`。
 > 目标、工作包与最终结果见
 > [archive/CD1](../../eikonal/documentation/archive/2026-11-archive-batch5.tar.gz)。
@@ -39,7 +39,7 @@ A/R/G/B 依次在高到低 8 位；背景是不透明白。
 | 文字：缩放 | ✅（WP1，`transform-glyphs t`） | 1.5× 下 bbox 宽度 17→26、墨量 122→357 |
 | 文字：剪切（medium matrix） | ✅（WP1） | `:transform-glyphs t` 时把 medium 矩阵合成进字形变换，再按 `(font, code, direction, matrix)` 缓存逐字变换后的 alpha mask；3pt 剪切下墨盒变宽（宽 10→13） |
 | 文字：性能 | ✅（WP1） | 800×600 离屏、300 次 “Ag”：平移 0.67ms/次、旋转 0.08ms/次、1.5× 缩放 0.023ms/次（远低于 ≤1.5× 预算） |
-| 窗口帧与离屏设备一致 | ✅（SDL2 测试 `test-device-comparison`） | 同一场景画在 SDL2 软/硬渲染窗口与 raster 设备上，104 个采样点逐点比较：soft 与 hard 均 mean diff 0.00、104/104 在容差内 |
+| 窗口帧与离屏设备一致 | ✅（SDL2/SDL3 测试 `test-device-comparison`） | 同一场景画在 SDL2/SDL3 软/硬渲染窗口与 raster 设备上，104 个采样点逐点比较：soft 与 hard 均 mean diff 0.00、104/104 在容差内 |
 | 1×/2× 设备一致性 | ✅（测试 `device.scale-1x-2x`） | 同一场景在 1× 与 2× 设备上渲染后，逐像素（2×2 块平均）平均差 7.04/255、大差异像素 5.05%；文字/虚线 AA 分辨率不同，容差 mean<10、big<8% |
 | 图片 pattern 的旋转/剪切 | ❌ 仍缺 | 20×20 图片 sheared 后 bbox 仍 20×27；文字不再依赖它（WP1 走字形 mask），导出层若要变换任意图片需另补仿射采样 |
 | 离屏尺寸/缩放 | ✅ | 同一矩形 1×/2× 渲染，bbox/墨量按 4× |
@@ -94,8 +94,9 @@ WP1 之前文字矩阵还缺一步：`medium-draw-text* :around ((medium transfo
 （物理像素、可 `setf`）、`device-end`（快照 + 拆端口）都可用。透明底用
 `+transparent-ink+`。`with-output-to-drawing-stream` 仍保留为一次性入口。
 
-窗口对比已完成：SDL2 测试 `test-device-comparison` 把同一场景画在 soft/hw
-窗口与 raster 设备上，104 个采样点 mean diff 0.00；1×/2× 一致性见
+窗口对比已完成：SDL2/SDL3 测试 `test-device-comparison` 把同一场景画在 soft/hw
+窗口与 raster 设备上，104 个采样点 mean diff 0.00；SDL3 后端的同一测试
+也通过（2026-12-16，139/139，offscreen/X11/Wayland）。1×/2× 一致性见
 `device.scale-1x-2x`（mean 7.04/255，AA 容差内）。设备目前不带窗口后端的录制。
 
 ### 2.3 设备协议（WP6）
@@ -158,9 +159,12 @@ medium/clip/port 直接相邻。
 
 ## 3. 测试
 
-- 现有：`eikonal.clim/test` 2216/2216（含 CG6 五个用例）、`eikonal.clim.raster-image/test` 81/81、
+- 现有：`eikonal.clim/test` 2236/2236（含 CG6 五个用例）、`eikonal.clim.raster-image/test` 81/81、
   `eikonal.clim.sdl2/test` 139/139（offscreen），全部 0 失败；两个已知红已在
   WP8 修掉（见 HX1 之后的提交）。
+- SDL3 新增（2026-12-16）：`eikonal.clim.sdl3.ffi/test` 44/44、
+  `eikonal.clim.sdl3/test` 139/139（offscreen/X11/Wayland），全部 0 失败；
+  SDL3 是默认后端，SDL2 保留为显式回退。
 - 手动审计：`eikonal/dev/probes/check-clim-capabilities.lisp`（20 项，0 失败）
   覆盖离屏设备、dash/cap/join、嵌套裁剪、1×/2×、旋转/缩放/剪切文字；图片
   pattern 的仿射仍缺（§2.1），没有 golden。

@@ -1,0 +1,71 @@
+(in-package #:eikonal.clim.tests)
+
+(def-suite* :eikonal.clim.image
+  :in :eikonal.clim)
+
+(defun image-test-copy-2d (array height width)
+  (let ((copy (make-array (list height width) :element-type '(unsigned-byte 32))))
+    (dotimes (y height)
+      (dotimes (x width)
+        (setf (aref copy y x) (aref array y x))))
+    copy))
+
+(defun image-test-fill (array height width &optional offset)
+  (dotimes (y height)
+    (dotimes (x width)
+      (setf (aref array y x)
+            (logior (ash (+ y (or offset 1)) 16)
+                    (+ x (or offset 1)))))))
+
+(defun image-test-ref-copy (source target sx sy dx dy width height)
+  (let ((snapshot (make-array (list height width)
+                              :element-type '(unsigned-byte 32))))
+    (dotimes (y height)
+      (dotimes (x width)
+        (setf (aref snapshot y x) (aref source (+ sy y) (+ sx x)))))
+    (dotimes (y height)
+      (dotimes (x width)
+        (setf (aref target (+ dy y) (+ dx x))
+              (aref snapshot y x))))))
+
+(test copy-image.overlap-directions
+  (dolist (case '((0 0 3 0 5 5)
+                  (3 0 0 0 5 5)
+                  (0 0 0 3 5 5)
+                  (0 3 0 0 5 5)
+                  (4 4 1 1 5 5)
+                  (1 1 4 4 5 5)
+                  (2 3 2 0 5 6)
+                  (2 3 2 6 5 3)
+                  (2 3 4 3 5 6)
+                  (6 2 2 4 5 6)))
+    (destructuring-bind (sx sy dx dy width height) case
+      (let* ((image (eikonal.clim.render:make-image 13 11))
+             (array (eikonal.clim.internals::pattern-array image))
+             (expected nil))
+        (image-test-fill array 11 13 1)
+        (setf expected (image-test-copy-2d array 11 13))
+        (image-test-ref-copy array expected sx sy dx dy width height)
+        (eikonal.clim.render:copy-image
+         image sx sy width height image dx dy)
+        (is (equalp array expected)
+            "same-array copy ~s" case)))))
+
+(test copy-image.separate-images
+  (dolist (case '((0 0 0 0 5 5)
+                  (3 3 4 1 5 5)
+                  (1 6 5 0 5 5)))
+    (destructuring-bind (sx sy dx dy width height) case
+      (let* ((src-image (eikonal.clim.render:make-image 13 11))
+             (dst-image (eikonal.clim.render:make-image 13 11))
+             (src (eikonal.clim.internals::pattern-array src-image))
+             (dst (eikonal.clim.internals::pattern-array dst-image))
+             (expected nil))
+        (image-test-fill src 11 13 1)
+        (image-test-fill dst 11 13 100)
+        (setf expected (image-test-copy-2d dst 11 13))
+        (image-test-ref-copy src expected sx sy dx dy width height)
+        (eikonal.clim.render:copy-image
+         src-image sx sy width height dst-image dx dy)
+        (is (equalp dst expected)
+            "separate-image copy ~s" case)))))

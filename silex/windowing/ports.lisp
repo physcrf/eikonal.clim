@@ -16,11 +16,11 @@
 
 (defvar *default-server-path* nil)
 
-;;; This fork ships the SDL2 backend only, so the software renderer is the
-;;; default. NULL is in the list mostly to document its existence; it is not a
-;;; complete backend, so it is the last resort.
+;;; SDL3 is the default backend; SDL2 is still available when explicitly
+;;; requested. NULL is in the list mostly to document its existence; it is not
+;;; a complete backend, so it is the last resort.
 (defparameter *server-path-search-order*
-  (list :sdl2
+  (list :sdl3
         :null))
 
 (defmethod find-port-type ((port symbol))

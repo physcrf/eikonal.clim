@@ -292,6 +292,40 @@ use condition-variables nor locks."))
                            (setf (cdr xs) (fun (cdr xs)))
                            xs))))
            (setf (queue-head queue) (fun (queue-head queue))))))
+      ;;
+      ;; Key repeat coalescing (CM4.4).  A repeat keydown increments the
+      ;; pending event's REPEAT-COUNT instead of growing the queue; keyup
+      ;; clears repeat-only events and trims an initial press back to one.
+      ;;
+      (key-press-event
+       (let ((existing
+               (and (key-press-event-auto-repeat-p item)
+                    (find-if
+                     (lambda (event)
+                       (and (typep event 'key-press-event)
+                            (eql (keyboard-event-key-name event)
+                                 (keyboard-event-key-name item))
+                            (eql (event-modifier-state event)
+                                 (event-modifier-state item))))
+                     (reverse (queue-head queue))))))
+         (if existing
+             (incf (key-press-event-repeat-count existing))
+             (%queue-push-tail queue item))))
+      (key-release-event
+       (let ((kept '()))
+         (dolist (event (queue-head queue))
+           (if (and (typep event 'key-press-event)
+                    (eql (keyboard-event-key-name event)
+                         (keyboard-event-key-name item))
+                    (eql (event-modifier-state event)
+                         (event-modifier-state item)))
+               (unless (key-press-event-auto-repeat-p event)
+                 (setf (key-press-event-repeat-count event) 1)
+                 (push event kept))
+               (push event kept)))
+         (setf (queue-head queue) (nreverse kept)
+               (queue-tail queue) (last kept)))
+       (%queue-push-tail queue item))
       ;; Regular events are just appended:
       (otherwise
        (%queue-push-tail queue item)))))

@@ -180,22 +180,6 @@ character (with shift applied, i.e #\> for Shift+Period) or a gesture on
       (and (not (key-produces-text-p key-code mod-state))
            (eikonal.clim.internals::find-keysym-character key-name mod-state))))
 
-(defun queued-key-press-p (sheet key-name modifier-state)
-  "TRUE when SHEET's queue already has a key-press for the same key/modifiers.
-
-Used to drop SDL's auto-repeat key-down events while an earlier repeat for the
-same key is still waiting to be consumed.  Without this, a slow frame thread
-(or any long command) accumulates a burst of repeats; after the user releases
-the key the queued moves keep running and the caret visibly coasts.  Key
-releases are deliberately not counted: they never move anything."
-  (let ((queue (ignore-errors (eikonal.clim:sheet-event-queue sheet))))
-    (and queue
-         (find-if (lambda (event)
-                    (and (typep event 'key-press-event)
-                         (eql (keyboard-event-key-name event) key-name)
-                         (eql (eikonal.clim:event-modifier-state event) modifier-state)))
-                  (ignore-errors (eikonal.clim:queue-head queue))))))
-
 (defun process-keyboard-event (window-id keysym class &key repeat)
   (with-sdl2-window (mirror port) window-id
     (let ((sheet (sdl2-resource-clim-object mirror))
@@ -207,31 +191,38 @@ releases are deliberately not counted: they never move anything."
           (climi::sheet-pointer-position sheet pointer)
         (multiple-value-bind (mod-state key-name)
             (sdl2.key-to-clim-key scancode key-code modifier)
-          (unless (and repeat
-                       (eq class 'key-press-event)
-                       (queued-key-press-p sheet key-name mod-state))
-            (make-instance class
-                           :sheet sheet :x x :y y
-                           :modifier-state mod-state
-                           ;; :scan-code scancode
-                           ;; :scan-name scanname
-                           :key-code key-code
-                           :key-name key-name
-                           ;; The character is reported by the text input event,
-                           ;; except for the editing keys above.  Passing NIL for
-                           ;; the others inhibits the fallback translation in the
-                           ;; class KEYBOARD-EVENT, so that the text is not
-                           ;; inserted twice.
-                           ;; For printable keys with a command modifier no
-                           ;; :TEXTINPUT event is produced, so the key event is
-                           ;; the only one the application sees.  Supply the
-                           ;; character the key would produce (including the
-                           ;; shifts: #\> for M-S-Dot), otherwise a gesture on
-                           ;; (#\> :meta) can never match and M+Shift+. looks
-                           ;; like M-. (user 2026-10-26).
-                           :key-character
-                           (keyboard-event-character-from-key
-                            key-code key-name mod-state))))))))
+          ;; Repeat keydowns stay in the stream: QUEUE-APPEND coalesces them
+          ;; into one key-press-event with REPEAT-COUNT, and keyup clears or
+          ;; trims the pending repeats.  Dropping them here lost movement
+          ;; steps whenever the frame thread was busy (CM4.4).
+          (let ((initargs
+                  (list :sheet sheet :x x :y y
+                        :modifier-state mod-state
+                        ;; :scan-code scancode
+                        ;; :scan-name scanname
+                        :key-code key-code
+                        :key-name key-name
+                        ;; The character is reported by the text input event,
+                        ;; except for the editing keys above.  Passing NIL for
+                        ;; the others inhibits the fallback translation in the
+                        ;; class KEYBOARD-EVENT, so that the text is not
+                        ;; inserted twice.
+                        ;; For printable keys with a command modifier no
+                        ;; :TEXTINPUT event is produced, so the key event is
+                        ;; the only one the application sees.  Supply the
+                        ;; character the key would produce (including the
+                        ;; shifts: #\> for M-S-Dot), otherwise a gesture on
+                        ;; (#\> :meta) can never match and M+Shift+. looks
+                        ;; like M-. (user 2026-10-26).
+                        :key-character
+                        (keyboard-event-character-from-key
+                         key-code key-name mod-state))))
+            (when (eq class 'key-press-event)
+              (setf initargs
+                    (list* :repeat-count 1
+                           :auto-repeat-p (and repeat t)
+                           initargs)))
+            (apply #'make-instance class initargs)))))))
 
 (define-sdl2-handler (ev :keydown) (window-id keysym repeat)
   (let ((key-code (plus-c:c-ref keysym eikonal.sdl2.ffi:sdl-keysym :sym))

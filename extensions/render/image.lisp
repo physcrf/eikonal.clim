@@ -40,6 +40,45 @@
   (define-copy-image %copy-image nil)
   (define-copy-image %copy-image* t))
 
+#+sbcl
+(defun %copy-image-rows-same-array (array sx sy dx dy width height)
+  "Copy a same-array region row-wise with REPLACE (memmove overlap semantics).
+
+The pixel loops in %COPY-IMAGE/%COPY-IMAGE* stay as the portable fallback.
+Within one row, SBCL's REPLACE moves overlapping ranges in the correct
+direction, matching the old BACKWARD/FORWARD x-loop choice."
+  (declare (type argb-pixel-array array)
+           (type fixnum sx sy dx dy width height))
+  (let ((storage (sb-ext:array-storage-vector array))
+        (array-width (array-dimension array 1)))
+    (declare (type fixnum array-width))
+    (cond
+      ((and (= sx dx) (= sy dy))
+       nil)
+      ((= sy dy)
+       (dotimes (i height)
+         (let ((row (* (+ sy i) array-width)))
+           (replace storage storage
+                    :start1 (+ row dx) :end1 (+ row dx width)
+                    :start2 (+ row sx) :end2 (+ row sx width)))))
+      ((> dy sy)
+       ;; Moving down: copy bottom rows first.
+       (loop for i fixnum from (1- height) downto 0
+             do (let* ((src-row (* (+ sy i) array-width))
+                       (dst-row (* (+ dy i) array-width)))
+                  (replace storage storage
+                           :start1 (+ dst-row dx) :end1 (+ dst-row dx width)
+                           :start2 (+ src-row sx) :end2 (+ src-row sx width)))))
+      (t
+       ;; Moving up: copy top rows first.
+       (dotimes (i height)
+         (let* ((src-row (* (+ sy i) array-width))
+                (dst-row (* (+ dy i) array-width)))
+           (replace storage storage
+                    :start1 (+ dst-row dx) :end1 (+ dst-row dx width)
+                    :start2 (+ src-row sx) :end2 (+ src-row sx width))))))
+    (values)))
+
 ;;; XXX: We should unify it with COPY-AREA and MEDIUM-COPY-AREA. That means that
 ;;; raster images should be mediums on their own rights (aren't they?).
 (defun copy-image (src-image sx sy width height dst-image dx dy
@@ -55,6 +94,11 @@
   "Copy SRC-IMAGE to DST-IMAGE region-wise. Both may be the same image."
   (unless (%check-coords src-array dst-array sx sy dx dy width height)
     (return-from copy-image +nowhere+))
+  #+sbcl
+  (when (eq src-array dst-array)
+    (%copy-image-rows-same-array src-array sx sy dx dy width height)
+    (return-from copy-image
+      (make-rectangle* dx dy (+ dx width) (+ dy height))))
   (let ((max-x (+ dx width))
         (max-y (+ dy height)))
     (declare (fixnum max-x max-y))

@@ -63,7 +63,7 @@
 CLIM (Common Lisp Interface Manager) is an advanced graphical user
 interface management system."
   :depends-on ("eikonal.clim.core"
-               "eikonal.clim.sdl2")
+               "eikonal.clim.sdl3")
   :in-order-to ((test-op (test-op "eikonal.clim/test"))))
 
 (defsystem "eikonal.clim/extensions"
@@ -103,7 +103,8 @@ interface management system."
                              (:module "drawing"
                               :depends-on ("package")
                               :components ((:file "medium")
-                                           (:file "design")))
+                                           (:file "design")
+                                           (:file "image")))
                              (:module "extended-streams"
                               :depends-on ("package")
                               :components ((:file "stream-input")

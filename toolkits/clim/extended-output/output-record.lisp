@@ -337,14 +337,26 @@ the associated sheet can be determined."
 
 (defmethod* (setf output-record-position)
     :around (nx ny (record basic-output-record))
-  (with-bounding-rectangle* (min-x min-y max-x max-y) record
-    (call-next-method)
-    (when-let ((parent (output-record-parent record)))
-      (unless (and (typep parent 'compound-output-record)
-                   (slot-value parent 'in-moving-p)) ; XXX
-        (recompute-extent-for-changed-child parent record
-                                            min-x min-y max-x max-y)))
-    (values nx ny)))
+  (let ((parent (output-record-parent record)))
+    ;; A bulk move of a compound sets IN-MOVING-P on the parent.  Descendants
+    ;; still need their coordinates shifted, but the old bounding box is only
+    ;; used to tell the parent what changed; when the parent is moving (or the
+    ;; record has no parent) nobody consumes it.  Skip that read on the recursive
+    ;; path -- it was a large part of the CL2.1 scroll profile.
+    (if (or (null parent)
+            (and (typep parent 'compound-output-record)
+                 (slot-value parent 'in-moving-p)))
+        (progn
+          (call-next-method)
+          (values nx ny))
+        (with-bounding-rectangle* (min-x min-y max-x max-y) record
+          (call-next-method)
+          (when-let ((parent (output-record-parent record)))
+            (unless (and (typep parent 'compound-output-record)
+                         (slot-value parent 'in-moving-p)) ; XXX
+              (recompute-extent-for-changed-child parent record
+                                                  min-x min-y max-x max-y)))
+          (values nx ny)))))
 
 (defmethod output-record-start-cursor-position ((record basic-output-record))
   (values nil nil))
@@ -2658,5 +2670,3 @@ REGION-PREDICATES.LISP."
               (multiple-value-bind (px py)
                   (position-from-line-index stream record 1)
                 (draw-line* stream x y px py :line-thickness 2)))))))))
-
-
