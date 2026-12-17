@@ -1,3 +1,3 @@
-ESA 框架的代码按子系统放在本目录下（frame、minibuffer、command-processing …），
-每个子系统有自己的 `.asd`。上游文档未随代码收进本仓；当前架构与用法见
-../documentation/architecture.md 与 ../documentation/extending.md。
+ESA 代码按子系统放在本目录，由 `eikonal.clim.esa` 加载（`eikonal.clim.esa/tests` 为
+测试）；上游手册见 ../documentation/esa/，eikonal 侧架构见
+../../eikonal/documentation/architecture.md 与 ../../eikonal/documentation/extending.md。
