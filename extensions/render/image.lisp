@@ -145,8 +145,13 @@ direction, matching the old BACKWARD/FORWARD x-loop choice."
     (return-from blend-image nil))
   (let ((max-x (+ dx width))
         (max-y (+ dy height)))
-    (cond ((eq src-array dst-array)
+    (cond ((not (eq src-array dst-array))
+           ;; Different arrays never overwrite the source while blending, so
+           ;; the forward loop is always safe.  The old (T NIL) branch made a
+           ;; separate-array blend at equal sx/sy/dx/dy a silent no-op.
            #1=(%blend-image src-array dst-array sx sy dx dy max-x max-y))
+          ((eq src-array dst-array)
+           #1#)
           ((> sy dy) #1#)
           ((< sy dy) #2=(%blend-image* src-array dst-array sx sy dx dy max-x max-y))
           ((> sx dx) #1#)

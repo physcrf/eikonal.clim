@@ -114,6 +114,94 @@
                                    (medium-ink medium))
                  (medium-device-region medium))))
 
+(defun %image-pattern-clip-rect (clip x1 y1 x2 y2)
+  "The integer pixel rectangle of [X1,X2)x[Y1,Y2) inside device CLIP.
+
+For a rectangular clip this uses the same integer containment as the
+per-pixel path: a pixel at integer X is inside when clip-x1 <= X < clip-x2.
+Returns NIL when CLIP could cut the rectangle in a shape this fast path
+cannot express row-wise."
+  (cond
+    ((eq clip +everywhere+)
+     (values x1 y1 x2 y2))
+    ((typep clip 'eikonal.clim:rectangle)
+     (multiple-value-bind (cx1 cy1 cx2 cy2)
+         (bounding-rectangle* clip)
+       (values (max x1 (ceiling cx1))
+               (max y1 (ceiling cy1))
+               (min x2 (ceiling cx2))
+               (min y2 (ceiling cy2)))))
+    ((region-contains-region-p clip (make-rectangle* x1 y1 x2 y2))
+     (values x1 y1 x2 y2))
+    (t
+     (values nil nil nil nil))))
+
+(defun %image-array-region-opaque-p (array sx sy width height)
+  (declare (type argb-pixel-array array)
+           (type fixnum sx sy width height)
+           (optimize (speed 3) (safety 0)))
+  (loop for y fixnum from sy below (+ sy height)
+        do (loop for x fixnum from sx below (+ sx width)
+                 do (unless (= (logand (aref array y x) #xff000000)
+                               #xff000000)
+                      (return-from %image-array-region-opaque-p nil))))
+  t)
+
+(defun %medium-draw-image-pattern (medium pattern x y)
+  "Fast path for a plain IMAGE-PATTERN at an integrally rounded destination.
+
+Return true when the draw was handled (including a completely clipped
+rectangle); return NIL to let MEDIUM-DRAW-PATTERN* take the generic path for
+transformed patterns, non-identity sheet transformations, rotated patterns or
+non-rectangular clips."
+  (when (and (medium-drawable medium)
+             (typep pattern 'clime:image-pattern)
+             (identity-transformation-p (medium-transformation medium))
+             (identity-transformation-p (medium-native-transformation medium))
+             (identity-transformation-p (medium-device-transformation medium)))
+    (let* ((source (climi::pattern-array pattern))
+           (width (array-dimension source 1))
+           (height (array-dimension source 0))
+           (dx (floor (+ x 0.5)))
+           (dy (floor (+ y 0.5)))
+           (x1 dx) (y1 dy) (x2 (+ dx width)) (y2 (+ dy height)))
+      (when (and (plusp width) (plusp height))
+        (multiple-value-bind (cx1 cy1 cx2 cy2)
+            (%image-pattern-clip-rect (medium-device-region medium)
+                                       x1 y1 x2 y2)
+          (if (or (null cx1) (null cy1) (null cx2) (null cy2))
+              ;; A non-rectangular clip (or one that is not known to contain
+              ;; the whole rectangle) cannot be honoured row-wise here.
+              nil
+              (progn
+                (when (and (< cx1 cx2) (< cy1 cy2))
+                  (let ((mirror (medium-drawable medium)))
+                    (with-image-locked (mirror)
+                      (let ((image (image-mirror-image mirror)))
+                        (when image
+                          (let* ((target (climi::pattern-array image))
+                                 (target-width (array-dimension target 1))
+                                 (target-height (array-dimension target 0))
+                                 (cx1 (max cx1 0))
+                                 (cy1 (max cy1 0))
+                                 (cx2 (min cx2 target-width))
+                                 (cy2 (min cy2 target-height)))
+                            (when (and (< cx1 cx2) (< cy1 cy2))
+                              (let* ((sx (- cx1 x1))
+                                     (sy (- cy1 y1))
+                                     (width (- cx2 cx1))
+                                     (height (- cy2 cy1))
+                                     (region
+                                       (if (%image-array-region-opaque-p
+                                            source sx sy width height)
+                                           (copy-image pattern sx sy width height
+                                                       image cx1 cy1)
+                                           (blend-image pattern sx sy width height
+                                                        image cx1 cy1))))
+                                (when region
+                                  (%notify-image-updated mirror region))))))))))
+                t)))))))
+
 ;;; standard medium protocol
 
 (defmethod medium-clear-area ((medium render-medium-mixin) x1 y1 x2 y2)
@@ -145,6 +233,20 @@
                                        (line-to path x1 y2)
                                        (close-path path)
                                        (list path))))))
+
+(defmethod eikonal.clim.internals::medium-draw-pattern*
+    ((medium render-medium-mixin) pattern x y)
+  "Draw a plain image-pattern by blending its pixels directly.
+
+The generic basic-medium method wraps the pattern in a translation and
+fills a rectangle through the per-pixel design-ink dispatcher even when the
+renderer could copy/blend the RGBA array directly.  Screen-sized images
+(the 954x658 Figure 4) spent hundreds of milliseconds there.  This primary
+method handles the common untransformed case: opaque regions use COPY-IMAGE,
+translucent regions use BLEND-IMAGE, preserving alpha compositing and the
+device clip; every other pattern goes through CALL-NEXT-METHOD."
+  (unless (%medium-draw-image-pattern medium pattern x y)
+    (call-next-method)))
 
 (defmethod medium-draw-polygon* ((medium render-medium-mixin) coord-seq closed filled)
   (let ((x (elt coord-seq 0))
