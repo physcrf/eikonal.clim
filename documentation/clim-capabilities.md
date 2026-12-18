@@ -75,6 +75,10 @@ DejaVu 时形状与无回退相同。
 Noto Sans CJK SC → Noto Sans Symbols2 → Symbola → emoji（emoji 只追加）。旧单变量
 仍是链首别名；探针 `../../eikonal/dev/probes/check-font-fallback.lisp`。
 
+回退链会跳过 `zpb-ttf` 打不开的 OpenType 集合（`.ttc`/`.otc`），把这类文件留给
+FreeType 一侧按 face index 处理；`zpb-ttf` 打开失败时关闭自己打开的流，避免缺字形
+重试时泄漏文件描述符。
+
 ### 2.5 投影运行时（CG6）
 
 与 medium/clip/port 相邻的 pane 重画/装饰/命中运行时：

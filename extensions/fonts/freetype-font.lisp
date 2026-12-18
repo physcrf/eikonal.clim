@@ -625,7 +625,16 @@ Sources that zpb-ttf cannot open (CFF/collections) are skipped."
                                          *truetype-fallback-font-pathnames*)))
                        :test #'equal)
         for path = (%fallback-source-path source)
-        when (probe-file path)
+        when (and (probe-file path)
+                  ;; ZPB-TTF cannot open OpenType collections (.ttc/.otc): it opens
+                  ;; the file first and then signals "PostScript outlines not
+                  ;; supported".  Retrying one per missing glyph leaked one file
+                  ;; descriptor per attempt (2026-12-17: a 3277-message chat
+                  ;; transcript hit the 1024 fd limit halfway through layout).
+                  ;; Collections are handled by the FreeType half of the chain,
+                  ;; which opens (PATH . INDEX) with the right face.
+                  (not (member (pathname-type (pathname path)) '("ttc" "otc")
+                               :test #'string-equal)))
           collect (or (ignore-errors
                         (ensure-truetype-font port path path size))
                       nil)))

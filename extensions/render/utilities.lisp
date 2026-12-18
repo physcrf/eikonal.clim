@@ -229,12 +229,36 @@ top-left. Useful when we iterate over the same array and mutate its state."
              (clampf y1 b max-y)
              (clampf x2 0 c)
              (clampf y2 0 d))))
-       (when (region-contains-region-p clipping-region (make-rectangle* x1 y1 x2 y2))
-         (setf clipping-region nil))
+       ;; **先按裁剪区的包围盒把循环边界收窄**：只按 CLIP 逐像素判断时，
+       ;; 一张 900×750 的图即使只露出 45px 也仍会遍历整张图、每个像素调一次
+       ;; REGION-CONTAINS-POSITION-P（滚动卡顿的头号成本）。包围盒是裁剪区的
+       ;; 超集，收窄边界永远安全；之后若整个循环矩形都被裁剪区包含，下面的
+       ;; containment 检查会把 per-pixel 判断关掉。
+       (when (and clipping-region
+                  (not (eq clipping-region +everywhere+))
+                  (not (region-equal clipping-region +nowhere+)))
+         (multiple-value-bind (cx1 cy1 cx2 cy2)
+             (bounding-rectangle* clipping-region)
+           (setf x1 (max x1 cx1)
+                 y1 (max y1 cy1)
+                 x2 (min x2 cx2)
+                 y2 (min y2 cy2))))
        (setf x1 (floor x1)
              y1 (floor y1)
              x2 (ceiling x2)
              y2 (ceiling y2))
+       ;; 循环范围和裁剪区没有交集时收成空矩形。先取整再判断 containment：
+       ;; 只有整数循环矩形真的在裁剪区内才关掉逐像素判断，避免浮点裁剪边
+       ;; 在 floor/ceiling 后多画出 1px。
+       (when (or (>= x1 x2) (>= y1 y2))
+         (let ((x (floor (max 0 (min (array-dimension image-array 1) x1))))
+               (y (floor (max 0 (min (array-dimension image-array 0) y1)))))
+           (setf x1 x y1 y x2 x y2 y
+                 clipping-region nil)))
+       (when (and clipping-region
+                  (region-contains-region-p clipping-region
+                                            (make-rectangle* x1 y1 x2 y2)))
+         (setf clipping-region nil))
        (locally
            (declare (optimize (speed 3) (safety 0))
                     (type image-index x1 y1 x2 y2)

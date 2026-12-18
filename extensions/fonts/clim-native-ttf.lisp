@@ -859,13 +859,23 @@ through chat-presentation-paint / document-surface-paint)."
                             :family family :fallback fallback)))
   (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
     (multiple-value-bind (loader loader-foundp) (gethash filename font-loader-cache)
-      (unless (or loader-foundp
-                  (streamp source))
-        (setf source (open source
-                           :direction :input
-                           :element-type '(unsigned-byte 8)
-                           #+ccl :sharing #+ccl nil)))
-      (let* ((loader (or loader (zpb-ttf:open-font-loader source)))
+      (let* ((opened-stream-p (not (or loader-foundp (streamp source))))
+             (loader (progn
+                       ;; The stream opened here is only ours to close while
+                       ;; ZPB-TTF has not taken it over.  If opening the loader
+                       ;; fails (a CFF/collection file that slipped through),
+                       ;; close it instead of leaking one fd per attempt.
+                       (when opened-stream-p
+                         (setf source (open source
+                                            :direction :input
+                                            :element-type '(unsigned-byte 8)
+                                            #+ccl :sharing #+ccl nil)))
+                       (or loader
+                           (handler-case (zpb-ttf:open-font-loader source)
+                             (error (condition)
+                               (when opened-stream-p
+                                 (ignore-errors (close source)))
+                               (error condition))))))
              (f1-name (zpb-ttf:family-name loader))
              (f2-name (zpb-ttf:subfamily-name loader))
              (text-style (make-text-style f1-name f2-name size))
