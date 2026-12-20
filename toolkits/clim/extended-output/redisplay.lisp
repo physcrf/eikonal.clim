@@ -464,15 +464,22 @@
 
 (defmethod* (setf output-record-position) :around
   (nx ny (record displayed-output-record))
-  (with-bounding-rectangle* (x1 y1 x2 y2) record
-    (multiple-value-prog1 (call-next-method)
-      (unless (and (coordinate= x1 nx) (coordinate= y1 ny))
-        (when-let* ((stream (and (slot-exists-p record 'stream)
-                                 (slot-value  record 'stream)))
-                    (parent (output-record-parent record)))
-          (when (stream-redisplaying-p stream)
-            (propagate-to-updating-output
-             parent record :move (make-bounding-rectangle x1 y1 x2 y2))))))))
+  (let ((stream (and (slot-exists-p record 'stream)
+                     (slot-value record 'stream))))
+    ;; Most moves (incremental repaint, history translation) happen outside
+    ;; redisplay; reading the old bounding box and checking the parent only
+    ;; matters when the stream is actually redisplaying.
+    (if (or (null stream)
+            (not (stream-redisplaying-p stream)))
+        (progn
+          (call-next-method)
+          (values nx ny))
+        (with-bounding-rectangle* (x1 y1 x2 y2) record
+          (multiple-value-prog1 (call-next-method)
+            (unless (and (coordinate= x1 nx) (coordinate= y1 ny))
+              (when-let ((parent (output-record-parent record)))
+                (propagate-to-updating-output
+                 parent record :move (make-bounding-rectangle x1 y1 x2 y2)))))))))
 
 ;;; INCREMENTAL-REDISPLAY takes as input the difference set computed by
 ;;; COMPUTE-DIFFERENCE-SET and updates the screen. The 5 kinds of updates are

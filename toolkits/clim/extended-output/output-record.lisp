@@ -313,7 +313,7 @@ the associated sheet can be determined."
         (setf (output-record-position self) (values (+ x1 dx) (+ y1 dy)))))))
 
 (defmacro with-output-record-offset ((dx dy ox oy nx ny self) &body body)
-  `(multiple-value-bind (,ox ,oy) (output-record-position ,self)
+  `(multiple-value-bind (,ox ,oy) (bounding-rectangle-position ,self)
      (let ((,dx (- ,nx ,ox))
            (,dy (- ,ny ,oy)))
        ,@body
@@ -1032,9 +1032,15 @@ REGION-PREDICATES.LISP."
 (defmethod* (setf output-record-position) :before
   (nx ny (self gs-ink-mixin))
   (with-output-record-offset (dx dy ox oy nx ny self)
-    (setf (graphics-state-ink self)
-          (transform-region (make-translation-transformation dx dy)
-                            (graphics-state-ink self)))))
+    (let ((ink (graphics-state-ink self)))
+      ;; These inks are position-independent; their TRANSLATION transform
+      ;; would return the same object, but only after allocating a
+      ;; transformation and dispatching through TRANSFORM-REGION.
+      (unless (typep ink '(or color opacity uniform-compositum
+                           standard-flipping-ink indirect-ink))
+        (setf (graphics-state-ink self)
+              (transform-region (make-translation-transformation dx dy)
+                                ink))))))
 
 (defrecord-predicate gs-ink-mixin (ink)
   (if-supplied (ink)
