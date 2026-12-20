@@ -12,7 +12,10 @@ fallback); its parts are ~/base~, ~/staging~, ~/slow~, ~/fast~, ~/full~ and
 
 - ~:sdl3-soft~ draws with McCLIM-RENDER and copies the frame to the window
   surface; ~:sdl3-hw~ presents it with ~SDL_Renderer~ (accelerated when a driver
-  is available). There is no fixed-function OpenGL port.
+  is available). Without an explicit server path the port search prefers
+  ~:sdl3-hw~ and falls back to ~:sdl3-soft~ if the hardware renderer cannot be
+  created; both paths stay available explicitly. There is no fixed-function
+  OpenGL port.
 - The FFI spec targets SDL 3.4.2 for ~x86_64-pc-linux-gnu~; loading rejects an
   older linked libSDL3.
 - The test suite is ~eikonal.clim.sdl3/test~. With no display, run it offscreen

@@ -17,10 +17,13 @@
 (defvar *default-server-path* nil)
 
 ;;; SDL3 is the default backend; SDL2 is still available when explicitly
-;;; requested. NULL is in the list mostly to document its existence; it is not
-;;; a complete backend, so it is the last resort.
+;;; requested.  The hardware presenter is preferred when it can be created;
+;;; FIND-PORT falls back to the software presenter if the renderer cannot be
+;;; created.  NULL is in the list mostly to document its existence; it is not a
+;;; complete backend, so it is the last resort.
 (defparameter *server-path-search-order*
-  (list :sdl3
+  (list :sdl3-hw
+        :sdl3-soft
         :null))
 
 (defmethod find-port-type ((port symbol))
@@ -43,7 +46,7 @@ specialize this generic function.")
                   &key (server-path *default-server-path*) &allow-other-keys)
   (setf server-path (alexandria:ensure-list server-path))
   (let (port-class)
-    (flet ((try-port (type path)
+    (labels ((try-port (type path)
              (multiple-value-bind (class parser) (find-port-type type)
                (when class
                  (setf port-class class
@@ -64,18 +67,29 @@ specialize this generic function.")
              (let ((port (apply #'make-instance class
                                 :server-path server-path initargs)))
                (push port *all-ports*)
-               port)))
+               port))
+           (lookup-or-create (class)
+             (with-lock-held (*all-ports-lock*)
+               (if-let ((port (search-port)))
+                 (values port t)
+                 (values (create-port class) nil)))))
       (if (null server-path)
-          (loop for port-type in *server-path-search-order*
-                do (try-port port-type (list port-type))
-                while (null port-class))
-          (try-port (first server-path) server-path))
-      (when (null port-class)
-        (error "No CLIM backends have been loaded! (~s)." server-path))
-      (with-lock-held (*all-ports-lock*)
-        (if-let ((port (search-port)))
-          (values port t)
-          (values (create-port port-class) nil))))))
+          (let ((last-error nil))
+            (dolist (port-type *server-path-search-order*
+                               (error "No CLIM backend could be created (~s): ~a"
+                                      *server-path-search-order* last-error))
+              (handler-case
+                  (progn
+                    (try-port port-type (list port-type))
+                    (when port-class
+                      (return-from find-port (lookup-or-create port-class))))
+                (error (condition)
+                  (setf last-error condition)))))
+          (progn
+            (try-port (first server-path) server-path)
+            (when (null port-class)
+              (error "No CLIM backends have been loaded! (~s)." server-path))
+            (lookup-or-create port-class))))))
 
 (defmacro with-port ((port-var server &rest args &key &allow-other-keys)
                      &body body)

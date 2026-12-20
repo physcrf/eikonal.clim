@@ -59,7 +59,9 @@ records kept as history only.
 ```
 
 `(:sdl3-soft)` uses the software renderer, `(:sdl3-hw)` the SDL3 2D rendering
-API; without `DISPLAY`/`WAYLAND_DISPLAY` the offscreen driver is used. The SDL2
+API; without an explicit `:server-path`, `find-port` prefers `:sdl3-hw` and
+falls back to `:sdl3-soft` when the renderer cannot be created. Without
+`DISPLAY`/`WAYLAND_DISPLAY` the offscreen driver is used. The SDL2
 fallback requires `(ql:quickload "eikonal.clim.sdl2")` and
 `'(:sdl2-soft)`/`'(:sdl2-hw)`. Pass the port to `make-application-frame` when
 creating a frame; see [`sdl3/README.md`](sdl3/README.md) for binding details.
