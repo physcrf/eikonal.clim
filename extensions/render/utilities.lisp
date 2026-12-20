@@ -181,6 +181,10 @@ top-left. Useful when we iterate over the same array and mutate its state."
                                        (octet-blend-function* r.fg g.fg b.fg a.fg
                                                               r.bg g.bg b.bg a.bg))))))))
              ,form))
+        ;; Common opaque-background case (glyph masks over the editor image):
+        ;; when the destination alpha is #xff the generic blend's gamma and
+        ;; floor division collapse to LERP; keep the generic path for
+        ;; transparent destinations and all non-color/mask designs.
         (fill-form/fill
           `(macrolet ((src-value (x y)
                         `(with-clip (,x ,y)
@@ -191,8 +195,13 @@ top-left. Useful when we iterate over the same array and mutate its state."
                            (setf (aref image-array ,y ,x) rgba)
                            (setf (aref image-array ,y ,x)
                                  (let-rgba ((r.bg g.bg b.bg a.bg) (aref image-array ,y ,x))
-                                   (octet-blend-function* r.fg g.fg b.fg a.fg
-                                                          r.bg g.bg b.bg a.bg))))))
+                                   (if (= a.bg #xff)
+                                       (logior #xff000000
+                                               (ash (%lerp r.bg r.fg a.fg) 16)
+                                               (ash (%lerp g.bg g.fg a.fg) 8)
+                                               (%lerp b.bg b.fg a.fg))
+                                       (octet-blend-function* r.fg g.fg b.fg a.fg
+                                                              r.bg g.bg b.bg a.bg)))))))
              ,form)))
     (if (eq type 'standard-flipping-ink)
         fill-form/flip
