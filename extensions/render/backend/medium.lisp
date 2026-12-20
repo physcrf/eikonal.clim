@@ -220,19 +220,66 @@ non-rectangular clips."
                    x1 y1 x2 y2
                    (medium-device-region medium)))))
 
+(defun %polygon-path (points)
+  (let ((path (make-path (first (first points)) (second (first points)))))
+    (dolist (point (rest points))
+      (line-to path (first point) (second point)))
+    (close-path path)
+    path))
+
+(defun %axis-aligned-rectangle-stroke-paths (line-style medium x1 y1 x2 y2)
+  "The exact two miter-stroke contours for an axis-aligned rectangle, or NIL.
+
+The generic stroke offsetter (and its miter intersection math) reduces a
+closed axis-aligned rectangle with a miter joint to the two polygons below.
+Returning those directly keeps the same AA polygon but skips the offsetter;
+non-miter joints, dashes, inverted coordinates or very thick borders fall
+back to the generic path."
+  (when (and (<= x1 x2) (<= y1 y2)
+             (> x2 x1) (> y2 y1)
+             (null (line-style-effective-dashes line-style medium))
+             (eq (line-style-joint-shape line-style) :miter))
+    (let* ((thickness (max 1 (line-style-effective-thickness line-style medium)))
+           (half (/ thickness 2.0))
+           (width (- x2 x1))
+           (height (- y2 y1)))
+      (when (and (< thickness width) (< thickness height))
+        (list
+         (%polygon-path
+          (list (list (- x2 half) y2)
+                (list x2 (- y2 half))
+                (list x1 (- y2 half))
+                (list (+ x1 half) y2)
+                (list (+ x1 half) y1)
+                (list x1 (+ y1 half))
+                (list x2 (+ y1 half))
+                (list (- x2 half) y1)))
+         (%polygon-path
+          (list (list (+ x2 half) (- y1 half))
+                (list (- x1 half) (- y1 half))
+                (list (- x1 half) (+ y2 half))
+                (list (+ x2 half) (+ y2 half)))))))))
+
 (defmethod medium-draw-rectangle* ((medium render-medium-mixin) x1 y1 x2 y2 filled)
-  (let ((transformation (medium-device-transformation medium)))
-    (if (and filled (rectilinear-transformation-p transformation))
-        (climi::with-transformed-positions* (transformation x1 y1 x2 y2)
-          (when (< x2 x1) (rotatef x2 x1))
-          (when (< y2 y1) (rotatef y2 y1))
-          (%medium-fill-image medium x1 y1 x2 y2))
-        (%medium-stroke-paths medium (let ((path (make-path x1 y1)))
-                                       (line-to path x2 y1)
-                                       (line-to path x2 y2)
-                                       (line-to path x1 y2)
-                                       (close-path path)
-                                       (list path))))))
+  (let* ((transformation (medium-device-transformation medium))
+         (fast-paths (and (not filled)
+                          (%axis-aligned-rectangle-stroke-paths
+                           (medium-line-style medium) medium x1 y1 x2 y2))))
+    (cond
+      ((and filled (rectilinear-transformation-p transformation))
+       (climi::with-transformed-positions* (transformation x1 y1 x2 y2)
+         (when (< x2 x1) (rotatef x2 x1))
+         (when (< y2 y1) (rotatef y2 y1))
+         (%medium-fill-image medium x1 y1 x2 y2)))
+      (fast-paths
+       (%medium-fill-paths medium fast-paths))
+      (t
+       (%medium-stroke-paths medium (let ((path (make-path x1 y1)))
+                                      (line-to path x2 y1)
+                                      (line-to path x2 y2)
+                                      (line-to path x1 y2)
+                                      (close-path path)
+                                      (list path)))))))
 
 (defmethod eikonal.clim.internals::medium-draw-pattern*
     ((medium render-medium-mixin) pattern x y)
@@ -263,10 +310,38 @@ device clip; every other pattern goes through CALL-NEXT-METHOD."
           (%medium-fill-paths medium (list path))
           (%medium-stroke-paths medium (list path))))))
 
+(defun %axis-aligned-line-stroke-path-p (line-style medium x1 y1 x2 y2)
+  "The exact butt-capped stroke polygon for an axis-aligned line, or NIL.
+
+STROKE-PATH turns a horizontal/vertical butt-capped, undashed segment into a
+rectangle.  Building that rectangle directly lets AA-FILL-PATHS rasterize the
+same polygon without the generic stroke offsetter; any other cap/dash/shape
+returns NIL and keeps the old path."
+  (when (and (or (= y1 y2) (= x1 x2))
+             (not (and (= y1 y2) (= x1 x2)))
+             (null (line-style-effective-dashes line-style medium))
+             (member (line-style-cap-shape line-style) '(:butt :no-end-point)))
+    (let* ((half (/ (max 1 (line-style-effective-thickness line-style medium)) 2.0))
+           (horizontal-p (= y1 y2))
+           (left (if horizontal-p (min x1 x2) (- x1 half)))
+           (right (if horizontal-p (max x1 x2) (+ x1 half)))
+           (top (if horizontal-p (- y1 half) (min y1 y2)))
+           (bottom (if horizontal-p (+ y1 half) (max y1 y2)))
+           (path (make-path left top)))
+      (line-to path right top)
+      (line-to path right bottom)
+      (line-to path left bottom)
+      (close-path path)
+      path)))
+
 (defmethod medium-draw-line* ((medium render-medium-mixin) x1 y1 x2 y2)
-  (let ((path (make-path x1 y1)))
-    (line-to path x2 y2)
-    (%medium-stroke-paths medium (list path))))
+  (let ((line-style (medium-line-style medium)))
+    (let ((path (%axis-aligned-line-stroke-path-p line-style medium x1 y1 x2 y2)))
+      (if path
+          (%medium-fill-paths medium (list path))
+          (let ((path (make-path x1 y1)))
+            (line-to path x2 y2)
+            (%medium-stroke-paths medium (list path)))))))
 
 (defmethod medium-draw-point* ((medium render-medium-mixin) x y)
   (let* ((line-style (medium-line-style medium))
