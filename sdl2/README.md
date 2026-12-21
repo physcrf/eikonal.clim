@@ -7,7 +7,7 @@
 
 `cl-sdl2` is a Common Lisp wrapper for SDL 2.0, MIT-licensed and maintained
 upstream by Michael Fiano. The SDL 2.0 C library must be installed; on Linux it
-is usually the distribution package `libsdl2-2.0` (Debian/Ubuntu) or `sdl2`
+is usually the distribution package `libsdl2-2.0-0` (Debian/Ubuntu) or `sdl2`
 (Arch).
 
 Load the bindings with `(ql:quickload "eikonal.sdl2")`. The test and example
@@ -20,5 +20,3 @@ run offscreen with `SDL_VIDEODRIVER=offscreen`.
   on the main thread. For SBCL, initialize through
   `eikonal.sdl2:make-this-thread-main`, e.g.
   `#+sbcl (eikonal.sdl2:make-this-thread-main #'eikonal.sdl2.examples:basic-test)`.
-- Upstream Swank/Slynk restart integration is present; it activates when ASDF
-  can find `swank.asd` or `slynk.asd`.

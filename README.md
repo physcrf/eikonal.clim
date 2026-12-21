@@ -22,7 +22,7 @@ and vector drawing use the window's pixel density while sheet and input
 coordinates stay logical (`EIKONAL_HIDPI_SCALE=<n>` overrides for tests). The
 SDL2 backend keeps the logical-frame scaled-presentation path.
 
-The input editor (Edward, system `eikonal.clim.core/streams`) uses the in-tree
+The input editor (Edward, system `eikonal.clim.core/frames`) uses the in-tree
 `eikonal.clim.line-buffer`.
 
 ## Documentation

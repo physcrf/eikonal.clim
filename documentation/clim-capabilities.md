@@ -1,7 +1,8 @@
 # CLIM 设备能力矩阵（CD1）
 
 > 状态：current。本页记录 `eikonal.clim` 当前已有/缺失的设备能力及对应测试；
-> CD1 的 WP1–WP8 已合并。本表只描述设备，`.eikon`/SVG/PDF 编码归 `eikonal.export`。
+> CD1 的 WP1–WP8 已合并。本表只描述设备；`.eikon` 序列化归 `eikonal.eikon`，
+> PNG/SVG/LaTeX 导出归 `eikonal.export`，原生 PDF 导出归 `eikonal.pdf`。
 
 ## 0. 复现
 
@@ -99,8 +100,10 @@ FreeType 一侧按 face index 处理；`zpb-ttf` 打开失败时关闭自己打�
 - **focus routing**（`toolkits/clim/frames/public-api.lisp`）：
   `activate-sheet-input-focus`/`deactivate-sheet-input-focus`/`current-input-focus`；
   port lock 内 read/modify/write，不改 `*input-context*`。
-- **临时裁剪**：应用用 `with-drawing-clip`/`call-with-drawing-clip`，不再直接碰
-  `with-sheet-medium`/`medium-clipping-region`。
+- **临时裁剪**：CLIM 提供 `with-drawing-clip`/`call-with-drawing-clip`；eikonal 的 GUI
+  面板不再直接碰 `with-sheet-medium`/`medium-clipping-region`。math 子系统仍有遗留：
+  `code/math/formula-draw.lisp` 2 处 `with-sheet-medium`、`code/math/l5-break.lisp`
+  直接 setf `medium-clipping-region`，待迁移。
 - **eikonal 对接**：caret/selection 已迁 decoration；`records` 同时列 history
   highlights 与 decoration；`projection-hit-test` 返回 interaction target，
   指针按下走 `dispatch-interaction-target`。
