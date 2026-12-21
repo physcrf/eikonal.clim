@@ -38,9 +38,9 @@
 ;;; ---------------------------------------------------------------------------
 ;;; Announcing pixels that were painted without reporting
 ;;;
-;;; The presenter pushes only what the renderer reported as dirty: the SDL2
+;;; The presenter pushes only what the renderer reported as dirty: the SDL3
 ;;; backend captures IMAGE-DIRTY-REGION and presents that rectangle, then clears
-;;; it (backends/sdl2/staging.lisp).  Every image operation updates the region
+;;; it (backends/sdl3/staging.lisp).  Every image operation updates the region
 ;;; itself, but a client which paints through a medium whose clipping region it
 ;;; set by hand - the editor's document surface does that for every repaint, so
 ;;; that only the damaged band is drawn - ends up with pixels in the image and
@@ -73,5 +73,4 @@ mirror but the window is never presented with them."
                                             region))))
           (with-image-locked (mirror)
             (%notify-image-updated mirror region)))))))
-
 

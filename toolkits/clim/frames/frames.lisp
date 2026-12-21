@@ -342,8 +342,8 @@
       ;; Resizing the top-level sheet to its space requirement here (which is
       ;; what NOTE-SPACE-REQUIREMENTS-CHANGED and CHANGING-SPACE-REQUIREMENTS
       ;; reach when RESIZE-FRAME is true) makes the sheet larger than the
-      ;; window.  The SDL2 backend then scales the whole frame texture down to
-      ;; the window (COPY-TEXTURE-TO-OUTPUT): every 1px hairline - caret,
+      ;; window.  The SDL3 hardware presenter then scales the whole frame
+      ;; texture down to the window (COPY-TEXTURE-TO-OUTPUT): every 1px hairline - caret,
       ;; block border, rounded corner - is resampled away.  The 2026-12-11
       ;; "rounded corners broken / straight edges intact" report was this.
       ;; Lay out at the window's current size instead; callers that really
@@ -379,11 +379,11 @@
 
 The pointer's presentation is settled once for the whole pass instead of once
 per pane: the computation asks the port for the pointer position (a synchronous
-round trip to the SDL2 loop) and matches the presentations under it, neither of
+round trip to the SDL event loop) and matches the presentations under it, neither of
 which depends on the pane being redisplayed (see
 HIGHLIGHT-APPLICABLE-PRESENTATION, where PREFER-POINTER-WINDOW makes STREAM
 irrelevant).  Settling it per pane repeated that round trip about twenty times
-for every command: measured 2.1 ms each, ~44 ms per keystroke on the SDL2
+for every command: measured 2.1 ms each, ~44 ms per keystroke on the SDL
 backend.  Panes redisplayed on their own (REDISPLAY-FRAME-PANE called directly)
 keep the per-pane behaviour.")
 

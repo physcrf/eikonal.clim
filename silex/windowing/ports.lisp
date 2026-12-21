@@ -16,11 +16,10 @@
 
 (defvar *default-server-path* nil)
 
-;;; SDL3 is the default backend; SDL2 is still available when explicitly
-;;; requested.  The hardware presenter is preferred when it can be created;
-;;; FIND-PORT falls back to the software presenter if the renderer cannot be
-;;; created.  NULL is in the list mostly to document its existence; it is not a
-;;; complete backend, so it is the last resort.
+;;; SDL3 is the only window backend.  The hardware presenter is preferred when it can
+;;; be created; FIND-PORT falls back to the software presenter if the renderer
+;;; cannot be created.  NULL is in the list mostly to document its existence;
+;;; it is not a complete backend, so it is the last resort.
 (defparameter *server-path-search-order*
   (list :sdl3-hw
         :sdl3-soft

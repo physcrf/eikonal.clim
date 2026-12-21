@@ -417,7 +417,7 @@
 ;;; MEDIUM-DRAW-LINE*, MEDIUM-DRAW-RECTANGLE* and MEDIUM-DRAW-ELLIPSE*
 ;;; unconditionally fall back to MEDIUM-DRAW-POLYGON*.  A backend which only
 ;;; implements the primitives therefore crashed with NO-PRIMARY-METHOD-ERROR
-;;; on any line, rectangle or ellipse (observed with the SDL2 software port
+;;; on any line, rectangle or ellipse (observed with the software port
 ;;; repainting a scroller).
 ;;;
 ;;; This default keeps such a medium from crashing.  It deliberately draws

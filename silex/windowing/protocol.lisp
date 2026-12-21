@@ -337,7 +337,7 @@ and that its composition (\"preedit\") text is TEXT, with the input method's own
 cursor at CARET characters from the beginning of TEXT.  TEXT is empty when the
 composition ended (the text was either committed or cancelled).
 
-An input method usually draws its own composition, but a backend (like SDL2) may
+An input method usually draws its own composition, but a backend (like SDL3) may
 only report it, expecting the application to show it.  A backend which supports
 this stores the composition and arranges for SHEET to be redrawn; the
 application reads it back with TEXT-EDITING-STATE and draws it where its own

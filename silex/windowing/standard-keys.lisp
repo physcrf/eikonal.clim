@@ -128,7 +128,7 @@
            ;;
            ;;   * `FIND-KEYSYM-CHARACTER' 对 digit 永远给 NIL；
            ;;   * 后端在**命令修饰键**按住时靠它补字符
-           ;;     （见 `backends/sdl2/keyboard.lisp' 的
+           ;;     （见 `backends/sdl3/keyboard.lisp' 的
            ;;     `KEYBOARD-EVENT-CHARACTER-FROM-KEY'：没有 :TEXTINPUT 可等），
            ;;    而 Ctrl 正好压掉 :TEXTINPUT；
            ;;   * 结果 C-S-2 的事件既没有字符、键名又是 :|2|，既匹配不到 (#\@ :control)

@@ -323,7 +323,7 @@
     ;; 不会同时命中 (#\m :control) 再由菜单顺序决定谁赢。
     ;;
     ;; RF1.0.2（2026-12-07）：先按**完整修饰位**匹配，只有字符确实吸收了
-    ;; Shift 且完整状态不命中时，才退一步去掉 Shift。SDL2 的 C-S-m 报
+    ;; Shift 且完整状态不命中时，才退一步去掉 Shift。SDL 后端的 C-S-m 报
     ;; `#\M` + control+shift，绑定写的是显式 (#\M :control :shift)；K3 的
     ;; 单向归一把它压成 control，于是显式 shift 绑定永远匹配不到。
     (let* ((character (keyboard-event-character event))

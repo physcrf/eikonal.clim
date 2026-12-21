@@ -27,8 +27,8 @@ surfaces, keyboard, text input).
 
 ## Loading
 
-`(ql:quickload "eikonal.clim.sdl3")` loads neither `eikonal.sdl2` nor `libSDL2`.
-`eikonal.clim` defaults to SDL3; select explicitly with
+`(ql:quickload "eikonal.clim.sdl3")` loads the SDL3 bindings and `libSDL3`.
+`eikonal.clim` uses SDL3; select explicitly with
 `(eikonal.clim:find-port :server-path '(:sdl3-soft))` or `'(:sdl3-hw)`.
 
 ## High-DPI
@@ -64,7 +64,7 @@ X11 and Wayland.
   and most video/render functions return bool.
 - Text input is per-window (`SDL_StartTextInput(window)`,
   `SDL_SetTextInputArea(window, rect, cursor)`).
-- The X11 error-handler patch from the SDL2 backend is retained and still needs
-  validation against newer SDL3 video drivers.
+- The inherited X11 error-handler patch is retained and still needs validation
+  against newer SDL3 video drivers.
 - The event loop runs on a dedicated Lisp thread: this works on Linux, but
   Apple platforms require the process main thread.

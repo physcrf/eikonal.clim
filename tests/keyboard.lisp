@@ -5,7 +5,7 @@
 
 ;;; Every standard key name must resolve to a keysym, and the printable ones
 ;;; must know both of their characters: the backends supply the character of a
-;;; key event themselves when SDL2 reports no text input (a command modifier is
+;;; key event themselves when SDL reports no text input (a command modifier is
 ;;; held), and a keysym without a character makes that event characterless.
 ;;;
 ;;; The digits were missing from the standard table although the file documents
@@ -34,7 +34,7 @@
            (eikonal.clim.internals::find-keysym-character name mods)))
     (is (eql #\2 (character-of :|2| 0)))
     (is (eql #\@ (character-of :|2| eikonal.clim.internals::+shift-key+)))
-    ;; The case that matters: holding a command modifier suppresses SDL2's text
+    ;; The case that matters: holding a command modifier suppresses SDL's text
     ;; input event, so this is the only character the event will ever carry.
     (is (eql #\@ (character-of
                  :|2|
@@ -135,7 +135,7 @@
                      (list (list :keyboard #\Backspace shift))))
       (is (not (matches-p (event :backspace #\Backspace 0)
                           (list (list :keyboard #\Backspace shift)))))
-      ;; RF1.0.2: the real SDL2 shape for C-S-m is `:key-name :m` with the
+      ;; RF1.0.2: the real SDL shape for C-S-m is `:key-name :m` with the
       ;; character already shifted to `#\M`; the explicit (#\M :control :shift)
       ;; binding must match (eikonal's C-M / display formula).
       (is (matches-p (event :|m| #\M (logior control shift))

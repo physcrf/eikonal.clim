@@ -1,12 +1,12 @@
 #+title: SDL3 backend architecture
 
-* SDL3 migration note
+* Overview
 
-This note condenses the SDL2 blueprint for the SDL3 backend. Implementation is
-in the Lisp files here; binding/API notes are in ../../sdl3/README.md. The
-backend is ~eikonal.clim.sdl3~ and is the default (SDL2 remains the explicit
-fallback); its parts are ~/base~, ~/staging~, ~/slow~, ~/fast~, ~/full~ and
-~/test~, with FFI system ~eikonal.clim.sdl3.ffi~.
+This note describes the SDL3 backend. Implementation is in the Lisp files here;
+binding/API notes are in ../../sdl3/README.md. The backend is
+~eikonal.clim.sdl3~ (the only window backend in this tree); its parts are ~/base~,
+~/staging~, ~/slow~, ~/fast~, ~/full~ and ~/test~, with FFI system
+~eikonal.clim.sdl3.ffi~.
 
 * Current state
 
@@ -27,8 +27,8 @@ fallback); its parts are ~/base~, ~/staging~, ~/slow~, ~/fast~, ~/full~ and
 
 * Shared architecture
 
-Port, resource, graft, mirror, pointer and input architecture match the SDL2
-backend; see ../sdl2/README.org. SDL3-specific points:
+The port, resource, graft, mirror, pointer and input architecture is shared
+across the CLIM backends. SDL3-specific points:
 
 - One global SDL instance shared by ports; resources are per port and freed with
   it. All SDL calls run on the event-loop thread; requests use
@@ -37,8 +37,8 @@ backend; see ../sdl2/README.org. SDL3-specific points:
   ~SDL_Init~ defines the main thread), but Apple platforms require the process
   main thread.
 - A mirror is a window; geometry comes from the window system. HiDPI presenting
-  uses logical sheet coordinates and physical pixels. Pointer handling matches
-  SDL2 (one pointer, warping, grab/ungrab, per-sheet cursors on entry).
+  uses logical sheet coordinates and physical pixels. Pointer handling uses one
+  pointer, warping, grab/ungrab and per-sheet cursors on entry.
 - Event handling maps top-level SDL3 window events to CLIM keyboard, pointer,
   focus, configuration and repaint events. ~SDL_EVENT_WINDOW_RESIZED~ drives
   sheet geometry and ~SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED~ drives drawable size;

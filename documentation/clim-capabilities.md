@@ -110,10 +110,10 @@ FreeType 一侧按 face index 处理；`zpb-ttf` 打开失败时关闭自己打�
 
 ## 3. 测试
 
-`eikonal.clim/test`、`eikonal.clim.raster-image/test`、`eikonal.clim.sdl2/test`
-（offscreen）、`eikonal.clim.sdl3.ffi/test` 与 `eikonal.clim.sdl3/test`
-（offscreen/X11/Wayland，含强制 2x HiDPI 与 scale/pixel-size 事件）全部通过；
-SDL3 是默认后端，SDL2 保留为显式回退。命令见 [`../README.md`](../README.md)。
+`eikonal.clim/test`、`eikonal.clim.raster-image/test`、`eikonal.clim.sdl3.ffi/test`
+与 `eikonal.clim.sdl3/test`（offscreen/X11/Wayland，含强制 2x HiDPI 与
+scale/pixel-size 事件）全部通过；SDL3 是唯一窗口后端。命令见
+[`../README.md`](../README.md)。
 
 手动审计：`../../eikonal/dev/probes/check-clim-capabilities.lisp`（20 项）
 覆盖离屏设备、dash/cap/join、嵌套裁剪、1×/2×、旋转/缩放/剪切文字；图片
