@@ -187,7 +187,9 @@
                        (funcall item-printer item stream)))))
                 :presentation-type nil
                 :x-spacing (or x-spacing 14)
-                :y-spacing (or y-spacing +menu-item-spacing+)
+                :y-spacing (or y-spacing
+                               (clim-theme-size stream :spacing-xs
+                                                +menu-item-spacing+))
                 :n-columns n-columns
                 :n-rows n-rows
                 :max-width max-width
@@ -232,11 +234,16 @@
   ;; 菜单 frame 默认的白色，深色主题会因此挑成浅蓝药丸。PANe-BACKGROUND 才是开场
   ;; 时从打开窗口抄过来的主题底色。
   (let ((background (or (ignore-errors (pane-background pane))
-                        (medium-background pane))))
-    (compose-over (compose-in +blue+
-                              (make-opacity
-                               (if (menu-background-dark-p background) 0.42 0.20)))
-                  background)))
+                        (medium-background pane)))
+        (theme (theme-for-pane pane)))
+    (if (menu-background-dark-p background)
+        (compose-over
+         (compose-in (clim-theme-token theme :accent +blue+)
+                     (make-opacity 0.42))
+         background)
+        (clim-theme-token theme :selection-bg
+                          (compose-over (compose-in +blue+ (make-opacity 0.20))
+                                        background)))))
 
 (defparameter +menu-label-gap+ 6
   "菜单卡片 header 标题与第一行条目的间距（像素）。")
@@ -272,11 +279,13 @@ MENU-CHOOSE 在 eikonal.clim 里，不直接依赖 eikonal.theme；这里用同�
 「黑色半透明预混到底色」的做法，深浅主题都成立。
 "
   (let ((background (or (ignore-errors (pane-background pane))
-                        (medium-background pane))))
-    (compose-over (compose-in +black+
-                              (make-opacity
-                               (if (menu-background-dark-p background) 0.65 0.16)))
-                  background)))
+                        (medium-background pane)))
+        (theme (theme-for-pane pane)))
+    (if (menu-background-dark-p background)
+        (compose-over (compose-in +black+ (make-opacity 0.65)) background)
+        (clim-theme-token theme :shadow
+                          (compose-over (compose-in +black+ (make-opacity 0.16))
+                                        background)))))
 
 (defun menu-draw-label (pane)
   "把 MENU-PANE 的标题画进卡片 header；返回标题下沿/下一行 y。"
@@ -312,7 +321,8 @@ GM2.4：标题画在卡片 header 内，不再经过 label-pane 的 groove 边�
                 (values +menu-padding+ label-bottom))))
       (when highlight
         (destructuring-bind (x1 y1 x2 y2) highlight
-          (let ((radius (max 1 (min 6 (floor (min (- x2 x1) (- y2 y1)) 2)))))
+          (let ((radius (max 1 (min (clim-theme-size pane :radius-control 6)
+                                    (floor (min (- x2 x1) (- y2 y1)) 2)))))
             (eikonal.clim.extensions:draw-rounded-rectangle*
              pane x1 y1 x2 y2
              :radius radius :filled t
@@ -333,21 +343,28 @@ GM2.4：标题画在卡片 header 内，不再经过 label-pane 的 groove 边�
         (declare (ignore x1 y1))
         (let* ((width (+ x2 +menu-padding+))
                (height (+ y2 +menu-padding+))
-               (radius (max 1 (min 8 (floor (min width height) 2))))
-               (border (compose-over
-                        (compose-in (or (menu-pane-ink pane)
-                                        (medium-foreground pane))
-                                    (make-opacity 0.18))
-                        (or (ignore-errors (pane-background pane))
-                            (medium-background pane)))))
+               (radius (max 1 (min (clim-theme-size pane :radius-surface 10)
+                                   (floor (min width height) 2))))
+               (background (or (ignore-errors (pane-background pane))
+                               (medium-background pane)))
+               (theme (theme-for-pane pane))
+               (border (if (menu-background-dark-p background)
+                           (compose-over
+                            (compose-in (or (menu-pane-ink pane)
+                                            (medium-foreground pane))
+                                        (make-opacity 0.18))
+                            background)
+                           (clim-theme-token theme :border *flat-border-color*))))
           (eikonal.clim.extensions:draw-rounded-rectangle*
            pane 0 0 width height
            :radius radius :filled nil :ink border :line-thickness 1)
           ;; 伪阴影：只画卡片矩形之外的那一截，不覆盖标题/条目。
-          (let* ((shadow-left +menu-shadow-offset+)
-                 (shadow-top +menu-shadow-offset+)
-                 (shadow-right (+ width +menu-shadow-offset+))
-                 (shadow-bottom (+ height +menu-shadow-offset+))
+          (let* ((shadow-offset (clim-theme-size pane
+                                                 :overlay-shadow-offset 3))
+                 (shadow-left shadow-offset)
+                 (shadow-top shadow-offset)
+                 (shadow-right (+ width shadow-offset))
+                 (shadow-bottom (+ height shadow-offset))
                  (clip (region-difference
                         (make-rectangle* shadow-left shadow-top
                                          shadow-right shadow-bottom)

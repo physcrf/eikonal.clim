@@ -35,6 +35,16 @@
            #:make-truetype-device-font-name
            #:make-fontconfig-font-name
            #:find-fontconfig-font
+           #:find-fontconfig-face
+           #:*fontconfig-face-cache*
+           #:*fontconfig-face-cache-write-hook*
+           #:fontconfig-face-cache-entries
+           #:fontconfig-face-cache-store
+           #:clear-fontconfig-face-cache
+           #:register-font-face
+           #:unregister-font-face
+           #:install-font-family
+           #:uninstall-font-family
            #:invoke-with-truetype-path-restart)
   ;; Implementation classes
   (:export #:truetype-font

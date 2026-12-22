@@ -501,6 +501,7 @@
    #:class-presentation-type-name       ;function
    #:clipping-slot-pane                ;class (CG1.6)
    #:clear-output-record                ;generic function
+   #:clear-output-history               ;function (public facade)
    #:client-setting                     ;setf method (through no reader)
    #:clim.stream-pane                   ;pane
    #:close                              ;generic function
@@ -758,6 +759,7 @@
    #:frame-exit                         ;generic function
    #:frame-exit-frame                   ;generic function
    #:frame-find-innermost-applicable-presentation ;generic function
+   #:frame-highlighted-presentation     ;accessor (public facade)
    #:frame-input-context-button-press-handler ;generic function
    #:frame-maintain-presentation-histories ;generic function
    #:frame-manager                      ;protocol class
@@ -779,7 +781,17 @@
    #:frame-standard-output              ;generic function
    #:frame-state                        ;generic function
    #:frame-top-level-sheet              ;generic function
+   #:top-level-sheet-p                  ;predicate (public facade)
    #:funcall-presentation-generic-function ;macro
+   ;; CL3.1: theme objects and per-pane/frame/port installation.
+   #:define-theme
+   #:find-theme
+   #:install-theme
+   #:theme-p
+   #:theme-value
+   #:current-theme
+   #:theme-color
+   #:theme-size
    #:fundamental-binary-input-stream    ;class
    #:fundamental-binary-output-stream   ;class
    #:fundamental-binary-stream          ;class
@@ -1138,6 +1150,7 @@
    #:output-stream-p                    ;generic function
    #:pane                               ;protocol class
    #:pane-background                    ;generic function
+   #:call-pane-display-function         ;function (public facade)
    #:pane-foreground                    ;generic function
    #:pane-decorations                  ;function (CG6.3)
    #:pane-frame                         ;generic function
@@ -1196,6 +1209,7 @@
    #:pointerp                           ;predicate
    #:pointp                             ;predicate
    #:polygon                            ;protocol class
+   #:pop-output-dirty-region            ;function (public facade)
    #:polygon-points                     ;generic function
    #:polygonp                           ;predicate
    #:polyline                           ;protocol class
@@ -1429,6 +1443,18 @@
    #:manual-hrack-pane                  ;pane
    #:manual-vrack-pane                  ;pane
    #:overlay-pane                       ;pane
+   ;; CL2.1: generic overlay positioning and a minimal shell lifecycle.
+   #:overlay-shell                      ;class
+   #:tooltip-shell                      ;class
+   #:popover-shell                      ;class
+   #:toast-shell                        ;class
+   #:modal-shell                        ;class
+   #:overlay-anchor-rectangle          ;function
+   #:overlay-position                  ;function
+   #:show-overlay-shell                ;function
+   #:hide-overlay-shell                ;function
+   #:reposition-overlay-shell          ;function
+   #:overlay-shell-active-p            ;accessor
    #:spacing-pane                       ;pane
    #:standard-application-frame         ;class
    #:standard-bounding-rectangle        ;class
@@ -1508,6 +1534,7 @@
    #:stream-listen                      ;generic function
    #:stream-output-history              ;generic function
    #:stream-output-history-mixin        ;class
+   #:stream-updating-record             ;accessor (public facade)
    #:stream-pathname                    ;generic function
    #:stream-peek-char                   ;generic function
    #:stream-peek-char                   ;generic function
@@ -1573,6 +1600,206 @@
    #:text-editor-pane                   ;class
    #:text-field                         ;class
    #:text-field-pane                    ;class
+   ;; CL2.2: searchable dropdown and tag/chip input models.
+   #:candidate                         ;class
+   #:candidate-label                   ;generic function
+   #:candidate-value                   ;generic function
+   #:candidate-disabled-p              ;generic function
+   #:candidate-source                  ;class
+   #:candidate-source-items            ;accessor
+   #:candidate-source-filter           ;accessor
+   #:candidate-source-limit            ;accessor
+   #:candidate-source-async-p          ;accessor
+   #:candidate-source-search-function  ;accessor
+   #:candidate-source-search           ;generic function
+   #:candidate-source-start-search     ;generic function
+   #:candidate-source-cancel-search    ;generic function
+   #:searchable-input                  ;class
+   #:searchable-input-source           ;accessor
+   #:searchable-input-query            ;accessor
+   #:searchable-input-candidates       ;accessor
+   #:searchable-input-selected-index   ;accessor
+   #:searchable-input-value            ;accessor
+   #:searchable-input-value-label      ;accessor
+   #:searchable-input-open-p           ;accessor
+   #:searchable-input-loading-p        ;accessor
+   #:searchable-input-error            ;accessor
+   #:searchable-input-search-error     ;accessor
+   #:searchable-input-disabled-p       ;accessor
+   #:searchable-input-allow-custom-value-p ;accessor
+   #:searchable-input-auto-select-first-p ;accessor
+   #:searchable-input-limit            ;accessor
+   #:searchable-input-on-update        ;accessor
+   #:searchable-input-open             ;function
+   #:searchable-input-close            ;function
+   #:searchable-input-set-query        ;function
+   #:searchable-input-refresh          ;function
+   #:searchable-input-select-next      ;function
+   #:searchable-input-select-previous  ;function
+   #:searchable-input-select-candidate ;function
+   #:searchable-input-accept           ;function
+   #:searchable-input-clear            ;function
+   #:searchable-input-set-value        ;function
+   #:searchable-input-set-error        ;function
+   #:searchable-input-status           ;function
+   ;; CL2.2b: text-field + dropdown pane.
+   #:searchable-input-pane             ;class
+   #:searchable-input-pane-search-state ;accessor
+   #:searchable-input-pane-source      ;accessor
+   #:searchable-input-pane-row-height  ;accessor
+   #:searchable-input-pane-max-rows    ;accessor
+   #:searchable-input-pane-min-dropdown-width ;accessor
+   #:searchable-input-pane-open        ;function
+   #:searchable-input-pane-close       ;function
+   #:searchable-input-pane-refresh     ;function
+   ;; CL2.2b: tag/chip input pane.
+   #:tag-input-pane                    ;class
+   #:tag-input-pane-state              ;accessor
+   #:tag-input-pane-refresh            ;function
+   ;; CL2.3a: tree node protocol and disclosure pane.
+   #:tree-node                         ;class
+   #:tree-node-label                   ;generic function
+   #:tree-node-children                ;generic function
+   #:tree-node-children-known-p        ;generic function
+   #:tree-node-expandable-p            ;generic function
+   #:tree-node-disabled-p              ;generic function
+   #:tree-node-key                     ;generic function
+   #:tree-node-data                    ;generic function
+   #:tree-node-loader                  ;accessor
+   #:tree-view                         ;class
+   #:tree-view-roots                   ;accessor
+   #:tree-view-selected-node           ;accessor
+   #:tree-view-disabled-p              ;accessor
+   #:tree-view-on-activate             ;accessor
+   #:tree-view-on-change               ;accessor
+   #:tree-view-error                   ;accessor
+   #:tree-view-row                     ;class
+   #:tree-view-row-node                ;accessor
+   #:tree-view-row-depth               ;accessor
+   #:tree-view-row-parent              ;accessor
+   #:tree-view-visible-rows            ;function
+   #:tree-view-expanded-p              ;function
+   #:tree-view-expand                  ;function
+   #:tree-view-collapse                ;function
+   #:tree-view-toggle                  ;function
+   #:tree-view-select-node             ;function
+   #:tree-view-select-next             ;function
+   #:tree-view-select-previous         ;function
+   #:tree-view-select-first            ;function
+   #:tree-view-select-last             ;function
+   #:tree-view-select-parent           ;function
+   #:tree-view-select-first-child      ;function
+   #:tree-view-activate                ;function
+   #:tree-view-pane                    ;class
+   #:tree-view-pane-view               ;accessor
+   #:tree-view-pane-row-height         ;accessor
+   #:tree-view-pane-indent             ;accessor
+   #:tree-view-pane-max-visible-rows   ;accessor
+   #:tree-view-pane-scroll-offset      ;accessor
+   #:tree-view-pane-refresh            ;function
+   ;; CL2.3b: data grid model and virtual-window pane.
+   #:data-grid                         ;class
+   #:data-grid-columns                 ;accessor
+   #:data-grid-rows                    ;accessor
+   #:data-grid-row-key-function        ;accessor
+   #:data-grid-selected-row            ;accessor
+   #:data-grid-sort-column             ;accessor
+   #:data-grid-sort-direction          ;accessor
+   #:data-grid-on-change               ;accessor
+   #:data-grid-on-activate             ;accessor
+   #:data-grid-column                  ;class
+   #:data-grid-column-title            ;accessor
+   #:data-grid-column-key              ;accessor
+   #:data-grid-column-width            ;accessor
+   #:data-grid-column-alignment        ;accessor
+   #:data-grid-column-value-function   ;accessor
+   #:data-grid-column-sort-key         ;accessor
+   #:data-grid-column-editable-p       ;accessor
+   #:data-grid-column-set-value        ;accessor
+   #:data-grid-cell-value              ;generic function
+   #:data-grid-row-key                 ;function
+   #:data-grid-row-count               ;function
+   #:data-grid-row-at                  ;function
+   #:data-grid-selected-index          ;function
+   #:data-grid-select-row              ;function
+   #:data-grid-select-index            ;function
+   #:data-grid-select-next             ;function
+   #:data-grid-select-previous         ;function
+   #:data-grid-select-first            ;function
+   #:data-grid-select-last             ;function
+   #:data-grid-activate                ;function
+   #:data-grid-sort-by-column          ;function
+   #:data-grid-set-cell                ;function
+   #:data-grid-pane                    ;class
+   #:data-grid-pane-grid               ;accessor
+   #:data-grid-pane-row-height         ;accessor
+   #:data-grid-pane-header-height      ;accessor
+   #:data-grid-pane-max-visible-rows   ;accessor
+   #:data-grid-pane-scroll-offset      ;accessor
+   #:data-grid-pane-refresh            ;function
+   ;; CL2.4a: feedback panes.
+   #:badge-pane                        ;class
+   #:badge-pane-label                  ;accessor
+   #:badge-pane-tone                   ;accessor
+   #:alert-pane                        ;class
+   #:alert-pane-title                  ;accessor
+   #:alert-pane-message                ;accessor
+   #:alert-pane-tone                   ;accessor
+   #:alert-pane-dismissible-p          ;accessor
+   #:alert-pane-on-dismiss             ;accessor
+   #:alert-pane-dismiss                ;function
+   #:empty-state-pane                  ;class
+   #:empty-state-pane-title            ;accessor
+   #:empty-state-pane-message          ;accessor
+   #:empty-state-pane-action-label     ;accessor
+   #:empty-state-pane-action-enabled-p ;accessor
+   #:empty-state-pane-on-action        ;accessor
+   #:empty-state-pane-activate         ;function
+   #:spinner-pane                      ;class
+   #:spinner-pane-size                 ;accessor
+   #:spinner-pane-dot-count            ;accessor
+   #:skeleton-pane                     ;class
+   #:skeleton-pane-lines               ;accessor
+   #:skeleton-pane-line-height         ;accessor
+   #:skeleton-pane-gap                 ;accessor
+   ;; CL2.4b: minimal splitter layout.
+   #:splitter-pane                     ;class
+   #:splitter-pane-orientation         ;accessor
+   #:splitter-pane-ratio               ;accessor
+   #:splitter-pane-divider-width       ;accessor
+   #:splitter-pane-min-first           ;accessor
+   #:splitter-pane-min-second          ;accessor
+   #:splitter-pane-first               ;reader
+   #:splitter-pane-second              ;reader
+   #:splitter-pane-label               ;accessor
+   #:splitter-pane-disabled-p          ;accessor
+   #:splitter-pane-dragging-p          ;accessor
+   ;; CL2.4b: minimal dock layout.
+   #:dock-pane                         ;class
+   #:dock-pane-center                  ;reader
+   #:dock-pane-left                    ;reader
+   #:dock-pane-right                   ;reader
+   #:dock-pane-top                     ;reader
+   #:dock-pane-bottom                  ;reader
+   #:dock-pane-left-width              ;accessor
+   #:dock-pane-right-width             ;accessor
+   #:dock-pane-top-height              ;accessor
+   #:dock-pane-bottom-height           ;accessor
+   #:dock-pane-label                   ;accessor
+   #:tag-input                         ;class
+   #:tag-input-values                  ;accessor
+   #:tag-input-query                   ;accessor
+   #:tag-input-separators              ;accessor
+   #:tag-input-allow-duplicates-p      ;accessor
+   #:tag-input-validator               ;accessor
+   #:tag-input-error                   ;accessor
+   #:tag-input-disabled-p              ;accessor
+   #:tag-input-on-change               ;accessor
+   #:tag-input-add                     ;function
+   #:tag-input-remove                  ;function
+   #:tag-input-set-query               ;function
+   #:tag-input-commit                  ;function
+   #:tag-input-clear                   ;function
    #:text-size                          ;generic function
    #:text-style                         ;protocol class
    #:text-style-ascent                  ;generic function
@@ -1672,6 +1899,7 @@
    #:with-output-buffered               ;macro
    #:with-output-recording-options      ;macro
    #:with-output-to-output-record       ;macro
+   #:with-output-to-record              ;macro (public facade)
    #:with-output-to-pixmap              ;macro
    #:with-output-to-postscript-stream   ;macro
    #:with-pane-paint-lock               ;macro (CG6.1)

@@ -71,6 +71,7 @@
                  (:file "complete-input")
                  (:file "edward")
                  (:file "gadgets")
+                 (:file "searchable-input")
                  (:file "editing-stream")
                  (:file "editor")
                  (:file "accept")))
@@ -103,7 +104,23 @@
                  (:file "window-stream")
                  (:file "default-frame")
                  ;; CG1.0：公共队列辅助（应用不再碰 internals）。
-                 (:file "public-api")))
+                 (:file "public-api")
+                 ;; CL2.1：通用 overlay 定位协议与最小壳生命周期。
+                 (:file "overlay-shell")
+                 ;; CL2.2b：text-field + candidate dropdown 的搜索式输入 pane。
+                 (:file "searchable-input-pane")
+                 ;; CL2.2b：chip strip + text-field 的标签输入 pane。
+                 (:file "tag-input-pane")
+                 ;; CL2.3a：caller-owned node protocol + 树形披露 pane。
+                 (:file "tree-view")
+                 ;; CL2.3b：column/row model + 虚拟窗口 data grid pane。
+                 (:file "data-grid")
+                 ;; CL2.4a：badge/alert/empty-state/spinner/skeleton。
+                 (:file "feedback")
+                 ;; CL2.4b：可拖动 divider 的最小 splitter 协议。
+                 (:file "splitter")
+                 ;; CL2.4b：固定侧栏尺寸的最小 dock 布局协议。
+                 (:file "dock")))
    (:module "gadgets"
     :depends-on ("commands" "input-editor" "frames" "panes" "presentations")
     :serial t

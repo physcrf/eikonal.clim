@@ -339,13 +339,17 @@ as :PRESENTATION-TYPE to pane creation forms that specify no type themselves."
                  (apply #'draw-polygon* stream polygon options)))
           (ecase state
             (:inactive
-             (draw-button :ink +grey+)
-             (draw-button :ink +black+ :filled nil))
+             (draw-button :ink (theme-color stream :surface-sunken +grey+))
+             (draw-button :ink (theme-color stream :border +black+)
+                          :filled nil))
             (:highlighted
-             (draw-button :ink +grey95+)
-             (draw-button :ink +black+ :filled nil))
+             (draw-button :ink (theme-color stream :selection-bg +grey95+))
+             (draw-button :ink (theme-color stream :accent +black+)
+                          :filled nil))
             (:selected
-             (draw-button :ink +black+ :filled nil :closed nil))))
+             (draw-button :ink (theme-color stream :surface +white+))
+             (draw-button :ink (theme-color stream :border-strong +black+)
+                          :filled nil :closed nil))))
         ;; Draw label.
         (apply #'draw-text* stream title (+ x 8) y :align-y :top drawing-options)
         (stream-increment-cursor-position stream (+ 8 text-size 8) 0)))))
@@ -397,7 +401,8 @@ that the frame manager can customize the implementation."))
   (setf (stream-cursor-position pane) (values 0 3))
   (flet ((draw-line-and-increment (stream length height)
            (multiple-value-bind (x y) (stream-cursor-position stream)
-             (draw-line* stream x (+ y height) (+ x length) (+ y height) :ink +black+)
+             (draw-line* stream x (+ y height) (+ x length) (+ y height)
+                         :ink (theme-color stream :border +black+))
              (stream-increment-cursor-position stream length 0)))
          (header-max-height (stream tab-layout)
            (loop for page in (tab-layout-pages tab-layout)

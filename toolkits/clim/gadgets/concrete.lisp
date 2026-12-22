@@ -61,10 +61,13 @@
   (declare (ignore region))
   (with-slots (armed pressedp) pane
     (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)
-      (draw-rectangle* pane x1 y1 x2 y2 :ink (effective-gadget-background pane))
-      (draw-bordered-rectangle* pane x1 y1 x2 y2
-                                :border-width 1
-                                :style (if (and pressedp armed) :inset :outset))
+      (draw-gadget-control
+       pane x1 y1 x2 y2
+       :background (effective-gadget-background pane)
+       :border (if (or (push-button-show-as-default-p pane)
+                       (and pressedp armed))
+                   (clim-theme-color pane :accent)
+                   (clim-theme-color pane :border)))
       (let* ((x-spacing (pane-x-spacing pane))
              (y-spacing (pane-y-spacing pane))
              (border-thickness *3d-border-thickness*)
@@ -72,9 +75,8 @@
              (y1 (+ y1 border-thickness y-spacing))
              (x2 (- x2 border-thickness x-spacing))
              (y2 (- y2 border-thickness y-spacing)))
-        (if (gadget-active-p pane)
-            (draw-label* pane x1 y1 x2 y2 :ink (effective-gadget-foreground pane))
-            (draw-engraved-label* pane x1 y1 x2 y2))))))
+        (draw-label* pane x1 y1 x2 y2
+                     :ink (effective-gadget-foreground pane))))))
 
 
 ;;; ---------------------------------------------------------------------------
@@ -120,36 +122,48 @@
 (defgeneric draw-toggle-button-indicator (gadget type value x1 y1 x2 y2)
   (:method ((gadget toggle-button-pane) (type (eql :one-of)) value x1 y1 x2 y2)
     (multiple-value-bind (cx cy) (values (/ (+ x1 x2) 2) (/ (+ y1 y2) 2))
-      (let ((radius (/ (- y2 y1) 2)))
+      (let ((radius (/ (- y2 y1) 2))
+            (accent (clim-theme-color gadget :accent))
+            (border (clim-theme-color gadget :border))
+            (input (clim-theme-color gadget :input-bg)))
         (draw-circle* gadget cx cy radius
-                      :start-angle (* 1/4 pi)
-                      :end-angle (* 5/4 pi)
-                      :ink *3d-dark-color*)
+                      :filled t :ink input)
         (draw-circle* gadget cx cy radius
-                      :start-angle (* 5/4 pi)
-                      :end-angle (* 9/4 pi)
-                      :ink *3d-light-color*)
-        (draw-circle* gadget cx cy (max 1 (- radius 2))
-                      :ink (effective-gadget-input-area-color gadget))
+                      :filled nil :ink (if value accent border))
         (when value
-          (draw-circle* gadget cx cy (max 1 (- radius 4))
-                        :ink (effective-gadget-foreground gadget))))))
+          (draw-circle* gadget cx cy (max 1 (- radius 3))
+                        :filled t :ink accent)))))
   (:method ((pane toggle-button-pane) (type (eql :some-of)) value
             x1 y1 x2 y2)
-    (draw-rectangle* pane x1 y1 x2 y2 :ink (effective-gadget-input-area-color pane))
-    (draw-bordered-rectangle* pane x1 y1 x2 y2 :style :inset)
+    (let ((accent (clim-theme-color pane :accent))
+          (border (clim-theme-color pane :border))
+          (input (clim-theme-color pane :input-bg)))
+      (eikonal.clim.extensions:draw-rounded-rectangle*
+       pane x1 y1 x2 y2
+       :radius (max 0 (min 4 (/ (- y2 y1) 2)))
+       :filled t :ink input)
+      (eikonal.clim.extensions:draw-rounded-rectangle*
+       pane x1 y1 x2 y2
+       :radius (max 0 (min 4 (/ (- y2 y1) 2)))
+       :filled nil :line-thickness 1 :ink (if value accent border)))
     (when value
-      (multiple-value-bind (x1 y1 x2 y2) (values (+ x1 3) (+ y1 3)
-                                                 (- x2 3) (- y2 3))
-        (draw-line* pane x1 y1 x2 y2 :ink (effective-gadget-foreground pane) :line-thickness 2)
-        (draw-line* pane x2 y1 x1 y2 :ink (effective-gadget-foreground pane) :line-thickness 2)))))
+      (let ((cx (/ (+ x1 x2) 2))
+            (cy (/ (+ y1 y2) 2))
+            (ink (clim-theme-color pane :accent-text +white+)))
+        (draw-line* pane (+ x1 3) (+ cy 0.5)
+                    (- cx 1) (- y2 4)
+                    :ink ink :line-thickness 2)
+        (draw-line* pane (- cx 1) (- y2 4)
+                    (- x2 3) (+ y1 3)
+                    :ink ink :line-thickness 2)))))
 
 (defmethod handle-repaint ((pane toggle-button-pane) region)
   (declare (ignore region))
   (when (sheet-grafted-p pane)
     (with-slots (armed) pane
       (with-bounding-rectangle* (x1 y1 x2 y2 :center-y cy) (sheet-region pane)
-        (draw-rectangle* pane x1 y1 x2 y2 :ink (effective-gadget-background pane))
+        (draw-gadget-control pane x1 y1 x2 y2
+                             :background (effective-gadget-background pane))
         (let* ((as (text-style-ascent (pane-text-style pane) pane))
                (ds (text-style-descent (pane-text-style pane) pane)) )
           (multiple-value-bind (tx1 ty1 tx2 ty2)
@@ -159,10 +173,8 @@
                       (+ cy (/ (+ as ds) 2)))
             (draw-toggle-button-indicator pane (toggle-button-indicator-type pane) (gadget-value pane)
                                           tx1 ty1 tx2 ty2)
-            (if (gadget-active-p pane)
-                (draw-label* pane (+ tx2 (pane-x-spacing pane)) y1 x2 y2
-                             :ink (effective-gadget-foreground pane))
-                (draw-engraved-label* pane (+ tx2 (pane-x-spacing pane)) y1 x2 y2))))))))
+            (draw-label* pane (+ tx2 (pane-x-spacing pane)) y1 x2 y2
+                         :ink (effective-gadget-foreground pane))))))))
 
 (defmethod handle-event ((pane toggle-button-pane) (event pointer-button-release-event))
   (with-slots (armed) pane
@@ -194,20 +206,17 @@
     (return-from handle-repaint nil))
   (with-slots (x-spacing y-spacing) pane
     (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)
-      (draw-rectangle* pane x1 y1 x2 y2
-                       :ink (effective-gadget-background pane)
-                       :filled t)
-      (when (and (gadget-active-p pane)
-                 (gadget-armed-p pane))
-        (draw-bordered-rectangle* pane x1 y1 x2 y2
-                                  :style :outset
-                                  :border-width *3d-border-thickness*))
+      (draw-gadget-control
+       pane x1 y1 x2 y2
+       :background (effective-gadget-background pane)
+       :border (if (and (gadget-active-p pane) (gadget-armed-p pane))
+                   (clim-theme-color pane :accent)
+                   (clim-theme-color pane :border)))
       (multiple-value-bind (x1 y1 x2 y2)
           (values (+ x1 x-spacing) (+ y1 y-spacing)
                   (- x2 x-spacing) (- y2 y-spacing))
-        (if (gadget-active-p pane)
-            (draw-label* pane x1 y1 x2 y2 :ink (effective-gadget-foreground pane))
-            (draw-engraved-label* pane x1 y1 x2 y2))))))
+        (draw-label* pane x1 y1 x2 y2
+                     :ink (effective-gadget-foreground pane))))))
 
 (defmethod compose-space ((gadget menu-button-pane) &key width height)
   (declare (ignore width height))
@@ -340,22 +349,32 @@
 ;;;; Redisplay
 
 (defun %scroll-bar/update-display (scroll-bar)
-  (let ((value (gadget-value scroll-bar))
-        (trans (scroll-bar-transformation scroll-bar)))
+  (let* ((value (gadget-value scroll-bar))
+         (trans (scroll-bar-transformation scroll-bar))
+         (theme (theme-for-pane scroll-bar))
+         (track-ink (clim-theme-token theme :track *scrollbar-track-color*))
+         (thumb-ink (clim-theme-token theme :thumb *scrollbar-thumb-color*))
+         (armed-ink (clim-theme-token theme :accent
+                                      *scrollbar-thumb-armed-color*)))
     (with-drawing-options (scroll-bar :transformation trans)
       (with-slots (event-state) scroll-bar
         ;; The trough.
         (with-bounding-rectangle* (bx1 by1 bx2 by2)
             (scroll-bar-thumb-bed-region scroll-bar)
-          (draw-rectangle* scroll-bar bx1 by1 bx2 by2
-                           :ink *scrollbar-track-color*))
+          (eikonal.clim.extensions:draw-rounded-rectangle*
+           scroll-bar bx1 by1 bx2 by2
+           :radius (max 0 (min (clim-theme-size scroll-bar :radius-control 6)
+                               4 (/ (- bx2 bx1) 2) (/ (- by2 by1) 2)))
+           :filled t :ink track-ink))
         ;; The thumb.  It darkens while it is dragged.
         (with-bounding-rectangle* (x1 y1 x2 y2)
             (scroll-bar-thumb-region scroll-bar value)
-          (draw-rectangle* scroll-bar x1 y1 x2 y2
-                           :ink (if (eq event-state :dragging)
-                                    *scrollbar-thumb-armed-color*
-                                    *scrollbar-thumb-color*)))))))
+          (eikonal.clim.extensions:draw-rounded-rectangle*
+           scroll-bar x1 y1 x2 y2
+           :radius (max 0 (min (clim-theme-size scroll-bar :radius-control 6)
+                               4 (/ (- x2 x1) 2) (/ (- y2 y1) 2)))
+           :filled t
+           :ink (if (eq event-state :dragging) armed-ink thumb-ink)))))))
 
 (defun scroll-bar/update-display (scroll-bar)
   (dispatch-repaint scroll-bar +everywhere+))
@@ -583,42 +602,35 @@
 
 (defmethod handle-repaint ((pane slider-pane) region)
   (declare (ignore region))
-  (let ((position (convert-value-to-position pane))
-        (slider-button-half-short-dim (floor slider-button-short-dim 2))
-        (background-color (pane-background pane))
-        (inner-color *3d-normal-color*))
+  (let* ((position (convert-value-to-position pane))
+         (slider-button-half-short-dim (floor slider-button-short-dim 2))
+         (theme (theme-for-pane pane))
+         (background-color (effective-gadget-background pane))
+         (text-ink (effective-gadget-foreground pane))
+         (inner-color (clim-theme-token theme :surface-raised +white+))
+         (track-ink (clim-theme-token theme :track *3d-normal-color*))
+         (thumb-border (if (gadget-active-p pane)
+                           (clim-theme-token theme :accent)
+                           (clim-theme-token theme :border)))
+         (disabled-ink (clim-theme-token theme :disabled-text))
+         (tick-ink (clim-theme-token theme :text-muted *3d-dark-color*)))
     (flet ((draw-knob (x y)
              (if (gadget-active-p pane)
                  (progn
                    (draw-circle* pane x y 8.0 :filled t :ink inner-color)
-                   (draw-circle* pane x y 8.0 :filled nil :ink +black+)
-                   (draw-circle* pane x y 7.0
-                                 :filled nil :ink +white+
-                                 :start-angle (* 0.25 pi)
-                                 :end-angle   (* 1.25 pi))
-                   (draw-circle* pane x y 7.0
-                                 :filled nil :ink +black+
-                                 :start-angle (* 1.25 pi)
-                                 :end-angle   (* 2.25 pi)))
-                 (progn
-                   (draw-circle* pane (1+ x) (1+ y) 8.0 :filled t :ink *3d-light-color*)
-                   (draw-circle* pane x y 8.0 :filled t :ink *3d-dark-color*))))
+                   (draw-circle* pane x y 8.0 :filled nil
+                                 :ink thumb-border :line-thickness 2))
+                 (draw-circle* pane x y 8.0 :filled t :ink disabled-ink)))
            (draw-value (x y)
              (let ((text (format-value (gadget-value pane)
                                        (slider-decimal-places pane))))
-               (if (gadget-active-p pane)
-                   (draw-text* pane text x y)
-                   (progn
-                     (draw-text* pane text (1+ x) (1+ y)
-                                 :ink *3d-light-color*)
-                     (draw-text* pane text x y
-                                 :ink *3d-dark-color*)))))
+               (draw-text* pane text x y :ink text-ink)))
            (draw-tick-marks (bounding-rect orientation)
              (when-let ((n-ticks (slider-number-of-tick-marks pane)))
                (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h)
                    bounding-rect
                  (with-drawing-options (pane :line-thickness 2
-                                             :ink *3d-dark-color*)
+                                             :ink tick-ink)
                    (loop
                      with tick-lerp = (/ (- n-ticks 1))
                      with offset = slider-button-half-short-dim
@@ -651,23 +663,27 @@
                   (track (make-rectangle*
                           (- track-middle 2) (+ y1 slider-button-half-short-dim)
                           (+ track-middle 2) (- y2 slider-button-half-short-dim))))
-             (draw-bordered-polygon pane
-                                    (polygon-points track)
-                                    :style :inset
-                                    :border-width 2)
+             (eikonal.clim.extensions:draw-rounded-rectangle*
+              pane
+              (- track-middle 2) (+ y1 slider-button-half-short-dim)
+              (+ track-middle 2) (- y2 slider-button-half-short-dim)
+              :radius (max 0 (min (clim-theme-size pane :radius-control 6) 2))
+              :filled t :ink track-ink)
              (draw-tick-marks track :vertical)
-             (draw-knob track-middle position)
-             (when (gadget-show-value-p pane)
+            (draw-knob track-middle position)
+            (when (gadget-show-value-p pane)
                (draw-value (+ track-middle 10.0)
                            (- y2 slider-button-short-dim)))
-             (when-let ((min-label (slider-min-label pane)))
+            (when-let ((min-label (slider-min-label pane)))
                (draw-text* pane min-label (- track-middle 12) y1
                            :align-x :right :align-y :top
-                           :text-style (slider-range-label-text-style pane)))
+                           :text-style (slider-range-label-text-style pane)
+                           :ink text-ink))
              (when-let ((max-label (slider-max-label pane)))
                (draw-text* pane max-label (- track-middle 12) y2
                            :align-x :right :align-y :bottom
-                           :text-style (slider-range-label-text-style pane)))))
+                           :text-style (slider-range-label-text-style pane)
+                           :ink text-ink))))
           ((:horizontal)
            (let* ((value-height (if (gadget-show-value-p pane)
                                     (text-style-ascent (pane-text-style pane) pane)
@@ -678,23 +694,27 @@
                   (track (make-rectangle*
                           (+ x1 slider-button-half-short-dim) (- track-middle 2)
                           (- x2 slider-button-half-short-dim) (+ track-middle 2))))
-             (draw-bordered-polygon pane
-                                    (polygon-points track)
-                                    :style :inset
-                                    :border-width 2)
+             (eikonal.clim.extensions:draw-rounded-rectangle*
+              pane
+              (+ x1 slider-button-half-short-dim) (- track-middle 2)
+              (- x2 slider-button-half-short-dim) (+ track-middle 2)
+              :radius (max 0 (min (clim-theme-size pane :radius-control 6) 2))
+              :filled t :ink track-ink)
              (draw-tick-marks track :horizontal)
-             (draw-knob position track-middle)
+              (draw-knob position track-middle)
              (when (gadget-show-value-p pane)
                (draw-value (+ x1 slider-button-short-dim)
                            (- track-middle 10.0)))
              (when-let ((min-label (slider-min-label pane)))
                (draw-text* pane min-label x1 (+ track-middle 12.0)
                            :align-x :left :align-y :top
-                           :text-style (slider-range-label-text-style pane)))
+                           :text-style (slider-range-label-text-style pane)
+                           :ink text-ink))
              (when-let ((max-label (slider-max-label pane)))
                (draw-text* pane max-label x2 (+ track-middle 12.0)
                            :align-x :right :align-y :top
-                           :text-style (slider-range-label-text-style pane))))))))))
+                           :text-style (slider-range-label-text-style pane)
+                           :ink text-ink)))))))))
 
 (flet ((compute-dims (slider)
          (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region slider)
@@ -835,7 +855,7 @@
                              activate/deactivate-repaint-mixin
                              value-changed-repaint-mixin
                              list-pane)
-  ((highlight-ink :initform +royalblue4+
+  ((highlight-ink :initform nil
                   :initarg :highlight-ink
                   :reader list-pane-highlight-ink)
    (item-strings :initform nil
@@ -971,9 +991,23 @@ response to scroll wheel events."))
             region
             (sheet-visible-region pane))
       (let* ((values (generic-list-pane-item-values pane))
-             (foreground-ink (pane-foreground pane))
-             (background-ink (pane-background pane))
-             (highlight-ink (list-pane-highlight-ink pane))
+             (theme (theme-for-pane pane))
+             (foreground-ink
+               (if (gadget-active-p pane)
+                   (if (and (pane-foreground pane)
+                            (not (design-equalp (pane-foreground pane) +black+)))
+                       (pane-foreground pane)
+                       (clim-theme-token theme :text))
+                   (clim-theme-token theme :disabled-text)))
+             (background-ink
+               (if (and (pane-background pane)
+                        (not (design-equalp (pane-background pane)
+                                            *3d-normal-color*)))
+                   (pane-background pane)
+                   (clim-theme-token theme :surface)))
+             (highlight-ink (or (list-pane-highlight-ink pane)
+                                (clim-theme-token theme :selection-bg)))
+             (highlight-fg (clim-theme-token theme :selection-fg))
              ;; Depending on the presence of a value in the VALUE slot
              ;; and whether PANE is in "exclusive mode" select a
              ;; function for computing the foreground and background
@@ -983,18 +1017,18 @@ response to scroll wheel events."))
                             (declare (ignore elt-index))
                             (values foreground-ink background-ink)))
                          ((list-pane-exclusive-p pane)
-                          (let ((test (list-pane-test pane))
-                                (value (gadget-value pane)))
+                         (let ((test (list-pane-test pane))
+                               (value (gadget-value pane)))
                             (lambda (elt-index)
                               (if (funcall test (elt values elt-index) value)
-                                  (values background-ink highlight-ink)
+                                  (values highlight-fg highlight-ink)
                                   (values foreground-ink background-ink)))))
                          (t
-                          (let ((test (list-pane-test pane))
-                                (value (gadget-value pane)))
+                         (let ((test (list-pane-test pane))
+                               (value (gadget-value pane)))
                             (lambda (elt-index)
                               (if (member (elt values elt-index) value :test test)
-                                  (values background-ink highlight-ink)
+                                  (values highlight-fg highlight-ink)
                                   (values foreground-ink background-ink))))))))
         (with-drawing-options (pane :text-style (pane-text-style pane))
           (loop with strings = (generic-list-pane-item-strings pane)
@@ -1015,11 +1049,7 @@ response to scroll wheel events."))
                      (let ((x sx0)
                            (y (+ y0 ascent))
                            (string (elt strings elt-index)))
-                       (if (gadget-active-p pane)
-                           (draw-text* pane string x y :ink foreground)
-                           (progn
-                             (draw-text* pane string (1+ x) (1+ y) :ink *3d-light-color*)
-                             (draw-text* pane string x      y      :ink *3d-dark-color*)))))
+                       (draw-text* pane string x y :ink foreground)))
                 ;; If the displayed items do not fill the entire sheet
                 ;; region/viewport region, fill the part that is not
                 ;; covered using the background ink.
@@ -1289,7 +1319,7 @@ if INVOKE-CALLBACK is given."))
   (text-size pane (slot-value pane 'current-label)
              :text-style (pane-text-style pane)))
 
-(defun draw-vertical-arrow (sheet x0 y0 direction)
+(defun draw-vertical-arrow (sheet x0 y0 direction &key (ink +black+))
   (assert (or (eq direction :up)
               (eq direction :down)))
   (let* ((dx -4)
@@ -1302,7 +1332,7 @@ if INVOKE-CALLBACK is given."))
                (list x0 y0
                      (+ 1 x0 dx) (+ y0 (- dy))
                      (- x0 dx)   (+ y0 (- dy))))))
-    (draw-polygon* sheet shape :ink +black+)))
+    (draw-polygon* sheet shape :ink ink)))
 
 (defun generic-option-pane-compute-max-label-width (pane)
   (max
@@ -1339,19 +1369,16 @@ if INVOKE-CALLBACK is given."))
         (generic-option-pane-widget-size pane)
       (let ((center (floor (/ (- y1 y0) 2)))
             (height/2 (/ widget-height 2))
-            (highlight-color (compose-over (compose-in +white+ (make-opacity 0.85))
-                                           (pane-background pane)))
-            (shadow-color (compose-over (compose-in +black+ (make-opacity 0.3))
-                                        (pane-background pane))))
-        (draw-engraved-vertical-separator pane
-                                          (- x1 widget-width -1)
-                                          (- center height/2)
-                                          (+ center height/2)
-                                          highlight-color shadow-color)
+            (text-ink (clim-theme-color pane :text)))
+        (draw-line* pane (- x1 widget-width -1)
+                    (- center height/2)
+                    (- x1 widget-width -1)
+                    (+ center height/2)
+                    :ink (clim-theme-color pane :border))
         (let* ((x (+ (- x1 widget-width) (/ widget-width 2)))
                (frob-x (+ (floor x) 0)))
-          (draw-vertical-arrow pane frob-x (- center 6) :up)
-          (draw-vertical-arrow pane frob-x (+ center 6) :down))))))
+          (draw-vertical-arrow pane frob-x (- center 6) :up :ink text-ink)
+          (draw-vertical-arrow pane frob-x (+ center 6) :down :ink text-ink))))))
 
 (defun rewrite-event-for-grab (grabber event)
   (multiple-value-bind (nx ny)
@@ -1562,22 +1589,11 @@ if INVOKE-CALLBACK is given."))
                       (- (text-style-ascent (pane-text-style pane) pane)
                          (text-style-descent (pane-text-style pane) pane)))
                    2)))
-        (if (gadget-active-p pane)
-            (draw-text* pane (slot-value pane 'current-label)
-                        x y
-                        :align-x :center
-                        :align-y :baseline)
-            (progn
-              (draw-text* pane (slot-value pane 'current-label)
-                          (1+ x) (1+ y)
-                          :align-x :center
-                          :align-y :baseline
-                          :ink *3d-light-color*)
-              (draw-text* pane (slot-value pane 'current-label)
-                          x y
-                          :align-x :center
-                          :align-y :baseline
-                          :ink *3d-dark-color*))))
+        (draw-text* pane (slot-value pane 'current-label)
+                    x y
+                    :align-x :center
+                    :align-y :baseline
+                    :ink (effective-gadget-foreground pane)))
       (generic-option-pane-draw-widget pane))))
 
 
@@ -1826,12 +1842,17 @@ it in a layout between two panes that are to be resizeable.  E.g.:
   "Draw a progress bar in (X1,Y1)-(X2,Y2); FRACTION is clamped to [0,1]."
   (let* ((fraction (max 0 (min 1 (or fraction 0))))
          (track (or track-ink (medium-background stream)))
-         (bar (or bar-ink (medium-foreground stream))))
-    (draw-rectangle* stream x1 y1 x2 y2 :filled t :ink track)
+         (bar (or bar-ink (medium-foreground stream)))
+         (radius (max 0 (min 4 (/ (- y2 y1) 2)))))
+    (eikonal.clim.extensions:draw-rounded-rectangle*
+     stream x1 y1 x2 y2 :radius radius :filled t :ink track)
     (when (plusp fraction)
-      (draw-rectangle* stream x1 y1
-                       (+ x1 (* fraction (- x2 x1))) y2
-                       :filled t :ink bar))))
+      (eikonal.clim.extensions:draw-rounded-rectangle*
+       stream x1 y1
+       (+ x1 (* fraction (- x2 x1))) y2
+       :radius (max 0 (min radius
+                           (/ (- (+ x1 (* fraction (- x2 x1))) x1) 2)))
+       :filled t :ink bar))))
 
 ;;; ---------------------------------------------------------------------------
 ;;;  Progress bar (CG1.6): a read-only value gadget drawing a filled fraction.
@@ -1868,9 +1889,13 @@ it in a layout between two panes that are to be resizeable.  E.g.:
   (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)
     (draw-progress-bar pane x1 y1 x2 y2 (progress-bar-fraction pane)
                        :track-ink (or (progress-bar-track-ink pane)
-                                      (effective-gadget-background pane))
+                                      (clim-theme-color pane :track
+                                                        (effective-gadget-background
+                                                         pane)))
                        :bar-ink (or (progress-bar-ink pane)
-                                    (effective-gadget-foreground pane)))))
+                                    (clim-theme-color pane :accent
+                                                      (effective-gadget-foreground
+                                                       pane))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;;  Thin scroll bar (CG1.6): a scroll-bar-pane with a 6px thickness.

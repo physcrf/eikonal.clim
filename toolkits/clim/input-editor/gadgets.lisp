@@ -171,7 +171,28 @@
 
 (defmethod handle-repaint ((sheet text-editing-gadget) region)
   (declare (ignore region))
-  (let* ((edit-cursor (edit-cursor sheet))
+  (let* ((theme (theme-for-pane sheet))
+         (input-background
+           (if (and (pane-background sheet)
+                    (not (design-equalp (pane-background sheet) +white+)))
+               (pane-background sheet)
+               (clim-theme-token theme :input-bg +white+)))
+         (focused
+           (let ((port (ignore-errors (port sheet))))
+             (and port (eq (ignore-errors
+                              (port-keyboard-input-focus port))
+                           sheet))))
+         (input-border (if focused
+                           (clim-theme-token theme :focus-ring +blue+)
+                           (clim-theme-token theme :border +black+)))
+         (input-border-width (if focused
+                                 (clim-theme-size sheet :focus-ring-width 2)
+                                 (clim-theme-size sheet :border-width 1)))
+         (text-ink (if (and (pane-foreground sheet)
+                            (not (design-equalp (pane-foreground sheet) +black+)))
+                       (pane-foreground sheet)
+                       (clim-theme-token theme :text +black+)))
+         (edit-cursor (edit-cursor sheet))
          (text-style (medium-text-style sheet))
          (line-height (text-style-height text-style sheet))
          (current-y 0)
@@ -182,7 +203,15 @@
         (setf select-i0 (eikonal.clim.line-buffer:cursor-position (lcursor select-slide))
               select-i1 (eikonal.clim.line-buffer:cursor-position (rcursor select-slide)))
         (setf select-slide nil))
-    (labels ((fix-cursor (line text)
+    (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region sheet)
+      (draw-rectangle* sheet x1 y1 x2 y2 :filled t :ink input-background)
+      (when (plusp input-border-width)
+        (draw-rectangle* sheet x1 y1 x2 y2
+                         :filled nil
+                         :line-thickness input-border-width
+                         :ink input-border)))
+    (let ((selection-ink (clim-theme-token theme :selection-bg +light-blue+)))
+      (labels ((fix-cursor (line text)
                ;; Update the cursor.
                (when (and (cursor-active edit-cursor)
                           (eq line (eikonal.clim.line-buffer:line edit-cursor)))
@@ -211,14 +240,15 @@
                (let ((x1 (text-size sheet string :start 0 :end i0))
                      (x2 (text-size sheet string :start 0 :end i1))
                      (y2 (+ current-y line-height)))
-                 (draw-rectangle* sheet x1 current-y x2 y2 :ink +light-blue+)))
+                 (draw-rectangle* sheet x1 current-y x2 y2 :ink selection-ink)))
              (draw-line (line)
                (let ((string (line-string line)))
                  (and select-slide (fix-select line string))
                  (draw-text* sheet string 0 current-y :align-x :left :align-y :top)
                  (and edit-cursor  (fix-cursor line string)))
                (incf current-y line-height)))
-      (map-over-lines #'draw-line (input-editor-buffer sheet)))))
+        (with-drawing-options (sheet :ink text-ink)
+          (map-over-lines #'draw-line (input-editor-buffer sheet)))))))
 
 (defmethod compose-space ((sheet text-editing-gadget) &key width height)
   (declare (ignore width height))

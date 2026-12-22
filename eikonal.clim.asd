@@ -77,6 +77,7 @@ interface management system."
 
 (defsystem "eikonal.clim/test"
   :depends-on ("eikonal.clim"
+               "eikonal.clim.fonts/truetype"
                "fiveam"
                "eikonal.clim/test.util")
   :components ((:module "tests"
@@ -91,6 +92,15 @@ interface management system."
                              (:file "text-selection")
                              (:file "text-formatting")
                              (:file "text-styles")
+                             (:file "fonts")
+                             (:file "themes")
+                             (:file "overlay-shell")
+                             (:file "searchable-input")
+                             (:file "tree-view")
+                             (:file "data-grid")
+                             (:file "feedback")
+                             (:file "splitter")
+                             (:file "dock")
                              (:file "setf-star")
                              (:file "dynamic-vars")
                              (:module "geometry"

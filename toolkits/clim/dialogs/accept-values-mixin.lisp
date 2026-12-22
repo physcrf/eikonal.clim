@@ -620,8 +620,12 @@ programmatic SUBMIT-ACCEPT-VALUES seam forces a submit.")
     (object (type accept-values-command-button) stream view &rest args)
   (declare (ignore type view args))
   (surrounding-output-with-border (stream :shape :rounded
-                                          :background +light-grey+
-                                          :highlight-background +light-yellow+)
+                                          :background (theme-color
+                                                       stream :surface-raised
+                                                       +light-grey+)
+                                          :highlight-background
+                                          (theme-color stream :selection-bg
+                                                       +light-yellow+))
     (funcall (av-command-button-prompt object) stream)))
 
 (define-presentation-action act-av-execute-button

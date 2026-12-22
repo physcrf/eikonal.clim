@@ -276,6 +276,84 @@ here (R-font-scopes P4).  Families without an entry keep the global lists.")
   (setf (gethash family *family-fallbacks*) (copy-list sources))
   sources)
 
+;;; ---------------------------------------------------------------------------
+;;; FreeType family/face registration
+;;; ---------------------------------------------------------------------------
+
+(defun register-font-face (key path &optional (index 0))
+  "Point the FreeType family/face KEY at PATH's collection face INDEX.
+Existing entries are replaced in place rather than accumulating duplicates."
+  (let ((entry (assoc key *freetype-families/faces* :test #'equal)))
+    (if entry
+        (setf (cdr entry) (list :path path :index index))
+        (push (cons key (list :path path :index index))
+              *freetype-families/faces*)))
+  key)
+
+(defun unregister-font-face (key)
+  "Remove KEY's FreeType mapping; other faces and families are untouched."
+  (setf *freetype-families/faces*
+        (remove key *freetype-families/faces* :key #'car :test #'equal))
+  key)
+
+(defun uninstall-font-family (family-key)
+  "Remove every face variant of FAMILY-KEY from the FreeType table."
+  (dolist (face '(:roman :bold :italic :bold-italic
+                  (:bold :italic) (:italic :bold)))
+    (unregister-font-face (list family-key face)))
+  family-key)
+
+(defun install-font-family (family-key family)
+  "Resolve FAMILY's four faces through fontconfig and register FAMILY-KEY.
+
+FAMILY is an fc-match family/query string.  Returns the number of distinct
+files registered (0 when nothing was found).  If the italic query falls back
+to the regular face, bold italic uses the bold face instead.  Old mappings
+for FAMILY-KEY are removed first so a partial install never mixes families."
+  (let* ((bold-query (format nil "~a:weight=bold" family))
+         (italic-query (format nil "~a:style=Italic" family))
+         (bold-italic-query (format nil "~a:style=Bold Italic" family)))
+    (uninstall-font-family family-key)
+    (multiple-value-bind (roman-path roman-index)
+        (find-fontconfig-face family)
+      (multiple-value-bind (bold-path bold-index)
+          (find-fontconfig-face bold-query)
+        (multiple-value-bind (italic-path italic-index)
+            (find-fontconfig-face italic-query)
+          (multiple-value-bind (bold-italic-path bold-italic-index)
+              (find-fontconfig-face bold-italic-query)
+            (when (and bold-italic-path roman-path bold-path
+                       (equal (cons bold-italic-path bold-italic-index)
+                              (cons roman-path roman-index)))
+              (setf bold-italic-path bold-path
+                    bold-italic-index bold-index))
+            (let ((faces (list (cons :roman (list roman-path roman-index))
+                               (cons :bold (list bold-path bold-index))
+                               (cons :italic (list italic-path italic-index))
+                               (cons :bold-italic
+                                     (list bold-italic-path bold-italic-index))))
+                  (count 0)
+                  (seen '()))
+              (dolist (entry faces)
+                (destructuring-bind (path index) (cdr entry)
+                  (when (and path (probe-file path))
+                    (register-font-face (list family-key (car entry))
+                                        path index)
+                    (unless (member path seen :test #'equal)
+                      (push path seen)
+                      (incf count)))))
+              (let ((bold-italic (assoc :bold-italic faces)))
+                (when (and bold-italic
+                           (first (cdr bold-italic))
+                           (probe-file (first (cdr bold-italic))))
+                  (register-font-face (list family-key '(:bold :italic))
+                                      (first (cdr bold-italic))
+                                      (second (cdr bold-italic)))
+                  (register-font-face (list family-key '(:italic :bold))
+                                      (first (cdr bold-italic))
+                                      (second (cdr bold-italic)))))
+              count)))))))
+
 (defun font-family-fallback-sources (family)
   (gethash family *family-fallbacks*))
 

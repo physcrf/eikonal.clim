@@ -76,6 +76,15 @@ DejaVu 时形状与无回退相同。
 Noto Sans CJK SC → Noto Sans Symbols2 → Symbola → emoji（emoji 只追加）。旧单变量
 仍是链首别名；探针 `../../eikonal/dev/probes/check-font-fallback.lisp`。
 
+fontconfig 的**带集合 face index 查询**和 FreeType face 注册/卸载机制在
+`extensions/fonts/`：`find-fontconfig-face`（内存缓存、路径失效重查）、
+`fontconfig-face-cache-*`、`register-font-face`/`unregister-font-face`、
+`install-font-family`/`uninstall-font-family`。应用通过
+`*fontconfig-face-cache-write-hook*` 把缓存落到自己的状态目录，CLIM 不知道
+eikonal 的状态路径；eikonal 的 `cjk-font.lisp` 只保留默认族名、路径、profile
+和落盘文件位置。CLIM 测试 `eikonal.clim.fonts` 覆盖查询缓存、写钩子与 face 注册/
+安装语义。
+
 回退链会跳过 `zpb-ttf` 打不开的 OpenType 集合（`.ttc`/`.otc`），把这类文件留给
 FreeType 一侧按 face index 处理；`zpb-ttf` 打开失败时关闭自己打开的流，避免缺字形
 重试时泄漏文件描述符。
@@ -100,10 +109,26 @@ FreeType 一侧按 face index 处理；`zpb-ttf` 打开失败时关闭自己打�
 - **focus routing**（`toolkits/clim/frames/public-api.lisp`）：
   `activate-sheet-input-focus`/`deactivate-sheet-input-focus`/`current-input-focus`；
   port lock 内 read/modify/write，不改 `*input-context*`。
+- **重画/输出历史窄公开口**（`toolkits/clim/frames/public-api.lisp`）：
+  `clear-output-history`、`stream-updating-record`、`with-output-to-record`、
+  `pop-output-dirty-region`、`call-pane-display-function`、
+  `frame-highlighted-presentation`、`top-level-sheet-p`；`pane-needs-redisplay`
+  维持既有公开面。eikonal 的 GUI 不再直接拼 `EIKONAL.CLIM.INTERNALS::`；
+  数学输出记录内部设施与调试布局 dump 的剩余引用作为显式例外记录在 CL1。
+- **CLIM 主题**（CL3.1，`toolkits/clim/panes/theming.lisp` 与
+  `toolkits/clim/frames/public-api.lisp`）：主题对象/令牌注册表、默认 light
+  主题、`pane -> frame -> port -> default -> light` 解析，以及公开
+  `define-theme`/`find-theme`/`install-theme`/`theme-p`/`theme-value`/
+  `current-theme`/`theme-color`/`theme-size`。push/toggle/check/radio/list/
+  option/menu-button/progress 与 `menu-choose` 消费同一组 token；只重画受影响
+  frame。CL3.3 起另有 `:dark`、`:contrast` 令牌集；eikonal 的 `theme.lisp`
+  把启用的 face 映射成 CLIM 主题并同时装到 frame/port，供弹出菜单与独立对话框
+  继承；默认 light 仍是未装主题时的兜底。eikonal 侧的 `:control-height` 几何
+  默认值仍待作者看图确认。
 - **临时裁剪**：CLIM 提供 `with-drawing-clip`/`call-with-drawing-clip`；eikonal 的 GUI
-  面板不再直接碰 `with-sheet-medium`/`medium-clipping-region`。math 子系统仍有遗留：
-  `code/math/formula-draw.lisp` 2 处 `with-sheet-medium`、`code/math/l5-break.lisp`
-  直接 setf `medium-clipping-region`，待迁移。
+  面板与 math 子系统不再直接碰 `with-sheet-medium`/`medium-clipping-region`。
+  `formula-draw.lisp` 走公开的 `with-drawing-options`/`sheet-medium`，
+  `l5-break.lisp` 的裁剪走 `with-drawing-clip`。
 - **eikonal 对接**：caret/selection 已迁 decoration；`records` 同时列 history
   highlights 与 decoration；`projection-hit-test` 返回 interaction target，
   指针按下走 `dispatch-interaction-target`。

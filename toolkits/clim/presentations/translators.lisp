@@ -765,13 +765,19 @@ and used to ensure that presentation-translators-caches are up to date.")
          (rehighlight-p (and presentation (not same-presentation-p))))
     (flet ((highlight (record sheet state)
              (highlight-output-record record sheet state)))
+      ;; Publish the new state before highlighting/unhighlighting.  The
+      ;; highlight calls can repaint immediately (panes inherit
+      ;; IMMEDIATE-REPAINTING-MIXIN); panes that draw their hover state from
+      ;; FRAME-HIGHLITED-PRESENTATION must see the target being painted, not
+      ;; the previous one.  Updating afterwards leaves direct-painted hover
+      ;; one target behind (top-bar identity label lags the pointer).
+      (setf (frame-highlited-presentation frame)
+            (and presentation (cons presentation stream)))
       (when (or unhighlight-p rehighlight-p)
         (when unhighlight-p
           (highlight highlighted-presentation highlighted-stream :unhighlight))
         (when rehighlight-p
-          (highlight presentation stream :highlight))
-        (setf (frame-highlited-presentation frame)
-              (and presentation (cons presentation stream))))))
+          (highlight presentation stream :highlight)))))
   presentation)
 
 (defun unhighlight-highlighted-presentation

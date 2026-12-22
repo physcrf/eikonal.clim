@@ -172,6 +172,83 @@ metrics, same shapes), and these entries let FORMULA-DRAW ask for :MATH-SERIF /
         (with-input-from-string (stream output)
           (parse-fontconfig-output stream)))))
 
+;;; ---------------------------------------------------------------------------
+;;; Fontconfig face query (path + collection index), memory cache and hooks
+;;; ---------------------------------------------------------------------------
+;;;
+;;; FIND-FONTCONFIG-FONT above asks fc-match -v for a whole verbose font record
+;;; and returns only the path.  The application also needs the face index inside
+;;; an OpenType collection (Noto CJK's Simplified Chinese face is index 2), and
+;;; a query must fork fc-match at most once.  CLIM owns that mechanism and its
+;;; memory cache; the application owns any on-disk cache and installs a write
+;;; hook (see *FONTCONFIG-FACE-CACHE-WRITE-HOOK*), so CLIM never needs to know
+;;; where editor state lives.
+
+(defvar *fontconfig-face-cache* (make-hash-table :test #'equal)
+  "Fontconfig query -> (:path path :index index).")
+
+(defvar *fontconfig-face-cache-write-hook* nil
+  "Called with no arguments after a successful query stores a path.
+The application uses this to persist the memory cache.")
+
+(defun fontconfig-face-cache-entries ()
+  "Snapshot of the memory cache as (QUERY PATH INDEX) lists."
+  (let ((entries '()))
+    (maphash (lambda (query entry)
+               (push (list query (getf entry :path) (getf entry :index 0))
+                     entries))
+             *fontconfig-face-cache*)
+    (nreverse entries)))
+
+(defun fontconfig-face-cache-store (query path index)
+  "Store QUERY -> PATH/INDEX without forking; used when restoring a disk cache."
+  (setf (gethash query *fontconfig-face-cache*)
+        (list :path path :index (or index 0)))
+  (values path (or index 0)))
+
+(defun clear-fontconfig-face-cache ()
+  (clrhash *fontconfig-face-cache*)
+  (values))
+
+(defun %fontconfig-face-query (query)
+  "Run fc-match for QUERY and return (values path collection-index)."
+  (let ((format-string (concatenate 'string "%{file}" (string #\Tab) "%{index}")))
+    (multiple-value-bind (output errors code)
+        (ignore-errors
+          (uiop:run-program (list "fc-match" "-f" format-string query)
+                            :output :string :input nil :error-output nil
+                            :ignore-error-status t))
+      (declare (ignore errors))
+      (when (and output (eql code 0))
+        (let ((tab (position #\Tab output)))
+          (when tab
+            (values (ignore-errors
+                      (probe-file (string-trim '(#\Space #\Newline #\Return)
+                                               (subseq output 0 tab))))
+                    (or (ignore-errors
+                          (parse-integer output :start (1+ tab)
+                                                :junk-allowed t))
+                        0))))))))
+
+(defun find-fontconfig-face (query)
+  "Resolve QUERY to (values path collection-index), with a memory cache.
+
+Cached paths are re-probed on every lookup: a removed font is queried again.
+A stored NIL path is a cached miss and does not fork again.  When a query
+finds a path, *FONTCONFIG-FACE-CACHE-WRITE-HOOK* is called if set."
+  (multiple-value-bind (entry found) (gethash query *fontconfig-face-cache*)
+    (let ((path (and found (getf entry :path))))
+      (cond
+        ((and found (or (null path) (probe-file path)))
+         (values path (getf entry :index 0)))
+        (t
+         (multiple-value-bind (path index) (%fontconfig-face-query query)
+           (setf (gethash query *fontconfig-face-cache*)
+                 (list :path path :index (or index 0)))
+           (when (and path *fontconfig-face-cache-write-hook*)
+             (funcall *fontconfig-face-cache-write-hook*))
+           (values path (or index 0))))))))
+
 ;;; 家族表里有一个可选项（FreeSerif），要等 FIND-FONTCONFIG-FONT 定义完才能建。
 (eval-when (:load-toplevel :execute)
   (autoconfigure-fonts))

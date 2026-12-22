@@ -124,3 +124,97 @@ top-level sheet's remembered focus is cleared with it."
                 (cl:setf (eikonal.clim.internals::focused-sheet top) nil)))
             (eikonal.clim.internals::note-input-focus-changed old nil))
           t)))))
+
+;;; ---------------------------------------------------------------------------
+;;; CG6.5 / CL1.2: narrow facades for output-history and pane repaint internals.
+;;;
+;;; Applications need to tear down a pane's output history, reset its
+;;; incremental updating record, record directly into a parent record, consume
+;;; the dirty region they caused, and inspect the pending highlight or a
+;;; top-level sheet.  These wrappers keep the mechanism in CLIM while removing
+;;; EIKONAL.CLIM.INTERNALS:: from application code.
+
+(cl:defun clear-output-history (stream)
+  "Clear STREAM's output history and mark the affected area dirty.
+Returns STREAM.  This is the public facade over STREAM-CLEAR-OUTPUT-HISTORY."
+  (eikonal.clim.internals::stream-clear-output-history stream)
+  stream)
+
+(cl:defun pop-output-dirty-region (stream)
+  "Return and clear STREAM's pending dirty region."
+  (eikonal.clim.internals::stream-pop-dirty-region stream))
+
+(cl:defmacro with-output-to-record ((stream record) cl:&body body)
+  "Run BODY with output recorded into RECORD, not replayed or drawn."
+  `(eikonal.clim.internals::with-output-to-parent-record (,stream ,record)
+     ,@body))
+
+(cl:defun stream-updating-record (stream)
+  "The current incremental updating record of STREAM, or NIL."
+  (eikonal.clim.internals::updating-record stream))
+
+(cl:defun (cl:setf stream-updating-record) (value stream)
+  (cl:setf (eikonal.clim.internals::updating-record stream) value)
+  value)
+
+(cl:defun call-pane-display-function (frame pane)
+  "Invoke PANE's display function for FRAME without finishing output.
+
+This is the narrow direct-draw entry point used by panes that paint their
+medium themselves; it deliberately does not replay output history."
+  (cl:let ((display-function
+            (eikonal.clim.internals::pane-display-function pane)))
+    (cl:when display-function
+      (cl:if (cl:consp display-function)
+             (cl:apply (cl:car display-function) frame pane
+                       (cl:cdr display-function))
+             (cl:funcall display-function frame pane)))))
+
+(cl:defun frame-highlighted-presentation (frame)
+  "The (RECORD . PANE) currently highlighted by FRAME, or NIL."
+  (eikonal.clim.internals::frame-highlited-presentation frame))
+
+(cl:defun (cl:setf frame-highlighted-presentation) (value frame)
+  (cl:setf (eikonal.clim.internals::frame-highlited-presentation frame) value)
+  value)
+
+(cl:defun top-level-sheet-p (object)
+  "True when OBJECT is a CLIM top-level sheet pane."
+  (eikonal.clim.internals::top-level-sheet-pane-p object))
+
+;;; ---------------------------------------------------------------------------
+;;; CL3.1: public CLIM theme entry points.
+
+(cl:defun define-theme (name cl:&rest tokens)
+  "Define and register a CLIM theme NAME with token key/value pairs."
+  (cl:apply #'eikonal.clim.internals::define-clim-theme name tokens))
+
+(cl:defun find-theme (name)
+  "Find a registered CLIM theme by NAME (or return a theme object unchanged)."
+  (eikonal.clim.internals::find-clim-theme name))
+
+(cl:defun theme-p (object)
+  "True when OBJECT is a CLIM theme object."
+  (eikonal.clim.internals::clim-theme-p object))
+
+(cl:defun theme-value (theme token cl:&optional default)
+  "Return THEME's TOKEN, falling back to DEFAULT and the light theme."
+  (eikonal.clim.internals::clim-theme-token theme token default))
+
+(cl:defun current-theme (pane)
+  "The effective CLIM theme for PANE (pane, frame, port, default, light)."
+  (eikonal.clim.internals::theme-for-pane pane))
+
+(cl:defun theme-color (pane token cl:&optional default)
+  "The effective color TOKEN for PANE."
+  (eikonal.clim.internals::clim-theme-color pane token default))
+
+(cl:defun theme-size (pane token cl:&optional default)
+  "The effective size TOKEN for PANE."
+  (eikonal.clim.internals::clim-theme-size pane token default))
+
+(cl:defun install-theme (theme cl:&key frame port pane)
+  "Install THEME globally, or on a PANE/FRAME/PORT; NIL clears an override.
+Only the affected frames are repainted."
+  (eikonal.clim.internals::install-clim-theme
+   theme :frame frame :port port :pane pane))
